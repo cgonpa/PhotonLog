@@ -4,7 +4,7 @@ Siril-exported TIFF (.tif/.tiff with the FITS header embedded in tag 270) file.
 Dispatch is by content, not filename: we try to open the bytes as FITS first, and
 only fall back to the TIFF tag-270 route if that fails — some ".fit" files aren't
 what they claim and some ".tif" files carry no astro metadata at all, so the
-extension is never trusted on its own (see docs/archive/metadata_investigation_findings.md).
+extension is never trusted on its own.
 
 Extraction rules, validated against real Siril/Seestar files:
   - integration time   <- LIVETIME, except where it is known to be short: a Siril stack of the

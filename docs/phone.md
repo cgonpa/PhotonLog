@@ -30,7 +30,7 @@ into `cache/phone/`, about half the bytes), the cards rendered for it (not the 3
   `config/library.yaml`), so it is there when you are away. **Stop sharing** turns it off.
 - **From outside the house**: through a VPN into the home network. The FRITZ!Box has WireGuard built in (*Internet →
   Permit Access → VPN (WireGuard)*): with the WireGuard app on the phone switched on, the same address works from
-  anywhere. Tailscale (installed on this PC) works too: the popover then also lists the PC's Tailscale address.
+  anywhere. Tailscale works too, if it's installed: the popover then also lists the PC's Tailscale address.
 - **Android's Nearby devices permission**: newer Android keeps a browser away from everything on the home network
   until it has it. Without it the phone says *This site can't be reached* and nothing even reaches the PC (nor
   the FRITZ!Box at `192.168.178.1`). Brave asks for it; Chrome may not: Settings → Apps → Chrome → Permissions →
