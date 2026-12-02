@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Workflow</title>
+  <title>Guide</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%231a1e1f'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23c47b74' stroke-width='2'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23e8e4dc'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -146,9 +146,9 @@
   <section class="page-head">
     <div class="page-head-inner">
       <div>
-        <div class="eyebrow">Workflow · Seestar</div>
-        <h1 class="page-title">How to make a stack</h1>
-        <div class="subline">From the Seestar to the picture in PhotonLog</div>
+        <div class="eyebrow">Guide · Seestar</div>
+        <h1 class="page-title">From a night out to PhotonLog</h1>
+        <div class="subline">Copy, stack, process, and where each file goes</div>
       </div>
     </div>
   </section>
@@ -157,7 +157,7 @@
 
 <!-- ============ RECIPE ============ -->
 <h2 id="recipe">The recipe</h2>
-<p class="hint">Which nights go in? Two paths, with almost the same steps. Press <b class="ui">+</b> for more detail.</p>
+<p class="hint">Which nights go into the stack? Two paths, with almost the same steps. Press <b class="ui">+</b> for more detail.</p>
 
 <div class="paths" role="group" aria-label="Which nights go in">
   <button class="path" type="button" data-path="all" aria-pressed="true"><b>All the nights</b><small>A new target, or restacking everything</small></button>
@@ -167,13 +167,13 @@
 <ol class="steps" id="steps" data-path="all">
   <li>
     <div class="label">Seestar → File Explorer</div>
-    <div class="what">Copy the night to Raw_Seestar</div>
-    <div>Copy the <code>&lt;target&gt;</code> and <code>&lt;target&gt;_sub</code> folders from the Seestar to <code>Raw_Seestar/</code>, as they are, without renaming anything.</div>
+    <div class="what">Copy the night to your Seestar folder</div>
+    <div>Copy the <code>&lt;target&gt;</code> and <code>&lt;target&gt;_sub</code> folders from the Seestar into your Seestar folder (the one set in <b class="ui">Settings</b>, <code>Raw_Seestar</code> say), as they are, without renaming anything.</div>
     <details class="more"><summary>Detail</summary><div class="body">
       <ul>
         <li>The target already has a folder from another night? Copy over it: the new subs go into the <b>same</b> <code>&lt;target&gt;_sub</code>. The time in each sub's name already tells the nights apart.</li>
-        <li>Don't make a folder per night (<code>NGC 7331_sub_secondnight</code>): the wizard reads a single folder. To stack only some nights, take the other path.</li>
-        <li><code>&lt;target&gt;</code> holds the Seestar's own stacks (<code>Stacked_…jpg</code>); <code>&lt;target&gt;_sub</code>, the subs (<code>Light_…fit</code>).</li>
+        <li>Don't make a folder per night (<code>M 13_sub_secondnight</code>): to stack only some nights, take the other path.</li>
+        <li><code>&lt;target&gt;</code> holds the Seestar's own stacks (<code>Stacked_…</code>); <code>&lt;target&gt;_sub</code>, the subs (<code>Light_…fit</code>).</li>
       </ul>
     </div></details>
   </li>
@@ -182,33 +182,32 @@
     <div class="what">Tick the nights and make the set</div>
     <div>In PhotonLog, press <b class="ui">Rescan</b>, open the target (click its card), scroll down to the <b>Sessions</b> table, tick the nights and press <b class="ui">Stacking set from the ticked nights</b>.</div>
     <details class="more"><summary>Detail</summary><div class="body">
-      <p>This makes a folder in <code>STACKING/</code>, for example <code>NGC 7331_2026-09-11+2026-10-12</code>, with <b>links</b> (hard links) to those subs.</p>
+      <p>This makes a folder in <code>STACKING/</code>, for example <code>M 13_2026-09-11+2026-09-14</code>, with <b>links</b> (hard links) to those subs.</p>
       <ul>
-        <li>It takes no extra space and moves nothing out of <code>Raw_Seestar</code>.</li>
-        <li>That way the wizard leaves its cache (up to 50 GB), the sketch and the stack there, not in <code>Raw_Seestar</code>.</li>
+        <li>It takes no extra space and moves nothing out of your Seestar folder.</li>
+        <li>Your stacking program's working files and the stack then land in the set's folder, not among the subs.</li>
       </ul>
     </div></details>
   </li>
   <li>
-    <div class="label">StackingWizard</div>
-    <div class="what"><span data-only="all">Stack the Seestar's folder</span><span data-only="set">Stack the set</span></div>
-    <div>Point the wizard at <code data-only="all">Raw_Seestar/&lt;target&gt;_sub</code><code data-only="set">STACKING/&lt;the set&gt;</code>.<span data-only="all"> The target doesn't need to be in PhotonLog yet.</span></div>
+    <div class="label">Your stacking program</div>
+    <div class="what"><span data-only="all">Stack the target's subs</span><span data-only="set">Stack the set</span></div>
+    <div>Point your stacking program (StackingWizard, Siril, …) at <code data-only="all">Raw_Seestar/&lt;target&gt;_sub</code><code data-only="set">STACKING/&lt;the set&gt;</code>.<span data-only="all"> The target doesn't need to be in PhotonLog yet.</span></div>
     <details class="more"><summary>Detail</summary><div class="body">
       <ul>
-        <li><b>First without drizzle</b>, to check it (minutes). Drizzle 2× takes about 10 times longer: keep it for the final version, overnight.</li>
-        <li>If you mix 10 s and 20 s subs, the wizard puts them on one canvas with drizzle.</li>
-        <li>It leaves a <code>…_wizardstack_304f.fits</code> and a <code>…_receipts.txt</code>. The number (<code>304f</code>) is how many frames it used.</li>
-        <li data-only="all">While it runs, the wizard writes its cache (up to 50 GB) into that folder: you need that much free space on the drive. The stack, the receipt and the sketch stay there until the next step.</li>
+        <li><b>First without drizzle</b>, to check it. Drizzle 2× takes about ten times longer: keep it for the version you'll process.</li>
+        <li>PhotonLog counts the stack's hours from the list of subs that went in: StackingWizard's <code>…_receipts.txt</code>, or Siril's sequence files. Keep that list next to the stack.</li>
+        <li>A frame count in the stack's name (<code>…_406f.fits</code>) helps you name the images that come from it.</li>
       </ul>
     </div></details>
   </li>
   <li>
     <div class="label">File Explorer</div>
-    <div class="what">Move the stack and its receipt, together</div>
-    <div>From <code data-only="all">Raw_Seestar/&lt;target&gt;_sub</code><code data-only="set">STACKING/&lt;the set&gt;</code>, move both files, without renaming them, to <code>PROCESSED/&lt;ID&gt;/stacks/</code>.</div>
+    <div class="what">Move the stack and its list of subs, together</div>
+    <div>Move the stack and its receipt (or sequence files), without renaming them, to <code>PROCESSED/&lt;ID&gt;/stacks/</code>.</div>
     <details class="more"><summary>Detail</summary><div class="body">
-      <p><code>&lt;ID&gt;</code> is the catalog number without spaces, as in the image's name: <code>M 15</code> → <code>PROCESSED/M15/stacks/</code>. A new target? Make <code>PROCESSED/&lt;ID&gt;/</code> with <code>stacks/</code> and <code>final/</code> inside (<a href="#folders">what goes in each</a>).</p>
-      <p>The receipt says which subs went in. Without it, PhotonLog can't tell how many hours the image has. The <code>…_sketch_1toN.png</code> isn't needed: delete it.</p>
+      <p><code>&lt;ID&gt;</code> is the catalog number without spaces, as in the image's name: <code>M 13</code> → <code>PROCESSED/M13/stacks/</code>. A new target? Make <code>PROCESSED/&lt;ID&gt;/</code> with <code>stacks/</code> and <code>final/</code> inside (<a href="#folders">what goes in each</a>).</p>
+      <p>Without the receipt, PhotonLog still shows the stack but can't tell how many hours it has.</p>
       <p data-only="all">That way <code>&lt;target&gt;_sub</code> holds only subs again.</p>
     </div></details>
   </li>
@@ -218,29 +217,29 @@
     <div>In PhotonLog, press <b class="ui">Rescan</b> (top right).<span data-only="all"> A new target shows up with its card.</span><span data-only="set"> Open the target and, in the list of sets under <b>Sessions</b>, press <b class="ui">Remove</b>.</span></div>
     <details class="more"><summary>Detail</summary><div class="body">
       <ul>
-        <li data-only="set">The <b>Remove</b> button only deletes the links; the subs stay in <code>Raw_Seestar</code>. It doesn't show while a stack or a receipt is still inside the set (that's why it comes after moving the stack).</li>
+        <li data-only="set">The <b>Remove</b> button only deletes the links; the subs stay where they were. It doesn't show while a stack or a receipt is still inside the set (that's why it comes after moving the stack).</li>
         <li>In the target's window, check the <b>Stacks</b> table: how many subs it used from each night. A night that went into no stack shows in <span style="color:var(--g-warn)">red</span> in the <b>In stacks</b> column of the <b>Sessions</b> table.</li>
       </ul>
     </div></details>
   </li>
   <li>
-    <div class="label">AstroWizard</div>
+    <div class="label">Your processing program</div>
     <div class="what">Process it and save it with the right name</div>
-    <div>Open the <code>.fits</code> from <code>stacks/</code>. Using the name from the <a href="#name">builder below</a>, save the <b>TIFF</b> in <code>PROCESSED/&lt;ID&gt;/final/</code> and the <b>JPG</b> in <code>PROCESSED/AstroWizard/JPGs/</code>.</div>
+    <div>Open the stack in your processing program (AstroWizard, Siril, GraXpert, PixInsight, …). Save the result, named with the <a href="#name">builder below</a>, in <code>PROCESSED/&lt;ID&gt;/final/</code>.</div>
     <details class="more"><summary>Detail</summary><div class="body">
       <ul>
-        <li>The TIFF and the JPG have the same name; only the extension changes.</li>
-        <li>Once the TIFF is saved you can close AstroWizard: there's nothing else to move. Forgot the starless version? AstroWizard opens the finished TIFF.</li>
-        <li>You can reprocess from the same <code>.fits</code> as often as you like: each round goes up one version (<code>v1</code> → <code>v2</code>). You only need to restack when the data changes.</li>
+        <li>A JPG or PNG is what PhotonLog shows; a TIFF of the same name can sit beside it (PhotonLog skips TIFFs: same picture, ten times the size).</li>
+        <li>A copy without the stars, named <code>&lt;image&gt;_starless.jpg</code>, is used by some cards and videos.</li>
+        <li>You can reprocess the same stack as often as you like: each round goes up one version (<code>v1</code> → <code>v2</code>). You only need to restack when the data changes.</li>
       </ul>
     </div></details>
   </li>
   <li>
     <div class="label">PhotonLog</div>
     <div class="what">Rescan again</div>
-    <div>Press <b class="ui">Rescan</b>: the image shows up under the target, with the stack it came from (<em>from 304f</em>).</div>
+    <div>Press <b class="ui">Rescan</b>: the image shows up under the target, with the stack it came from (<em>from 406f</em>).</div>
     <details class="more"><summary>Detail</summary><div class="body">
-      <p>If it says <em>guess</em> instead of <em>from …</em>, the name is missing the stack (<code>…_304f_…</code>): rename it with the builder and press Rescan again.</p>
+      <p>If it says <em>guess</em> instead of <em>from …</em>, the name is missing the stack (<code>…_406f_…</code>): rename it with the builder and press Rescan again.</p>
     </div></details>
   </li>
 </ol>
@@ -274,51 +273,48 @@
 
 <!-- ============ NAME BUILDER ============ -->
 <h2 id="name">The final image's name</h2>
-<p class="hint">Type, then copy the result. The number of frames comes from the stack's name (<code>…_wizardstack_<b>304f</b>.fits</code>).</p>
+<p class="hint">Type, then copy the result. The stack part is the number of frames in the stack the image comes from.</p>
 
 <div class="builder card">
   <div class="result" id="nameOut"></div>
   <div class="fields">
-    <label><span class="label">ID</span><input id="fId" value="NGC7331" spellcheck="false"></label>
-    <label><span class="label">Nickname</span><input id="fNick" value="SuperNova" placeholder="optional" spellcheck="false"></label>
-    <label><span class="label">Stack</span><input id="fStack" value="304f" spellcheck="false"></label>
+    <label><span class="label">ID</span><input id="fId" value="M13" spellcheck="false"></label>
+    <label><span class="label">Nickname</span><input id="fNick" value="HerculesCluster" placeholder="optional" spellcheck="false"></label>
+    <label><span class="label">Stack</span><input id="fStack" value="406f" spellcheck="false"></label>
     <label><span class="label">Variant</span><select id="fVar">
-      <option value="">none</option><option>starless</option><option>labelled</option>
-      <option>zoomed</option><option>insta</option><option>orb</option></select></label>
+      <option value="">none</option><option>starless</option><option>labelled</option><option>zoomed</option></select></label>
     <label><span class="label">Version</span><input id="fVer" type="number" min="1" value="1"></label>
   </div>
   <details class="more" style="margin-top:12px"><summary>What each part is</summary><div class="body">
     <ul>
       <li><b>ID</b>: the catalog number without spaces (<code>M45</code>, <code>IC1805</code>). The only part you must have.</li>
       <li><b>Nickname</b>: optional, whatever you like (<code>Pleiades</code>, <code>PacmanNebula</code>).</li>
-      <li><b>Stack</b>: the frames of the <code>.fits</code> the image comes from, plus <code>f</code>. Several nights stacked together from the subs give <b>one</b> stack with its own number (say <code>498f</code>). <code>218f+304f</code> is only for a stack of stacks: two finished <code>.fits</code> combined afterwards.</li>
+      <li><b>Stack</b>: the frames of the stack the image comes from, plus <code>f</code>. Several nights stacked together from the subs give <b>one</b> stack with its own number (say <code>498f</code>). <code>218f+304f</code> is only for a stack of stacks: two finished stacks combined afterwards.</li>
       <li><b>Version</b>: the round of processing of <em>that</em> stack. If the subs change, it's another stack (another number of frames), which starts again at <code>v1</code>.</li>
-      <li>Don't add <code>FINAL</code>, <code>improved</code>, <code>AstroWizard</code>, <code>firstNight</code>… The stack and the version already say it.</li>
+      <li>Don't add <code>FINAL</code>, <code>improved</code>, <code>new</code>… The stack and the version already say it.</li>
     </ul>
   </div></details>
 </div>
 
 <!-- ============ FOLDERS ============ -->
 <h2 id="folders">Where each file goes</h2>
-<p class="hint">One folder per target in <code>PROCESSED</code>, named by its ID without spaces.</p>
+<p class="hint">A suggested layout: one folder per target in <code>PROCESSED</code>, named by its ID without spaces.</p>
 <div class="folders card">
-  <code>Raw_Seestar/NGC 7331_sub/</code><span>The subs, just as you copied them off the Seestar. Never touched.</span>
+  <code>Raw_Seestar/M 13_sub/</code><span>The subs, just as you copied them off the Seestar. Never touched.</span>
   <code>STACKING/</code><span>The sets of nights (links). Removed with <b>Remove</b> when you're done.</span>
-  <code>PROCESSED/NGC7331/stacks/</code><span>Each <code>.fits</code> from the wizard, with its <code>_receipts.txt</code>.</span>
-  <code>PROCESSED/NGC7331/final/</code><span>The TIFFs from AstroWizard.</span>
-  <code>PROCESSED/NGC7331/siril/</code><span>If you used Siril: its files. The intermediate ones can go.</span>
-  <code>PROCESSED/AstroWizard/JPGs/</code><span>The JPGs and videos of every target, together.</span>
+  <code>PROCESSED/M13/stacks/</code><span>Each stack, with its receipt or sequence files.</span>
+  <code>PROCESSED/M13/final/</code><span>Your finished images (JPG, and the TIFF if you keep one).</span>
 </div>
-<p class="hint" style="margin-top:10px">PhotonLog looks through all of <code>PROCESSED</code>, in any subfolder: it recognises an image by its name and a stack by its receipt. The folders are for you; the one thing that must hold is that each receipt sits next to its stack.</p>
+<p class="hint" style="margin-top:10px">PhotonLog looks through all of your processed folders, in any subfolder: it recognises an image by its name and a stack by its receipt. The layout is for you; the one thing that must hold is that each receipt sits next to its stack.</p>
 
 <!-- ============ RULES ============ -->
 <h2>Four rules</h2>
 <p class="hint">Keep them, and PhotonLog works out by itself what's in each image.</p>
 <div class="rules">
-  <div class="rule card"><div class="t">Don't touch the subs</div><div class="short">No moving, no renaming, no splitting by night. The stack the wizard leaves next to them does go to PROCESSED.</div></div>
-  <div class="rule card"><div class="t">Stack + receipt, always together</div><div class="short">With the names the wizard gave them.</div></div>
-  <div class="rule card"><div class="t">The name says the stack</div><div class="short"><code>…_304f_v1.jpg</code></div></div>
-  <div class="rule card"><div class="t">Keep one stack per night</div><div class="short">Even after you make a combined one.</div></div>
+  <div class="rule card"><div class="t">Don't touch the subs</div><div class="short">No moving, no renaming, no splitting by night.</div></div>
+  <div class="rule card"><div class="t">Stack + receipt, always together</div><div class="short">With the names your stacking program gave them.</div></div>
+  <div class="rule card"><div class="t">The name says the stack</div><div class="short"><code>…_406f_v1.jpg</code></div></div>
+  <div class="rule card"><div class="t">Keep the stacks your images came from</div><div class="short">Even after you make a new one.</div></div>
 </div>
 
 <!-- ============ FAQ ============ -->
@@ -326,27 +322,27 @@
 <div class="faq">
   <details class="card"><summary>Where is everything in PhotonLog?</summary><div class="a">
     <ul>
-      <li><b>Rescan</b>: the button at the top right of the main page.</li>
+      <li><b>Rescan</b> and <b>Settings</b>: the buttons at the top right of the main page.</li>
       <li><b>The target's window</b>: opens when you click its card. In it:
         <ul>
-          <li>the processed versions, each with <em>from 304f</em> (or <em>guess</em> if the name doesn't say the stack);</li>
+          <li>the processed versions, each with <em>from 406f</em> (or <em>guess</em> if the name doesn't say the stack);</li>
           <li>the <b>Stacks</b> table: one stack per row; under <b>Nights used</b>, subs used / subs there were, by night;</li>
           <li>the <b>Sessions</b> table: one night per row, with boxes to tick, the <b>In stacks</b> column, and below it the <b>Stacking set from the ticked nights</b> button and the list of sets with <b>Remove</b>.</li>
         </ul></li>
     </ul>
   </div></details>
-  <details class="card"><summary>How does PhotonLog know which stack, subs and nights a JPG comes from?</summary><div class="a">
+  <details class="card"><summary>How does PhotonLog know which stack, subs and nights an image comes from?</summary><div class="a">
     <p>From a chain of file names. <b>It isn't stored anywhere</b>: PhotonLog builds it again on every <b>Rescan</b> by reading the folders.</p>
     <ol class="chain">
-      <li><div class="node">JPG<small>PROCESSED</small></div>
+      <li><div class="node">Image<small>PROCESSED</small></div>
         <div class="ex"><code>NGC281_PacmanNebula_667f_v1.jpg</code></div></li>
       <li class="link"><div class="arrow">↓</div><div class="how"><b>Target:</b> the ID in the file's name (or its folder's). <b>Stack:</b> <code>667f</code> = that target's stack with 667 frames. If there are two stacks with 667, the newest one before the image.</div></li>
       <li><div class="node">Stack<small>.fits</small></div>
         <div class="ex"><code>NGC_281_drizzle2x_wizardstack_667f.fits</code></div></li>
-      <li class="link"><div class="arrow">↓</div><div class="how">The receipt is in the <b>same folder</b> as the stack, and its <code>autosaved:</code> line names the stack it saved. PhotonLog looks for receipts in <code>Raw_Seestar</code>, <code>STACKING</code> and <code>PROCESSED</code>.</div></li>
-      <li><div class="node">Receipt<small>_receipts.txt</small></div>
+      <li class="link"><div class="arrow">↓</div><div class="how">The receipt is in the <b>same folder</b> as the stack and names it. PhotonLog looks for receipts in your Seestar folder, <code>STACKING</code> and your processed folders.</div></li>
+      <li><div class="node">Receipt<small>list of subs</small></div>
         <div class="ex"><code>…_667f_receipts.txt</code></div></li>
-      <li class="link"><div class="arrow">↓</div><div class="how">One <code>[ok]</code> line per sub that went in (plus the reference one), with the <b>sub's name</b>. One <code>[skip]</code> per sub it couldn't align.</div></li>
+      <li class="link"><div class="arrow">↓</div><div class="how">One line per sub that went in, with the <b>sub's name</b>.</div></li>
       <li><div class="node">Subs<small>Raw_Seestar</small></div>
         <div class="ex"><code>Light_NGC 281_10.0s_LP_20260922-213826.fit</code><br>
           <code>Light_NGC 281_20.0s_LP_20261005-202814.fit</code><br>… 667 in all</div></li>
@@ -355,51 +351,33 @@
         <div class="ex">
           22 Sep · 506 × 10 s + 6 × 20 s<br>
           5 Oct · 1 × 10 s + 154 × 20 s<br>
-          = 507 × 10 s + 160 × 20 s = 8,270 s = <b style="color:var(--star)">2.30 h</b><br>
-          <span style="font-size:13px">The <code>.fits</code> header (the metadata inside the file) says 1.85 h: <code>LIVETIME</code> = 667 × 10 s. That's why PhotonLog doesn't use it.</span></div></li>
+          = 507 × 10 s + 160 × 20 s = 8,270 s = <b style="color:var(--star)">2.30 h</b></div></li>
     </ol>
-    <h4>Other facts it reads from the files</h4>
-    <ul>
-      <li><b>Graded out</b>: subs of the same target and exposure that are in <code>Raw_Seestar</code> but on no line of the receipt. The wizard dropped them before aligning.</li>
-      <li><b>The stack's date</b>: the date the <code>.fits</code> was last changed.</li>
-      <li><b>Duplicate JPGs</b>: files with the same bytes count as one version.</li>
-    </ul>
-    <h4>The one exception written by hand</h4>
-    <p><code>config/versions.yaml</code>: JPG name → stack name. It's read <b>before</b> the file's name, for images whose name doesn't say the stack (older ones, say). If an image isn't there and doesn't say the stack, PhotonLog marks it <em>guess</em>: the newest stack before the image.</p>
     <h4>What breaks the chain</h4>
     <ul>
-      <li>Deleting or losing the <b>receipt</b>: the stack stops existing for PhotonLog.</li>
-      <li>Renaming or moving a <b>sub</b> in <code>Raw_Seestar</code>: it no longer matches its line in the receipt, and the per-night counts in the Stacks table (used / there were / graded out) come out wrong.</li>
-      <li>Saving the JPG without the <code>…f</code> in its name: it stays a <em>guess</em>.</li>
-      <li>Deleting the <code>.fits</code> but keeping the receipt: the stack still counts, with the receipt's date.</li>
+      <li>Deleting or losing the <b>receipt</b>: PhotonLog can't count the stack's hours any more.</li>
+      <li>Renaming or moving a <b>sub</b>: it no longer matches its line in the receipt, and the per-night counts come out wrong.</li>
+      <li>Saving the image without the <code>…f</code> in its name: it stays a <em>guess</em>.</li>
     </ul>
   </div></details>
   <details class="card"><summary>Restack, or only reprocess?</summary><div class="a">
-    <p><b>Restack</b> only when the data changes: a new night, another wizard <em>mood</em>, or another choice of nights.</p>
-    <p><b>Reprocess</b> (from the <code>.fits</code>) for everything else. It's much cheaper.</p>
+    <p><b>Restack</b> only when the data changes: a new night, other stacking settings, or another choice of nights.</p>
+    <p><b>Reprocess</b> (from the stack you have) for everything else. It's much quicker.</p>
   </div></details>
   <details class="card"><summary>What can I delete?</summary><div class="a">
     <ul>
-      <li><span style="color:var(--g-ok)">Keep:</span> every stack a final image came from, with its receipt; the <code>.fit</code> files in <code>Raw_Seestar</code>.</li>
-      <li><span style="color:var(--g-warn)">Can go:</span> stacks nothing came from, Siril's intermediate files, AstroWizard's intermediate files (<code>…_AW1_init.fits</code> to <code>…_AW8_crop.fits</code>, if processing was interrupted or you've exported already), sketches, and the subs' <code>.jpg</code>/<code>_thn.jpg</code> if you don't look at them.</li>
-      <li>A stack you won't use but want to keep a note of? Move it with its receipt to <code>stacks/rejected/</code> and write why in <code>&lt;stack&gt;_why.txt</code>. The <code>.fits</code> can go; the receipt keeps the record.</li>
-    </ul>
-  </div></details>
-  <details class="card"><summary>How long does it take?</summary><div class="a">
-    <ul>
-      <li>Without drizzle: about 20 min for ~670 frames.</li>
-      <li>With drizzle 2×: ~10 times longer (12–18 s per frame). 520 frames ≈ 2 h.</li>
-      <li>A drizzled stack: 0.6–1.2 GB. Without drizzle: ~100 MB.</li>
+      <li><span style="color:var(--g-ok)">Keep:</span> every stack a finished image came from, with its receipt; the subs (<code>.fit</code>) in your Seestar folder.</li>
+      <li><span style="color:var(--g-warn)">Can go:</span> stacks nothing came from, your programs' intermediate files, and the subs' small <code>.jpg</code> previews if you don't look at them (PhotonLog counts each sub from its <code>.fit</code>).</li>
     </ul>
   </div></details>
   <details class="card"><summary>Which night does a sub belong to?</summary><div class="a">
     <p>Anything before 09:00 counts as the night before. A sub from 1 a.m. on 12 October belongs to the night of the 11th.</p>
   </div></details>
   <details class="card"><summary>The Stacking set button gives a link error</summary><div class="a">
-    <p>Hard links only work on the same drive. <code>STACKING</code> has to be on the same drive as <code>Raw_Seestar</code> (it's <code>stacking_dir</code> in <code>config/library.yaml</code>).</p>
+    <p>Hard links only work on the same drive. <code>STACKING</code> has to be on the same drive as your Seestar folder (it's <code>stacking_dir</code> in <code>config/library.yaml</code>).</p>
   </div></details>
-  <details class="card"><summary>Why don't the hours match the FITS?</summary><div class="a">
-    <p>PhotonLog adds up the exposure of every sub the receipt says was used. The FITS's <code>LIVETIME</code> gets it wrong with mixes of 10 s + 20 s and with stacks of stacks.</p>
+  <details class="card"><summary>Why don't the hours match the stack's own header?</summary><div class="a">
+    <p>PhotonLog adds up the exposure of every sub the receipt says was used. A stack's header (<code>LIVETIME</code>) can get it wrong with mixes of 10 s and 20 s subs, and with stacks of stacks.</p>
   </div></details>
 </div>
 
@@ -413,17 +391,17 @@
   const CASES = {
     first: {
       path: "all",
-      big: "The Seestar's whole folder",
-      nights: [N("11 Sep", "on"), N("14 Sep", "on"), N("22 Sep", "on")],
-      small: "First a stack without drizzle, to check how it came out. When you like it, the same folder with drizzle.",
-      more: more("<p>Afterwards, in PhotonLog, the target's <b>Stacks</b> table tells you how many subs it used from each night (hover over a night for the detail). A low percentage is no reason to drop the night: the wizard already dropped the bad frames, and the ones it used add signal.</p>")
+      big: "All of the target's subs",
+      nights: [N("11 Sep", "on"), N("12 Sep", "on"), N("14 Sep", "on")],
+      small: "First a stack without drizzle, to check how it came out. When you like it, the same subs with drizzle.",
+      more: more("<p>Afterwards, in PhotonLog, the target's <b>Stacks</b> table tells you how many subs it used from each night (hover over a night for the detail). A low percentage is no reason to drop the night: the stacking program already dropped the bad frames, and the ones it used add signal.</p>")
     },
     new: {
       path: "all",
-      big: "The whole folder again, with the new night",
-      nights: [N("11 Sep", "on"), N("12 Oct", "on"), N("new", "on")],
+      big: "All the subs again, with the new night",
+      nights: [N("11 Sep", "on"), N("12 Sep", "on"), N("new", "on")],
       small: "A new stack from the subs of every night, with its own number of frames: its image starts at v1. Don't add the old stack to a new one.",
-      more: more("<p>One stack of all the subs registers, rejects and drizzles once: it comes out sharper than combining stacks. The earlier stack stays as the record of that night.</p>")
+      more: more("<p>One stack of all the subs registers, rejects and drizzles once: it comes out sharper than combining stacks. Keep the earlier stack if an image came from it.</p>")
     },
     compare: {
       path: "set",
@@ -438,21 +416,21 @@
       big: "A set with all but the bad one",
       nights: [N("27 Sep", "on"), N("30 Sep", "off")],
       small: "Tip: in PhotonLog, in the target's Stacks table, a night with very few subs used usually had clouds or dew.",
-      more: more("<p>StackingWizard already drops the bad frames (PhotonLog shows them as <em>graded out</em> when you hover), so a so-so night does no harm. Leave it out only if, looking at the result, you see it makes it worse.</p><p>If a whole night came out at 0, try another wizard <em>mood</em> first: a stack in <em>standard</em> mood can lose a whole night that <em>lenient</em> keeps.</p>")
+      more: more("<p>Stacking programs already drop the bad frames, so a so-so night does no harm. Leave it out only if, looking at the result, you see it makes it worse. If a whole night was dropped, try looser settings in your stacking program first.</p>")
     },
     reprocess: {
       badge: "No new stack",
       big: "Don't tick anything",
       nights: [],
-      small: "Open the .fits you already have in PROCESSED/&lt;ID&gt;/stacks in AstroWizard and save with the next version (v2, v3…).",
-      more: more("<p>The stack is the expensive part (hours with drizzle). Processing can be repeated for free as often as you like from the same <code>.fits</code>.</p>")
+      small: "Open the stack you already have in PROCESSED/&lt;ID&gt;/stacks and save the result with the next version (v2, v3…).",
+      more: more("<p>The stack is the slow part (hours with drizzle). Processing can be repeated as often as you like from the same stack.</p>")
     },
     stacks: {
       badge: "Hardly ever",
       big: "Better a new stack of all the subs",
       nights: [],
       small: "Combining stacks is only worth it for a quick look, or when you don't have the subs any more.",
-      more: more("<ul><li>It adds an extra resampling, so it comes out softer.</li><li>There's no per-pixel rejection between nights.</li><li>Each stack has a different rotation and size: it has to be cropped to the common area.</li><li>If you do it anyway (StackingWizard does it in <em>The Handoff</em>), name the image <code>218f+304f</code>.</li></ul>")
+      more: more("<ul><li>It adds an extra resampling, so it comes out softer.</li><li>There's no per-pixel rejection between nights.</li><li>Each stack has a different rotation and size: it has to be cropped to the common area.</li><li>If you do it anyway, name the image with both stacks, such as <code>218f+304f</code>.</li></ul>")
     }
   };
   // recipe: two paths
@@ -485,13 +463,13 @@
   const render = () => {
     const id = clean($("fId").value) || "ID";
     const nick = clean($("fNick").value);
-    let stk = clean($("fStack").value).toLowerCase() || "304f";
+    let stk = clean($("fStack").value).toLowerCase() || "406f";
     stk = stk.split("+").map((p) => (/^\d+$/.test(p) ? p + "f" : p)).join("+");
     const v = $("fVar").value, ver = Math.max(1, parseInt($("fVer").value, 10) || 1);
     const x = '<span class="x">_</span>';
     $("nameOut").innerHTML = `<span class="id">${esc(id)}</span>` + (nick ? x + `<span class="nick">${esc(nick)}</span>` : "")
       + x + `<span class="stk">${esc(stk)}</span>` + (v ? x + `<span class="var">${v}</span>` : "")
-      + x + `<span class="ver">v${ver}</span><span class="x">.tiff · .jpg</span>`;
+      + x + `<span class="ver">v${ver}</span><span class="x">.jpg</span>`;
   };
   ["fId", "fNick", "fStack", "fVar", "fVer"].forEach((id) => $(id).addEventListener("input", render));
   render();
