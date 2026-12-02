@@ -1,0 +1,70 @@
+# PhotonLog settings. Run with:
+#   python -m photonlog         (scan, then open http://127.0.0.1:8765)
+# Relative paths are resolved against the project folder (the one holding run_photonlog.bat).
+
+title: Imaging Database
+eyebrow: Seestar S50 Pro            # small red line above the title
+tagline: "Every photon, logged. <em>Night after night.</em>"   # headline over the hours chart
+subtitle: null                      # null = computed: main site · Bortle · years
+
+# Where the Seestar writes its files (the folder copied off the scope, with "M 31", "M 31_sub", …)
+raw_dir: ../Raw_Seestar
+
+# Folders searched (recursively) for your finished, processed images. Each image is matched to a
+# target by the catalog id in its file name (M31_FINAL…, NGC_457_…, IC1805_…) or its folder name.
+processed_dirs:
+  - ../PROCESSED
+image_extensions: [.jpg, .jpeg, .png]   # TIFFs are skipped: same pictures, 10× the size
+
+# Stacking sets (python -m photonlog stackset, or Sessions in a target's window): folders of hard links
+# to the subs of the nights you pick, to point StackingWizard at. Must be on the same drive as raw_dir.
+stacking_dir: ../STACKING
+# Processed images whose file name contains one of these words are not shown as versions.
+exclude_image_words: [labelled, labeled, annotation, starless, nostars, starsonly, sketch, zoomed]
+
+# A frame taken before this hour (local time) belongs to the previous evening's night.
+night_cutoff_hour: 9
+
+# A session is tagged with a site from config/locations.yaml when the scope's GPS position
+# (SITELAT/SITELONG in the FITS header) is within this distance of it.
+site_radius_km: 10
+
+# Names shown for the telescope (TELESCOP keyword, serial number stripped) and filters (FILTER).
+telescope_names:
+  S50 Pro: Seestar S50 Pro
+  S50: Seestar S50
+  S30: Seestar S30
+filter_names:
+  IRCUT: IR-cut filter
+  LP: LP filter (dual-band Hα/OIII)
+# Used for Moon / Sun photos, which carry no FITS header.
+default_telescope: Seestar S50 Pro
+
+# Plate solving (python -m explorer solve IMAGE) runs Siril's command-line tool.
+# null = look on the PATH and in the usual install folders (C:\Program Files\Siril\bin, …).
+siril_cli: null
+
+# Tour videos (the Cards panel's Video tab, python -m photonlog video) are encoded by ffmpeg.
+# null = look on the PATH.
+ffmpeg: null
+
+# Your Instagram handle, a faint watermark at the bottom left of every video. null = none.
+handle: null
+
+# The card designs the Cards panel offers.
+card_designs: [classic]
+
+# Targets that are not in data/objects.json, or that you want to name differently.
+# Keys are matched like folder names (case, spaces and punctuation ignored).
+# category is one of: Galaxy, Emission Nebula, Reflection Nebula, Planetary Nebula, Dark Nebula,
+# Supernova Remnant, Star Cluster, Star, Solar System, Other.
+targets:
+  Alkaid:   {name: Alkaid, category: Star, detail: Star}
+  MilkyWay: {name: Milky Way, category: Other, detail: Wide-angle camera}
+  NGC 2419: {name: Intergalactic Wanderer, category: Star Cluster, detail: Globular cluster}
+  NGC 457:  {name: Owl Cluster, category: Star Cluster, detail: Open cluster}
+  Lunar:    {name: Moon, category: Solar System, detail: Moon}
+  Solar:    {name: Sun, category: Solar System, detail: Sun}
+
+# The phone viewer served live on your network (Phone → Share on my network): on or off; its port is share_port (8770 unless set).
+phone_share: false

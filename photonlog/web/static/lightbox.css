@@ -1,0 +1,102 @@
+/* The image viewer both pages share (lightbox.js). Colours and fonts come from the page's own :root. */
+.lightbox { position: fixed; inset: 0; z-index: 1000; background: rgba(5, 7, 8, 0.95); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; padding: 1.5rem; }
+.lightbox[hidden] { display: none; }
+.lightbox:fullscreen { padding: 0.75rem; }
+.lb-img { display: block; width: 100%; height: 100%; border-radius: 6px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6); }
+.lb-caption { margin-top: 1rem; text-align: center; font-size: 0.85rem; color: var(--fog, #97a1a1); }
+.lb-caption b, .lb-pcap b { color: var(--star, #e8e4dc); font-family: var(--font-display, system-ui); font-weight: 600; }
+.lb-caption .lb-links, .lb-pcap .lb-links { display: inline-block; margin-top: 0.35rem; }
+.lb-caption a, .lb-pcap a { color: var(--warm, #d9a38f); text-decoration: none; white-space: nowrap; }
+.lb-caption a:hover, .lb-caption a:focus-visible, .lb-pcap a:hover, .lb-pcap a:focus-visible { text-decoration: underline; }
+
+/* The controls float over the image (it can fill the screen, and run under them when zoomed). */
+.lb-btn { z-index: 2; background: rgba(5, 7, 8, 0.72); border: 1px solid var(--line, rgba(142, 150, 152, 0.35)); border-radius: 14px;
+  width: 54px; height: 54px; flex: none; display: flex; align-items: center; justify-content: center; cursor: pointer;
+  color: var(--fog, #97a1a1); transition: 0.2s; }
+.lb-btn:hover { border-color: var(--warm, #c47b74); color: var(--warm, #c47b74); }
+.lb-btn svg { width: 20px; height: 20px; }
+.lb-btn[hidden] { display: none; }
+.lb-tools { position: absolute; top: 1rem; right: 1rem; z-index: 2; display: flex; gap: 0.6rem; }
+.lb-nav { position: absolute; top: 50%; transform: translateY(-50%); }
+.lb-prev { left: 1rem; }
+.lb-next { right: 1rem; }
+.lb-zoom { position: absolute; top: 1rem; left: 1rem; z-index: 2; padding: 0.4rem 0.75rem; border: 1px solid var(--line, rgba(142, 150, 152, 0.35));
+  border-radius: 999px; background: rgba(5, 7, 8, 0.72); font-family: var(--font-mono, monospace); font-size: 0.72rem;
+  color: var(--fog, #97a1a1); pointer-events: none; }
+.lb-zoom[hidden] { display: none; }
+
+/* side by side (Lightbox.compare): a pane per picture, each with its caption, all zoomed and moved together */
+.lb-panes { display: none; }
+.lightbox.compare .lb-panes { display: grid; flex: none; }
+.lightbox.compare :is(.lb-stage, .lb-caption, .lb-nav, .lb-open, .lb-cards, .lb-rotate) { display: none; }
+.lb-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.lb-pview { position: relative; flex: none; min-height: 0; overflow: hidden; line-height: 0; cursor: zoom-in; touch-action: none; user-select: none; }
+.lb-panes.zoomed .lb-pview { cursor: grab; }
+.lb-panes.dragging .lb-pview { cursor: grabbing; }
+.lb-pimg { position: absolute; left: 50%; top: 50%; transform: translate(calc(-50% + var(--lb-x, 0px)), calc(-50% + var(--lb-y, 0px))); }
+.lb-pimg img { display: block; width: 100%; height: 100%; border-radius: 6px; }
+.lb-pimg img:not([src]) { visibility: hidden; }
+.lb-pcap { margin-top: 6px; text-align: center; font-size: 0.78rem; line-height: 1.45; color: var(--fog, #97a1a1); overflow-wrap: anywhere; }
+
+/* the slider: your photo and one other in the same place, the other uncovered right of a divider you drag */
+.lb-mode { display: none; }
+.lightbox:is(.compare, .can-compare) .lb-mode { display: flex; }
+.lightbox.compare.alone .lb-mode { display: none; }
+.lb-panes { position: relative; }
+.lb-pane[hidden] { display: none; }
+.lightbox.slider .lb-pane { grid-area: 1 / 1; }
+.lightbox.slider .lb-pane.lb-right { pointer-events: none; }          /* only its uncovered part and its caption */
+.lightbox.slider .lb-right :is(.lb-pview, .lb-pcap) { pointer-events: auto; }
+.lightbox.slider .lb-left .lb-pcap { margin-right: 50%; padding-right: 0.75rem; text-align: left; }
+.lightbox.slider .lb-right .lb-pcap { margin-left: 50%; padding-left: 0.75rem; text-align: right; }
+.lb-divider { display: none; position: absolute; top: 0; z-index: 1; width: 32px; transform: translateX(-50%);
+  cursor: ew-resize; touch-action: none; }
+.lightbox.slider .lb-divider { display: block; }
+.lb-divider::before { content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px; transform: translateX(-50%);
+  background: var(--star, #e8e4dc); box-shadow: 0 0 6px rgba(0, 0, 0, 0.6); }
+.lb-divider span { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 34px; height: 34px;
+  border-radius: 999px; display: flex; align-items: center; justify-content: center; background: rgba(5, 7, 8, 0.8);
+  border: 1px solid var(--star, #e8e4dc); color: var(--star, #e8e4dc); }
+.lb-divider svg { width: 18px; height: 18px; }
+.lb-pick { display: none; position: absolute; top: 1.4rem; left: 50%; transform: translateX(-50%); z-index: 2; gap: 0.4rem; }
+.lightbox.slider .lb-pick:not(:empty) { display: flex; }
+.lb-pick button { height: 1.9rem; padding: 0 0.8rem; border-radius: 999px; border: 1px solid var(--line, rgba(142, 150, 152, 0.35));
+  background: rgba(5, 7, 8, 0.72); color: var(--fog, #97a1a1); font-size: 0.75rem; cursor: pointer; }
+.lb-pick button.on { background: var(--star, #e8e4dc); border-color: var(--star, #e8e4dc); color: #11161c; }
+/* the two choosers of a version comparison: always there, in the slider and side by side */
+.lightbox.compare .lb-pick.choosers { display: flex; align-items: center; }
+.lb-pick select { height: 1.9rem; max-width: 13rem; padding: 0 0.5rem; border-radius: 999px; border: 1px solid var(--line, rgba(142, 150, 152, 0.35));
+  background: rgba(5, 7, 8, 0.85); color: var(--star, #e8e4dc); font-size: 0.75rem; cursor: pointer; }
+.lb-pick select option, .lb-pick select optgroup { background: #11161c; color: var(--star, #e8e4dc); }
+.lb-pick button[data-lb-swap] { width: 1.9rem; padding: 0; display: flex; align-items: center; justify-content: center; }
+.lb-pick button[data-lb-swap] svg { width: 16px; height: 16px; }
+.lb-pick button.lb-star { width: 1.9rem; padding: 0; font-size: 1rem; line-height: 1; }
+.lb-pick button.lb-star.on { border-color: var(--star, #e8e4dc); color: var(--star, #e8e4dc); }
+.lb-pick button.lb-star[hidden] { display: none; }
+
+/* hold to compare: the left picture alone, the other in its place while held (peek); no divider */
+.lb-hold { display: none; }
+.lightbox.compare.can-hold .lb-hold { display: flex; }
+.lb-hold.on { background: var(--star, #e8e4dc); color: #11161c; }
+.lightbox.hold .lb-divider { display: none; }
+.lightbox.hold .lb-pane .lb-pcap { margin: 6px 0 0; padding: 0; text-align: center; }
+.lightbox.hold:not(.peek) .lb-right .lb-pcap, .lightbox.hold.peek .lb-left .lb-pcap { visibility: hidden; }
+
+/* The stage is all the room the lightbox leaves (layout() sizes it); .lb-rot holds the image as it is
+   and is zoomed, moved and turned inside it. */
+.lb-stage { position: relative; flex: none; overflow: hidden; line-height: 0; cursor: zoom-in; touch-action: none; user-select: none; }
+.lb-stage.zoomed { cursor: grab; }
+.lb-stage.dragging { cursor: grabbing; }
+.lb-rot { position: absolute; left: 50%; top: 50%;
+  transform: translate(calc(-50% + var(--lb-x, 0px)), calc(-50% + var(--lb-y, 0px))) rotate(var(--lb-rot, 0deg)); }
+.lb-overlay, .lb-overlay svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+
+@media (max-width: 600px) {
+  .lightbox { padding: 0.75rem; }
+  .lb-btn { width: 44px; height: 44px; border-radius: 12px; }
+  .lb-tools { top: 0.6rem; right: 0.6rem; gap: 0.4rem; }
+  .lb-prev { left: 0.4rem; }
+  .lb-next { right: 0.4rem; }
+  .lb-pick { top: 3.9rem; }          /* under the buttons, not into them */
+}

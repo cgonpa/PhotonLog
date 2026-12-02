@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solar System</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230a0e13'/%3E%3Cellipse cx='16' cy='16' rx='12' ry='7' fill='none' stroke='%23b2914f' stroke-width='1.4'/%3E%3Ccircle cx='16' cy='16' r='3.2' fill='%23fff3d6'/%3E%3Ccircle cx='26.5' cy='13' r='1.8' fill='%23e8e4dc'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="universe.css">
+  <link rel="stylesheet" href="solar.css">
+</head>
+<body>
+  <canvas id="gl" aria-label="3-D map of the Solar System with the asteroids your subs caught" role="img"></canvas>
+  <div id="overlay" class="overlay"></div>
+
+  <header class="uv-top">
+    <a class="uv-back" href="./" title="Back to the imaging database">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
+      <span>Imaging database</span>
+    </a>
+
+    <nav class="uv-seg" aria-label="View">
+      <button type="button" class="seg-btn" data-view="inner" title="The Sun out to Mars, where your asteroids came closest">Inner</button>
+      <button type="button" class="seg-btn" data-view="belt" title="The main belt, out to Jupiter">Belt</button>
+      <button type="button" class="seg-btn" data-view="planets" title="All eight planets">Planets</button>
+      <span class="seg-sep" aria-hidden="true"></span>
+      <button type="button" class="seg-icon" id="layersBtn" title="Layers" aria-label="Layers" aria-expanded="false" aria-controls="layersMenu">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5zM2 8.5l6 3 6-3M2 11.2l6 3 6-3"/></svg>
+      </button>
+      <button type="button" class="seg-icon" id="fsBtn" title="Full screen" aria-label="Full screen">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>
+      </button>
+    </nav>
+
+    <a class="uv-back ss-uni" href="universe.html" title="Your deep-sky targets in 3-D">
+      <span>Universe</span>
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="m6 3 5 5-5 5"/></svg>
+    </a>
+  </header>
+
+  <div class="layers-menu" id="layersMenu" hidden></div>
+
+  <aside class="panel" id="panel" aria-live="polite"></aside>
+
+  <footer class="ss-time" id="timeBar">
+    <div class="ss-row">
+      <button type="button" class="ss-play" id="playBtn" aria-label="Play" title="Let time run">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z" fill="currentColor"/></svg>
+      </button>
+      <div class="ss-date" id="dateRead"></div>
+      <div class="ss-speeds" role="group" aria-label="Speed">
+        <button type="button" class="ps-chip" data-speed="1" title="One day a second">1 d/s</button>
+        <button type="button" class="ps-chip" data-speed="10" title="Ten days a second">10 d/s</button>
+        <button type="button" class="ps-chip" data-speed="60" title="Two months a second">60 d/s</button>
+      </div>
+      <button type="button" class="ps-chip" id="todayBtn" title="Where everything is today">Today</button>
+    </div>
+    <input type="range" id="daySlider" step="0.25" aria-label="Date">
+    <div class="ss-nights" id="nights"></div>
+  </footer>
+
+  <div class="ss-credit" id="credit"></div>
+  <div class="uv-error" id="uvError" hidden></div>
+
+  <script type="module" src="solar.js"></script>
+</body>
+</html>

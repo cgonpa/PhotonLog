@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>My Universe</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%230a0e13'/%3E%3Cellipse cx='16' cy='16' rx='12' ry='5' fill='none' stroke='%23c47b74' stroke-width='1.6'/%3E%3Ccircle cx='16' cy='16' r='3' fill='%23e8e4dc'/%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700&family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500&family=JetBrains+Mono:wght@400;500&display=swap">
+  <link rel="stylesheet" href="universe.css">
+  <link rel="stylesheet" href="lightbox.css">
+</head>
+<body>
+  <canvas id="gl" aria-label="3-D map of your targets" role="img"></canvas>
+  <div id="overlay" class="overlay" aria-hidden="false"></div>
+  <iframe id="solarFrame" class="solar-frame" title="The Solar System" hidden></iframe>
+
+  <header class="uv-top">
+    <a class="uv-back" href="./" title="Back to the imaging database">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
+      <span>Imaging database</span>
+    </a>
+
+    <nav class="uv-seg" aria-label="View">
+      <button type="button" class="seg-btn" data-stop="sky" title="Stand at the Sun and look around the sky">Sky</button>
+      <button type="button" class="seg-btn" data-stop="globe" title="The whole sky as a globe, seen from outside">Globe</button>
+      <button type="button" class="seg-btn" data-stop="universe" title="Your targets at their real distances">Universe</button>
+      <button type="button" class="seg-btn" data-stop="solar" title="The Solar System: the planets and the asteroids your subs caught, on their orbits">Solar</button>
+      <span class="seg-sep" aria-hidden="true"></span>
+      <button type="button" class="seg-icon" id="playBtn" title="Replay your journey, target by target" aria-label="Replay your journey">
+        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M5 3.2v9.6L12.6 8z" fill="currentColor"/></svg>
+      </button>
+      <button type="button" class="seg-icon" id="exportBtn" title="Save this view as an Instagram image (1080 × 1350)" aria-label="Export for Instagram">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2.5v7M5 6.8 8 9.8l3-3M3 11v2.5h10V11"/></svg>
+      </button>
+      <button type="button" class="seg-icon" id="layersBtn" title="Layers" aria-label="Layers" aria-expanded="false" aria-controls="layersMenu">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M8 2.5 14 5.5 8 8.5 2 5.5zM2 8.5l6 3 6-3M2 11.2l6 3 6-3"/></svg>
+      </button>
+      <button type="button" class="seg-icon" id="fsBtn" title="Full screen" aria-label="Full screen">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10"/></svg>
+      </button>
+    </nav>
+
+    <div class="uv-search">
+      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg>
+      <input id="q" type="search" placeholder="Find or add a target…" autocomplete="off" spellcheck="false"
+             aria-label="Find a target" aria-controls="qResults" aria-expanded="false">
+      <div class="q-results" id="qResults" role="listbox" hidden></div>
+    </div>
+  </header>
+
+  <div class="hz-bar" id="hzBar" hidden>
+    <div class="hz-row">
+      <button type="button" class="hz-btn" data-hz="free" title="Look anywhere, north of the sky up">Free sky</button>
+      <button type="button" class="hz-btn" data-hz="today" title="The sky over your observing site at 22:00 tonight, as you would see it">Today 22:00</button>
+    </div>
+    <div class="hz-more" id="hzMore" hidden>
+      <div class="hz-row">
+        <button type="button" class="hz-step" data-hz="prev" aria-label="Previous day">‹</button>
+        <input type="date" id="hzDate" aria-label="Date (the sky at 22:00)">
+        <button type="button" class="hz-step" data-hz="next" aria-label="Next day">›</button>
+      </div>
+      <input type="range" id="hzDay" min="0" max="365" step="1" aria-label="Day of the year (the sky at 22:00)">
+      <div class="hz-months" aria-hidden="true"><span>J</span><span>F</span><span>M</span><span>A</span><span>M</span><span>J</span><span>J</span><span>A</span><span>S</span><span>O</span><span>N</span><span>D</span></div>
+      <div class="hz-read" id="hzRead"></div>
+    </div>
+  </div>
+
+  <div class="layers-menu" id="layersMenu" hidden></div>
+
+  <aside class="panel" id="panel" hidden aria-live="polite"></aside>
+
+  <div class="export-head" id="exportHead" hidden></div>
+  <div class="export-credit" id="exportCredit" hidden>Galaxies behind: 2MASS Redshift Survey (Huchra et al. 2012), via VizieR</div>
+
+  <div class="replay-caption" id="replayCaption" hidden></div>
+
+  <footer class="uv-bottom" id="bottom">
+    <div class="ladder-head">
+      <span class="mode-name" id="modeName">Sky globe</span>
+      <span class="mode-hint" id="modeHint"></span>
+      <span class="legend" id="legend"></span>
+    </div>
+    <div class="ladder" id="ladder" role="slider" tabindex="0" aria-label="Distance scale"
+         aria-valuemin="1" aria-valuemax="8.5"></div>
+  </footer>
+
+  <div class="minimap" id="minimap" aria-hidden="true">
+    <canvas></canvas>
+    <span>Milky Way · from above</span>
+  </div>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+  <div class="tip" id="tip" hidden></div>
+  <div class="uv-error" id="uvError" hidden></div>
+
+  <script src="lightbox.js"></script>
+  <script type="module" src="universe.js"></script>
+</body>
+</html>

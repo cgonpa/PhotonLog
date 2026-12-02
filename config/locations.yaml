@@ -1,0 +1,21 @@
+# Observing sites. Keys are what you reference from a session file (`location: home`).
+# lat/lon in decimal degrees (N/E positive), elevation in metres, bortle 1-9.
+# min_alt (optional, default 30): the lowest altitude in degrees worth shooting from there (trees, roofs,
+# haze). The Universe view's altitude chart draws it and counts the hours above it.
+# The cards only ever say `region` (`region_es` in Spanish), never the name or the coordinates.
+#
+# Put your own sites here. A session is tagged with the site within site_radius_km
+# (config/library.yaml) of the GPS position the Seestar writes into its files.
+timezone: Europe/London
+
+sites:
+  home:
+    name: Home
+    label: HOME
+    lat: 51.477          # an example: the Royal Observatory, Greenwich
+    lon: -0.001
+    elevation: 46
+    bortle: 8
+    note: Back garden
+    region: England
+    region_es: Inglaterra

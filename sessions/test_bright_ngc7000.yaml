@@ -1,0 +1,11 @@
+# Test session: synthetic bright nebula filling the lower frame, to exercise the
+# contrast probe (panel gets more opaque). Replace the photo with a real one.
+object: NGC 7000
+photo: ../samples/placeholder_bright.jpg
+location: home
+date: 2026-08-22
+session_start: "22:30"
+session_end: "01:15"
+exposure: "300 × 10 s · Hα/OIII"
+description: |
+  Test card on a synthetic bright frame. The frosted panel should be darker here than on the M31 card.

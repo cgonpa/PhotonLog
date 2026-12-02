@@ -1,0 +1,61 @@
+{% extends "glass_base.html.j2" %}
+{% block style %}
+  /* the stars in this photo: the cover's crop with the nearest, the farthest and the brightest star it shows
+     ringed, and along the bottom one thin strip: how many stars Gaia measured and how far they are (a histogram) */
+  .photo { position: absolute; inset: 0; }
+  .photo img { display: block; width: {{ W }}px; height: {{ H }}px; object-fit: cover; }
+  .fade {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(5, 6, 10, 0) 52%, rgba(5, 6, 10, 0.4) 100%);
+  }
+  .ring {
+    position: absolute; width: 56px; height: 56px; margin: -28px 0 0 -28px; border-radius: 50%;
+    border: 2.5px solid var(--c); box-shadow: 0 0 0 1.5px rgba(0, 0, 0, 0.45), 0 0 18px var(--c);
+  }
+  .tag {
+    position: absolute; padding: 9px 16px 10px; border-radius: 17px;
+    background: rgba({{ g.glass_rgb }}, 0.5); border: 1px solid rgba(255, 255, 255, 0.16);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  }
+  .tag .k { font-size: 12.5px; font-weight: 600; letter-spacing: 0.2em; text-transform: uppercase; color: var(--c); }
+  .tag .n { margin-top: 3px; font-size: 25px; font-weight: 400; letter-spacing: -0.01em; white-space: nowrap; }
+  .tag .d { margin-top: 1px; font-size: 16.5px; line-height: 1.3; font-weight: 400; color: var(--ink-2); white-space: nowrap; }
+  .strip {
+    left: var(--inset); right: var(--inset); bottom: var(--inset); height: {{ strip_h }}px; padding: 20px 34px 14px;
+    border-radius: 26px; --glass-blur: 16px;
+    --glass: rgba({{ g.glass_rgb }}, {{ tint_bottom }});
+  }
+  .main { display: flex; align-items: flex-end; gap: {{ hist_gap }}px; }
+  .count { flex: none; width: {{ count_w }}px; }
+  .count .n { font-size: 56px; font-weight: 220; line-height: 1; letter-spacing: -0.03em; }
+  .count .l { margin-top: 6px; font-size: 17px; line-height: 1.25; font-weight: 400; color: var(--ink-2); }
+  .hist { display: block; flex: none; overflow: visible; }
+  .hist .ax line { stroke: rgba(255, 255, 255, 0.35); stroke-width: 1.5; }
+  .hist .ax text { fill: var(--ink-3); font-size: 14px; font-family: var(--sans); text-anchor: middle; }
+  .hist .ax > line:first-child { stroke: rgba(255, 255, 255, 0.18); }
+  .hist line.obj-under { stroke: rgba(5, 6, 10, 0.7); stroke-width: 5; }
+  .hist line.obj { stroke: #fff; stroke-width: 2; stroke-dasharray: 5 4; }
+  .hist text.obj { fill: var(--ink); font-size: 15px; font-weight: 560; font-family: var(--sans); letter-spacing: 0.02em; }
+  .by {
+    display: flex; justify-content: space-between; gap: 24px; margin-top: 10px; padding-top: 8px;
+    border-top: 1px solid var(--line); font-size: 15px; font-weight: 420; color: var(--ink-3); white-space: nowrap;
+  }
+{% endblock %}
+{% block ground %}
+  <div class="photo"><img src="{{ photo_uri }}" alt=""></div>
+  <div class="fade"></div>
+  {% for r in rings %}
+  <div class="ring" style="left:{{ '%.0f' % r.cx }}px;top:{{ '%.0f' % r.cy }}px;--c:{{ r.color }}"></div>
+  <div class="tag" style="{{ r.style }};--c:{{ r.color }}"><div class="k">{{ r.label }}</div><div class="n">{{ r.dist }}</div><div class="d">{{ r.left }}</div></div>
+  {% endfor %}
+{% endblock %}
+{% block body %}
+  <section class="glass strip">
+    <div class="main">
+      <div class="count"><div class="n">{{ count }}</div><div class="l">{{ count_label }}</div></div>
+      {{ hist_svg | safe }}
+    </div>
+    <div class="by"><span>{{ footer_left }}</span><span>{{ footer_right }}</span></div>
+  </section>
+{% endblock %}

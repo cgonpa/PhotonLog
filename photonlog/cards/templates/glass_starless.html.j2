@@ -1,0 +1,35 @@
+{% extends "glass_base.html.j2" %}
+{% block style %}
+  /* the cover's crop of the same photo, its stars taken out: next to the cover in the carousel */
+  .photo { position: absolute; inset: 0; }
+  .photo img { display: block; width: {{ W }}px; height: {{ H }}px; object-fit: cover; }
+  .fade {
+    position: absolute; inset: 0;
+    background: linear-gradient(180deg, rgba(5, 6, 10, 0) 66%, rgba(5, 6, 10, 0.38) 100%);
+  }
+  .strip {
+    left: var(--inset); right: var(--inset); bottom: var(--inset); padding: 32px 48px 26px;
+    --glass-blur: 16px;
+    --glass: rgba({{ g.glass_rgb }}, {{ tint_bottom }});
+  }
+  .strip .kicker { color: var(--accent); opacity: 0.95; }
+  .strip .kicker::after { background: rgba(255, 255, 255, 0.18); }
+  .strip .title { margin-top: 12px; font-size: 76px; }
+  .strip .line { margin-top: 10px; font-size: 27px; line-height: 1.36; font-weight: 360; color: var(--ink-2); }
+  .by {
+    display: flex; justify-content: space-between; gap: 24px; margin-top: 22px; padding-top: 16px;
+    border-top: 1px solid var(--line); font-size: 20px; font-weight: 420; color: var(--ink-3); white-space: nowrap;
+  }
+{% endblock %}
+{% block ground %}
+  <div class="photo"><img src="{{ photo_uri }}" alt=""></div>
+  <div class="fade"></div>
+{% endblock %}
+{% block body %}
+  <section class="glass strip">
+    <div class="kicker">{{ kicker }}</div>
+    <h1 class="title" data-fit="170" data-min="52">{{ name }}</h1>
+    <p class="line">{{ line }}</p>
+    <div class="by"><span>{{ footer_left }}</span><span>{{ footer_right }}</span></div>
+  </section>
+{% endblock %}

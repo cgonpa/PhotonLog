@@ -1,0 +1,8 @@
+# Which stack each processed image was made from, by file name. The scan reads this first; for
+# an image not listed here it takes the stacks named in the file name (…_304f…, 218f+304f), and
+# otherwise guesses the target's newest stack saved before the image (shown as a guess on the page).
+#
+# A value is a stack's file name without extension (r_M33_stacked, NGC_7331_drizzle2x_wizardstack_304f,
+# or a later file of the same Siril stack such as M33_preAstroWizard), several of them joined with
+# " + ", or "none" when the image doesn't come from a stack you still have.
+# List them with: python -m photonlog stacks

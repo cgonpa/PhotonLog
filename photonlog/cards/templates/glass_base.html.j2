@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<title>{{ obj.id }} · {{ page_title }}</title>
+<style>
+  /* Option 3 · "Glass": the photo stays underneath, the information sits on frosted panels. */
+  @font-face { font-family: "Inter Glass"; font-weight: 100 900; src: url("{{ fonts.sans_variable }}") format("truetype"); }
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("{{ fonts.sans_regular }}") format("truetype"); }
+  @font-face { font-family: "Inter"; font-weight: 500; src: url("{{ fonts.sans_medium }}") format("truetype"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("{{ fonts.sans_semibold }}") format("truetype"); }
+
+  :root {
+    --ink: {{ g.ink }};
+    --ink-2: {{ g.ink_2 }};
+    --ink-3: {{ g.ink_3 }};
+    --line: {{ g.line }};
+    --dots: {{ g.dots }};
+    --glass: rgba({{ g.glass_rgb }}, {{ tint }});
+    --glass-blur: {{ g.glass_blur }}px;
+    --accent: {{ accent }};
+    --sans: "Inter Glass", "Inter", "Segoe UI", system-ui, sans-serif;
+    --inset: {{ g.inset }}px;
+    --pad: {{ g.pad }}px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: {{ W }}px; height: {{ H }}px; overflow: hidden; background: #05060A; }
+  body {
+    position: relative; font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased;
+    font-optical-sizing: auto; font-feature-settings: "cv11", "ss03";
+  }
+
+  /* the photo, the same crop as the cover, softened and dimmed around the panels */
+  .bg { position: absolute; inset: 0; overflow: hidden; }
+  .bg img {
+    display: block; width: {{ W }}px; height: {{ H }}px; object-fit: cover;
+    filter: blur({{ g.bg_blur }}px) brightness({{ g.bg_dim }}) saturate(1.12);
+  }
+  .bg::after {
+    content: ""; position: absolute; inset: 0;
+    background: radial-gradient(120% 90% at 50% 40%, rgba(5, 6, 10, 0) 55%, rgba(5, 6, 10, 0.45) 100%);
+  }
+
+  .glass {
+    position: absolute; overflow: hidden;
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
+    backdrop-filter: blur(var(--glass-blur)) saturate(1.45);
+    border: 1px solid var(--line);
+    border-radius: 34px;
+    box-shadow: 0 40px 100px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+  }
+  .glass::before {      /* a faint sheen along the top edge, like light catching the glass */
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.075) 0%, rgba(255, 255, 255, 0) 22%);
+  }
+  .glass > * { position: relative; }
+
+  .kicker {
+    display: flex; align-items: center; gap: 20px; white-space: nowrap;
+    font-size: 19px; font-weight: 560; letter-spacing: 0.24em; text-transform: uppercase; color: var(--ink-3);
+  }
+  .kicker::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  .title {
+    font-weight: 250; font-size: 80px; line-height: 1.04; letter-spacing: -0.022em; color: var(--ink);
+    text-wrap: balance;
+  }
+  .subtitle {
+    font-size: 19px; font-weight: 500; letter-spacing: 0.22em; text-transform: uppercase; color: var(--ink-3);
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+
+  h2.section {
+    display: flex; align-items: baseline; justify-content: space-between; gap: 24px;
+    padding-bottom: 12px; border-bottom: 1px solid var(--line);
+    font-size: 27px; font-weight: 600; letter-spacing: -0.005em; color: var(--ink);
+  }
+  h2.section .meta {
+    font-size: 16px; font-weight: 520; letter-spacing: 0.2em; text-transform: uppercase; color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  /* label ·········· value */
+  .rows { display: flex; flex-direction: column; min-width: 0; }
+  .row { display: flex; align-items: baseline; gap: 12px; font-size: 23px; line-height: 1.8; min-width: 0; }
+  .row .k { color: var(--ink-3); font-weight: 380; white-space: nowrap; }
+  .row .leader {
+    flex: 1 1 auto; min-width: 18px; height: 2px; transform: translateY(-6px);
+    background-image: radial-gradient(circle, var(--dots) 0.9px, transparent 1.3px);
+    background-size: 7px 2px; background-repeat: repeat-x; background-position: left center;
+  }
+  .row .v { color: var(--ink); font-weight: 460; white-space: nowrap; }
+  {% block style %}{% endblock %}
+</style>
+</head>
+<body>
+  {% block ground %}<div class="bg"><img src="{{ photo_uri }}" alt=""></div>{% endblock %}
+  {% block body %}{% endblock %}
+  <script>
+    // Names, types and Spanish labels vary a lot in length: once the webfonts are in,
+    // shrink [data-fit] blocks to their height budget and squeeze table values that would
+    // push their row wider than its column.
+    document.fonts.ready.then(() => {
+      document.querySelectorAll("[data-fit]").forEach((el) => {
+        const max = parseFloat(el.dataset.fit), min = parseFloat(el.dataset.min || 40);
+        let size = parseFloat(getComputedStyle(el).fontSize);
+        while (el.getBoundingClientRect().height > max && size > min) {
+          size -= 2;
+          el.style.fontSize = size + "px";
+        }
+      });
+      document.querySelectorAll("[data-fit-w]").forEach((el) => {
+        let size = parseFloat(getComputedStyle(el).fontSize);
+        while (el.scrollWidth > el.clientWidth + 0.5 && size > 28) {
+          size -= 2;
+          el.style.fontSize = size + "px";
+        }
+      });
+      document.querySelectorAll(".row").forEach((row) => {
+        const v = row.querySelector(".v");
+        let size = parseFloat(getComputedStyle(v).fontSize);
+        while (row.scrollWidth > row.clientWidth + 0.5 && size > 15) {
+          size -= 1;
+          v.style.fontSize = size + "px";
+        }
+      });
+    });
+  </script>
+</body>
+</html>

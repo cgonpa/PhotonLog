@@ -1,0 +1,51 @@
+{% extends "glass_base.html.j2" %}
+{% block style %}
+  /* Seestar against Hubble or Webb: the heading on glass, your picture above theirs (the same field, the same
+     scale and turn), each with what took it, and their credit along the bottom */
+  .head { left: var(--inset); right: var(--inset); top: var(--inset); padding: 28px 44px 26px; }
+  .head .kicker { color: var(--accent); opacity: 0.95; }
+  .head .kicker::after { background: rgba(255, 255, 255, 0.18); }
+  .head .title { margin-top: 10px; font-size: 60px; }
+  .head .line {
+    margin-top: 8px; font-size: 21px; line-height: 1.38; font-weight: 360; color: var(--ink-2);
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .pics {
+    position: absolute; left: 0; right: 0; top: {{ pics_top }}px;
+    display: flex; flex-direction: column; align-items: center; gap: {{ gap }}px;
+  }
+  .pic {
+    position: relative; width: {{ pic_w }}px; height: {{ pic_h }}px; overflow: hidden; border-radius: 26px;
+    background: #000; border: 1px solid var(--line);
+    box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5);
+  }
+  .pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+  .chip {
+    position: absolute; left: 18px; bottom: 18px; padding: 9px 18px 10px; border-radius: 18px;
+    background: rgba({{ g.glass_rgb }}, 0.55);
+    -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    font-size: 20px; font-weight: 520; color: var(--ink); white-space: nowrap;
+  }
+  .chip.mine { color: var(--accent); }
+  .foot { left: var(--inset); right: var(--inset); bottom: var(--inset); padding: 16px 30px 15px; border-radius: 24px; }
+  .foot .credit { font-size: 15px; line-height: 1.4; font-weight: 420; color: var(--ink-2); }
+  .foot .by {
+    display: flex; justify-content: space-between; gap: 24px; margin-top: 8px; padding-top: 8px;
+    border-top: 1px solid var(--line); font-size: 17px; font-weight: 420; color: var(--ink-3); white-space: nowrap;
+  }
+{% endblock %}
+{% block body %}
+  <section class="glass head">
+    <div class="kicker">{{ kicker }}</div>
+    <h1 class="title" data-fit="70" data-min="40">{{ name }}</h1>
+    <p class="line">{{ line }}</p>
+  </section>
+  <div class="pics">
+    {% for p in pics %}<div class="pic"><img src="{{ p.uri }}" alt=""><span class="chip{% if p.mine %} mine{% endif %}">{{ p.label }}</span></div>{% endfor %}
+  </div>
+  <section class="glass foot">
+    <div class="credit">{{ credit }}</div>
+    <div class="by"><span>{{ footer_left }}</span><span>{{ footer_right }}</span></div>
+  </section>
+{% endblock %}

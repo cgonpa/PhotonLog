@@ -1,0 +1,71 @@
+{% extends "glass_base.html.j2" %}
+{% block style %}
+  /* Option 1's galactic drawings on glass: the panel fills the card, the drawing (card
+     coordinates, drawn by galaxy.py / galaxy3d.py / milkyway.py) sits on top of it */
+  .panel { left: var(--inset); right: var(--inset); top: var(--inset); bottom: var(--inset); }
+  /* cv05: lowercase l with a tail, so galactic "l 121°" never reads as a capital I */
+  body { font-feature-settings: "cv05", "cv11", "ss03"; }
+  .radar { position: absolute; left: 0; top: {{ radar_top }}px; display: block; font-variant-numeric: tabular-nums; }
+
+  .head { position: absolute; left: 92px; right: 92px; top: 86px; }
+  .big { display: flex; align-items: baseline; gap: 14px; margin-top: 18px; white-space: nowrap; }
+  .big .k { font-size: 30px; font-weight: 380; color: var(--ink-3); margin-right: -2px; }
+  .big .n {
+    font-size: {{ big_px }}px; font-weight: 220; line-height: 1; letter-spacing: -0.025em; color: var(--ink);
+    margin-right: 26px;
+  }
+  .big .n.obj { color: var(--accent); }
+  /* a number with its meaning in words underneath ("from the Sun", "below the disc") */
+  .big .nn { display: inline-flex; flex-direction: column; margin-right: 26px; }
+  .big .nn .n { margin-right: 0; }
+  .big .nn .w { margin-top: 10px; font-size: 17px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase;
+                color: var(--ink-3); }
+  .sub { margin-top: 18px; font-size: 19px; font-weight: 500; letter-spacing: 0.08em;
+         color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sub b { font-weight: 600; color: var(--ink-2); }
+  .caption {
+    margin-top: 12px; font-size: 20px; line-height: 1.45; font-weight: 360; color: var(--ink-2);
+    display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+
+  .readouts {
+    position: absolute; left: 92px; right: 92px; top: {{ readouts_top }}px;
+    display: grid; grid-template-columns: {{ readout_cols }}; column-gap: 0;
+  }
+  .readouts > div { min-width: 0; padding: 0 18px; border-left: 1px solid var(--line); }
+  .readouts > div:first-child { padding-left: 0; border-left: 0; }
+  .readouts .k { font-size: 12.5px; font-weight: 560; letter-spacing: 0.1em;      /* already upper case, "l · b" kept */
+                 color: var(--ink-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .readouts .v { margin-top: 8px; font-size: 30px; font-weight: 260; letter-spacing: -0.01em; color: var(--ink);
+                 white-space: nowrap; overflow: hidden; font-variant-numeric: tabular-nums; }
+  .readouts .v.small { font-size: 19px; line-height: 1.2; font-weight: 400; margin-top: 12px; color: var(--ink-2);
+                       white-space: normal; }
+
+  .foot {
+    position: absolute; left: 92px; right: 92px; bottom: 62px; display: flex; justify-content: space-between;
+    gap: 24px; padding-top: 16px; border-top: 1px solid var(--line);
+    font-size: 16px; font-weight: 420; color: var(--ink-3); white-space: nowrap;
+  }
+  .foot span:first-child { overflow: hidden; text-overflow: ellipsis; }
+{% endblock %}
+{% block body %}
+  <section class="glass panel"></section>
+
+  <header class="head">
+    <div class="kicker">{{ kicker }}</div>
+    <div class="big">
+      {% for b in bigs %}{% if b.note %}<span class="nn"><span class="n{% if b.obj %} obj{% endif %}">{{ b.v }}</span><span class="w">{{ b.note }}</span></span>
+      {%- else %}<span class="k">{{ b.k }}</span><span class="n{% if b.obj %} obj{% endif %}">{{ b.v }}</span>{% endif %}{% endfor %}
+    </div>
+    <div class="sub"><b>{{ obj.id }}</b> · {{ sub }}</div>
+    {% if caption %}<p class="caption">{{ caption }}</p>{% endif %}
+  </header>
+
+  {{ drawing_svg | safe }}
+
+  <section class="readouts">
+    {% for r in readouts %}<div><div class="k">{{ r.k }}</div><div class="v{% if r.small %} small{% endif %}">{{ r.v }}</div></div>{% endfor %}
+  </section>
+
+  <footer class="foot"><span>{{ footer_text }}</span><span>{{ footer_right }}</span></footer>
+{% endblock %}

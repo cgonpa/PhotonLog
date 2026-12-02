@@ -1,0 +1,42 @@
+# One file per session. Render with:
+#   python -m photonlog cards render sessions/example_m13.yaml
+object: M13                         # catalog id or alias from data/objects.json
+photo: ../samples/m13.jpg           # relative to this file (or absolute); falls back to the placeholder if missing
+focus: [0.5, 0.5]                  # point of the photo (x, y in 0..1) centred in the 4:5 crop, clamped at the edges
+zoom: 1.0                          # 1 = photo just fills the card, 2 = twice as close
+location: home             # key from config/locations.yaml
+date: 2026-09-14                    # evening date of the session (local)
+session_start: "21:12"              # local time, quoted so YAML keeps it as text
+session_end: "22:14"                # times before 17:00 are taken as the following morning
+capture_time: null                  # marker on the trace; defaults to the middle of the session
+exposure: "406 × 10 s · IR-cut"     # optional free text in the header line
+
+# Optional lead sentence for the "when that light left" card. Leave out for the computed one.
+light_text: null
+
+# Manual Spanish translation of light_text, used only when rendering with --lang es/both.
+# Leave out for a computed Spanish sentence instead.
+light_text_es: null
+
+# Distance ladder (Voyager 1, Proxima, Galactic Center …): "merged" into the "when that
+# light left" card (default), "separate" for its own card, or "off".
+ladder: merged
+
+# Option 3 (--design glass), imaging-session card — all optional:
+# integration_min: 25          # total integration in minutes (FITS LIVETIME / 60); default: subs × exposure
+# software: "Seestar app, Siril"
+
+# Optional overrides of catalog values (any of: common_name, type, constellation,
+# ra_deg, dec_deg, distance_ly, size_arcmin, magnitude)
+overrides: {}
+
+# Your own words. Wrapped automatically; roughly three lines fit.
+description: |
+  Hundreds of thousands of stars packed into a ball about 150 light-years across,
+  22,000 light-years away. 406 frames of 10 s over three nights on the Seestar.
+
+# Manual Spanish translation of description, used only when rendering with --lang es/both
+# (left out here — falls back to the English description above).
+# description_es: |
+#   Cientos de miles de estrellas en una bola de unos 150 años luz,
+#   a 22.000 años luz. 406 tomas de 10 s en tres noches con el Seestar.

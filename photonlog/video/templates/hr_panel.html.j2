@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<style>
+  /* The clean HR video's diagram (video/hrclean.py): a dark panel and the HR card's diagram in it, shot on
+     transparent at its grown size. Shot once as it is (without the rings' names, the Sun and the kinds of star),
+     then once per one of those, alone (html.layer, the one shown .on). */
+  @font-face { font-family: "Inter Glass"; font-weight: 100 900; src: url("{{ fonts.sans_variable }}") format("truetype"); }
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("{{ fonts.sans_regular }}") format("truetype"); }
+  @font-face { font-family: "Inter"; font-weight: 500; src: url("{{ fonts.sans_medium }}") format("truetype"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("{{ fonts.sans_semibold }}") format("truetype"); }
+  :root { --ink-2: {{ g.ink_2 }}; --ink-3: {{ g.ink_3 }};
+    --sans: "Inter Glass", "Inter", "Segoe UI", system-ui, sans-serif; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: {{ side }}px; height: {{ height or side }}px; overflow: hidden; background: transparent; }
+  body { font-family: var(--sans); -webkit-font-smoothing: antialiased; font-feature-settings: "cv11", "ss03"; }
+  .panel { position: absolute; inset: 0; border-radius: 22px; padding: {{ pad }}px;
+    background: rgba(8, 9, 14, 0.62); border: 1px solid rgba(255, 255, 255, 0.14); }
+  .hr { display: block; overflow: visible; }
+  .hr .ax rect { fill: rgba(0, 0, 0, 0.12); stroke: rgba(255, 255, 255, 0.12); }
+  .hr .ax line { stroke: rgba(255, 255, 255, 0.35); stroke-width: 1.5; }
+  .hr .ax text { fill: var(--ink-3); font-size: 19px; font-family: var(--sans); }
+  /* the plot is narrower than the card's: the hot and cool words smaller, so they don't meet */
+  .hr .ax text.t { fill: var(--ink-2); font-size: 17px; font-weight: 480; }
+  .hr text.rg { fill: rgba(255, 255, 255, 0.82); font-size: 25px; font-weight: 560; letter-spacing: 0.04em;
+    font-family: var(--sans); paint-order: stroke; stroke: rgba(5, 6, 10, 0.75); stroke-width: 5px; }
+  .hr circle.sun { fill: none; stroke: #fff; stroke-width: 2.5; }
+  .hr text.sun { fill: #fff; font-size: 22px; font-weight: 600; font-family: var(--sans);
+    paint-order: stroke; stroke: rgba(5, 6, 10, 0.8); stroke-width: 5px; }
+  .hr text.mk { font-size: 21px; font-weight: 600; font-family: var(--sans);
+    paint-order: stroke; stroke: rgba(5, 6, 10, 0.85); stroke-width: 5px; }
+  .hr .mark circle { display: none; }           /* the rings draw themselves round, in the video */
+  html:not(.layer) .hr .mark, html:not(.layer) .hr .sunmk, html:not(.layer) .hr .region { visibility: hidden; }
+  html.layer body * { visibility: hidden; }
+  html.layer .panel { background: transparent; border-color: transparent; }
+  html.layer body .on, html.layer body .on * { visibility: visible; }
+</style>
+</head>
+<body>
+  <div class="panel">{{ hr_svg | safe }}</div>
+</body>
+</html>

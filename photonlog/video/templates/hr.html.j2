@@ -1,0 +1,51 @@
+{% extends "glass_base.html.j2" %}
+{% block style %}
+  /* The HR video's still frame (video/hr.py): one frosted panel, the photo at the top of it, the diagram under it,
+     in the HR card's look. The dots, the running count and the rings are drawn over it frame by frame. Shot once
+     as it is (without the rings' names, the Sun and the kinds of star), then once per one of those, alone on
+     transparent (html.layer, the one shown .on). */
+  .panel { left: var(--inset); right: var(--inset); top: {{ L.panel_top }}px; height: {{ L.panel_h }}px; }
+  .head { position: absolute; left: {{ L.x }}px; top: {{ L.head_top }}px; width: {{ L.w }}px; }
+  .head .kicker { color: var(--accent); opacity: 0.95; }
+  .head .kicker::after { background: rgba(255, 255, 255, 0.18); }
+  .head .title { margin-top: 10px; font-size: 62px; white-space: nowrap; }
+  .photo { position: absolute; left: {{ L.photo.x }}px; top: {{ L.photo.y }}px; width: {{ L.photo.w }}px;
+    height: {{ L.photo.h }}px; border-radius: 10px; overflow: hidden; border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+  .photo img { display: block; width: 100%; height: 100%; filter: brightness({{ photo_dim }}); }
+  .plot { position: absolute; left: {{ L.plot.x }}px; top: {{ L.plot.y }}px; width: {{ L.plot.w }}px;
+    height: {{ L.plot.h }}px; }
+  .hr { display: block; overflow: visible; }
+  .hr .ax rect { fill: rgba(0, 0, 0, 0.18); stroke: rgba(255, 255, 255, 0.14); }
+  .hr .ax line { stroke: rgba(255, 255, 255, 0.35); stroke-width: 1.5; }
+  .hr .ax text { fill: var(--ink-3); font-size: 17px; font-family: var(--sans); }
+  .hr .ax text.t { fill: var(--ink-2); font-size: 18px; font-weight: 480; }
+  .hr text.rg { fill: rgba(255, 255, 255, 0.78); font-size: 22px; font-weight: 560; letter-spacing: 0.04em;
+    font-family: var(--sans); paint-order: stroke; stroke: rgba(5, 6, 10, 0.75); stroke-width: 5px; }
+  .hr circle.sun { fill: none; stroke: #fff; stroke-width: 2.5; }
+  .hr text.sun { fill: #fff; font-size: 19px; font-weight: 600; font-family: var(--sans);
+    paint-order: stroke; stroke: rgba(5, 6, 10, 0.8); stroke-width: 5px; }
+  .hr text.mk { font-size: 18px; font-weight: 600; font-family: var(--sans);
+    paint-order: stroke; stroke: rgba(5, 6, 10, 0.85); stroke-width: 5px; }
+  .hr .mark circle { display: none; }           /* the rings draw themselves round, in the video */
+  .by { position: absolute; left: {{ L.x }}px; top: {{ L.by_top }}px; width: {{ L.w }}px;
+    display: flex; justify-content: space-between; gap: 24px; padding-top: 14px;
+    border-top: 1px solid var(--line); font-size: 18px; font-weight: 420; color: var(--ink-3); white-space: nowrap; }
+
+  /* what comes in later: hidden on the still frame, alone when shot as a layer */
+  html:not(.layer) .hr .mark, html:not(.layer) .hr .sunmk, html:not(.layer) .hr .region { visibility: hidden; }
+  html.layer, html.layer body { background: transparent; }
+  html.layer body * { visibility: hidden; }
+  html.layer body .on, html.layer body .on * { visibility: visible; }
+  html.layer .hr .mark circle { display: none; }
+{% endblock %}
+{% block body %}
+  <section class="glass panel"></section>
+  <div class="head">
+    <div class="kicker">{{ kicker }}</div>
+    <h1 class="title" data-fit="70" data-min="44">{{ title }}</h1>
+  </div>
+  <div class="photo"><img src="{{ inset_uri }}" alt=""></div>
+  <div class="plot">{{ hr_svg | safe }}</div>
+  <div class="by"><span>{{ footer_left }}</span><span>{{ footer_right }}</span></div>
+{% endblock %}

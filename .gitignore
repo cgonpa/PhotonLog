@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+samples/uploads/
+samples/placeholder_*.jpg
+assets/fonts/*.ttf
+.claude/
+
+# generated cards: keep the folder, not the files
+output/*
+!output/.gitkeep
+
+# imaging database: scan results and downscaled previews
+cache/
+# Universe view: three.js and sky data, fetched by `python -m photonlog` on first start
+photonlog/web/static/vendor/

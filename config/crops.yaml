@@ -1,0 +1,9 @@
+# Extra targets cut out of plate-solved frames. The imaging database's "Plate solving" section writes
+# this file; you can edit it by hand too (then press Rescan). Per target:
+#   frame:  the processed image that was plate-solved (its solution is in data/solves/)
+#   show:   objects with their own card and Universe ring, cut out of the frame. An entry is a catalog id,
+#           or {name, id, members} for several objects shown as one target (id: its catalog id, if any)
+#   hide:   only in the Universe view, with "All plate-solved objects" on (the default for anything with a size)
+#   ignore: left out (the default for objects without a size, mostly stars that got an NGC number, and for the
+#           faint galaxies only SIMBAD knows: UGC, PGC and the like)
+# Optional on a show/hide entry: size_arcmin, the crop's side (default: the circles plus some sky, ≥ 3′).

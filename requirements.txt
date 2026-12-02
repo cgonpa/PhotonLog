@@ -1,0 +1,12 @@
+astropy>=6.0
+playwright>=1.45
+jinja2>=3.1
+pyyaml>=6.0
+pillow>=10.0
+numpy>=1.26
+opencv-python>=4.8      # the tour video's rings (antialiased, sub-pixel)
+segno>=1.6              # the QR code of the phone viewer shared on the network (web/share.py)
+# optional: the 3D fly's stars on an NVIDIA card (video/gpu.py); without it they are drawn on the CPU
+# cupy-cuda13x[ctk]>=14
+# optional: online object lookup via Simbad
+# astroquery>=0.4.7

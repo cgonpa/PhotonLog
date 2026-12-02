@@ -1,0 +1,163 @@
+/* The Solar System view (solar.html): on top of universe.css, whose tokens, top bar, panel and layers menu it uses. */
+
+.ss-uni { justify-self: end; }
+
+/* ---------- labels over the canvas ---------- */
+.sb { position: absolute; left: 0; top: 0; will-change: transform; --c: var(--star); }
+.sb-dot { position: absolute; transform: translate(-50%, -50%); width: var(--s, 6px); height: var(--s, 6px); border-radius: 50%; background: var(--c); }
+.sb-label {
+  position: absolute; left: 9px; top: 0; transform: translateY(-50%); white-space: nowrap; font-family: var(--font-display);
+  font-size: 11.5px; font-weight: 600; color: var(--c); text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+.sb-label small { font-family: var(--font-mono); font-weight: 400; font-size: 10px; color: var(--fog); margin-left: 0.35em; }
+.sb.planet .sb-label { font-weight: 500; font-size: 10.5px; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.85; }
+.sb.earth .sb-dot { box-shadow: 0 0 0 3px rgba(111, 159, 196, 0.25); }
+.sb.minor .sb-label { font-weight: 500; font-size: 10px; color: var(--fog); }
+.sb.minor .sb-dot { opacity: 0.7; }
+.sb.mine { --c: var(--gold); z-index: 3; }
+.sb.mine .sb-dot { box-shadow: 0 0 0 3px rgba(178, 145, 79, 0.28), 0 0 12px rgba(178, 145, 79, 0.6); }
+.sb.mine.faint { --c: #8f8a7c; z-index: 2; }
+.sb.mine.faint .sb-dot { box-shadow: none; }
+.sb.mine .sb-hit { position: absolute; left: -10px; top: -10px; width: 20px; height: 20px; pointer-events: auto; cursor: pointer; border-radius: 50%; }
+.sb.mine .sb-label { pointer-events: auto; cursor: pointer; }
+.sb.mine.sel .sb-label { color: var(--star); }
+.sb.mine.sel .sb-dot { animation: ssPulse 2s ease-in-out infinite; }
+/* your Sun, Moon and planets: a planet keeps its own colour, ringed as yours; the Sun's label sits on its glow, the
+   Moon's just under the Earth (at this scale it would sit on top of it) */
+.sb.own .sb-dot { box-shadow: 0 0 0 3px rgba(178, 145, 79, 0.35); }
+.sb.own.planet .sb-label { opacity: 1; }
+.sb.own.sun .sb-dot { opacity: 0; }
+.sb.own.sun .sb-label { top: 14px; left: 0; transform: translate(-50%, 0); }
+.sb.own.moon .sb-dot { top: 15px; left: 3px; }
+.sb.own.moon .sb-label { top: 15px; left: 12px; font-weight: 500; font-size: 10.5px; }
+.sb.own.moon .sb-hit { top: 5px; }
+@keyframes ssPulse { 50% { box-shadow: 0 0 0 7px rgba(178, 145, 79, 0.12), 0 0 18px rgba(178, 145, 79, 0.8); } }
+/* where the subs caught it: a ring on its orbit, fixed in place */
+.sb.pin .sb-dot { width: 15px; height: 15px; background: none; border: 1.4px solid var(--gold); }
+.sb.pin .sb-label { left: 11px; font-weight: 500; font-size: 10px; color: var(--gold); opacity: 0.85; }
+.sb.pin.faint .sb-dot { border-color: #8f8a7c; border-style: dashed; }
+/* the far end of a line of sight */
+.sb.sight .sb-label { left: 0; transform: translate(-50%, -50%); font-weight: 500; font-size: 10.5px; color: rgba(157, 180, 214, 0.95); }
+.sb.sight .sb-label small { color: rgba(157, 180, 214, 0.65); }
+
+/* ---------- panel ---------- */
+.ss-list { display: flex; flex-direction: column; gap: 4px; margin-top: 0.9rem; }
+.ss-item {
+  display: grid; grid-template-columns: 12px 1fr auto; align-items: center; gap: 0.7rem; text-align: left; width: 100%;
+  background: none; border: 1px solid transparent; border-radius: var(--r-sm); padding: 0.55rem 0.6rem; cursor: pointer; color: var(--star);
+}
+.ss-item:hover { background: rgba(232, 228, 220, 0.05); border-color: var(--line-soft); }
+.ss-item i { width: 9px; height: 9px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 8px rgba(178, 145, 79, 0.6); }
+.ss-item.faint i { background: #8f8a7c; box-shadow: none; }
+.ss-item.own i { background: var(--c); box-shadow: 0 0 0 2px rgba(178, 145, 79, 0.45); }
+.ss-item b { font-family: var(--font-display); font-weight: 600; font-size: 0.9rem; }
+.ss-item small { display: block; color: var(--fog); font-size: 0.72rem; }
+.ss-item .d { font-family: var(--font-mono); font-size: 0.7rem; color: var(--fog); }
+.ss-k { font-family: var(--font-display); font-size: 0.56rem; letter-spacing: 0.16em; color: var(--fog); text-transform: uppercase; margin-top: 1.1rem; }
+.ss-crop { position: relative; aspect-ratio: 1; background: #07090b no-repeat; border-radius: var(--r-lg) var(--r-lg) 0 0; overflow: hidden; }
+.ss-crop svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ss-crop .trk { fill: none; stroke: var(--gold); stroke-width: 1.6; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.ss-crop .end { fill: none; stroke: var(--gold); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.ss-crop figcaption {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 1.4rem 0.9rem 0.6rem; font-size: 0.7rem; color: var(--fog);
+  background: linear-gradient(transparent, rgba(7, 9, 11, 0.9));
+}
+.ss-top { position: relative; }
+.ss-photo { position: relative; margin: 0; background: #000; border-radius: var(--r-lg) var(--r-lg) 0 0; overflow: hidden; }
+.ss-photo img { display: block; width: 100%; aspect-ratio: 1; object-fit: contain; }
+.ss-photo.mid { aspect-ratio: 1; background: #000 no-repeat 50% 50% / 250% auto; }
+.ss-photo.mid svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ss-photo.mid circle { fill: none; stroke: var(--gold); stroke-width: 0.5; }
+.ss-photo figcaption {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 1.4rem 0.9rem 0.6rem; font-size: 0.7rem; color: var(--fog);
+  background: linear-gradient(transparent, rgba(7, 9, 11, 0.9));
+}
+.ss-phase { display: block; width: 100%; height: auto; margin-top: 0.5rem; }
+.ss-phase .t { font-family: var(--font-display); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; fill: var(--fog); }
+.ss-phase .ray { stroke: rgba(255, 217, 138, 0.45); stroke-width: 1.2; stroke-dasharray: 3 4; }
+.ss-phase .orb { fill: none; stroke: var(--line); stroke-dasharray: 2 4; }
+.ss-phase .dark { fill: #2a2d31; }
+.ss-phase .lit { fill: #e8e4dc; }
+.ss-top:not(:has(.ss-crop)):has(.ss-vplay) { min-height: 3.4rem; }
+.ss-vplay {
+  position: absolute; top: 0.7rem; left: 0.7rem; display: flex; align-items: center; gap: 0.35rem; height: 34px; padding: 0 0.85rem 0 0.7rem;
+  border-radius: 999px; border: 1px solid var(--gold); background: rgba(9, 13, 18, 0.7); color: var(--gold); cursor: pointer; backdrop-filter: blur(6px);
+  font-family: var(--font-display); font-weight: 600; font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase;
+}
+.ss-vplay:hover { background: rgba(178, 145, 79, 0.18); }
+.ss-vplay svg { width: 12px; height: 12px; }
+.ss-video { background: #000; border-radius: var(--r-lg) var(--r-lg) 0 0; overflow: hidden; }
+.ss-video video { display: block; width: 100%; max-height: min(62vh, 600px); background: #000; }
+.ss-vbar { display: flex; flex-wrap: wrap; gap: 0.3rem; padding: 0.6rem 1.2rem 0; --c: var(--gold); }
+.ss-vbar [data-act="photo"] { margin-left: auto; }
+.ss-top.empty { height: 3rem; }
+.ss-nchips { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.5rem; }
+.ss-nchips .ps-chip.on { border-color: var(--gold); color: var(--gold); }
+
+/* ---------- layers: the belt's All · Fewer · Off ---------- */
+.layer-belt { cursor: default; }
+.ss-bmodes { display: flex; gap: 0.25rem; flex: none; }
+.ss-bmodes .ps-chip.on { border-color: var(--warm); color: var(--warm); }
+
+/* ---------- time bar ---------- */
+.ss-time {
+  position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 16; width: min(720px, calc(100vw - 2rem));
+  display: flex; flex-direction: column; gap: 0.35rem; padding: 0.6rem 0.9rem 0.7rem; border-radius: var(--r-lg);
+  background: var(--panel); border: 1px solid var(--line); backdrop-filter: blur(12px);
+}
+.ss-row { display: flex; align-items: center; gap: 0.6rem; }
+.ss-play {
+  width: 34px; height: 34px; flex: none; border-radius: 50%; border: 1px solid var(--line); background: none; color: var(--star);
+  cursor: pointer; display: flex; align-items: center; justify-content: center;
+}
+.ss-play:hover { border-color: var(--warm); color: var(--warm); }
+.ss-play svg { width: 14px; height: 14px; }
+.ss-date { flex: 1; font-family: var(--font-display); font-weight: 600; font-size: 0.95rem; }
+.ss-date small { font-family: var(--font-body); font-weight: 400; font-size: 0.74rem; color: var(--fog); margin-left: 0.5rem; }
+.ss-speeds { display: flex; gap: 0.25rem; }
+.ss-time .ps-chip.on { border-color: var(--warm); color: var(--warm); }
+.ss-time input[type="range"] { width: 100%; accent-color: var(--warm); margin: 0; }
+.ss-nights { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+.ss-nights .ps-chip { --c: var(--gold); }
+.ss-nights .ps-chip.on { border-color: var(--gold); color: var(--gold); }
+
+.ss-credit {
+  position: fixed; left: 1.2rem; bottom: 1rem; z-index: 5; max-width: 260px; font-size: 0.64rem; line-height: 1.4; color: rgba(151, 161, 161, 0.7);
+  pointer-events: none;
+}
+@media (max-width: 1240px) { .ss-credit { display: none; } }
+@media (max-width: 820px) {
+  .ss-uni span { display: none; }
+  .ss-time { bottom: 0.6rem; width: calc(100vw - 1.2rem); padding: 0.5rem 0.7rem; }
+  .ss-speeds { display: none; }
+  .ss-date small { display: block; margin-left: 0; }
+  .panel { bottom: auto; top: 6.6rem; max-height: 34vh; }
+  .layers-menu { top: 6.4rem; z-index: 35; }        /* under the buttons, over the panel */
+  .ss-video video { max-height: 26vh; }
+  /* the panel's bar: folded, the panel is that bar alone */
+  .ss-fold {
+    position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; width: 100%;
+    padding: 0.55rem 0.9rem; border: 0; border-bottom: 1px solid var(--line-soft); background: var(--panel); backdrop-filter: blur(14px);
+    color: var(--star); cursor: pointer; font-family: var(--font-display); font-weight: 600; font-size: 0.82rem; text-align: left;
+  }
+  .ss-fold span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ss-fold svg { width: 14px; height: 14px; flex: none; transform: rotate(180deg); transition: transform 0.2s; }
+  .panel.folded { overflow: hidden; }
+  .panel.folded > :not(.ss-fold) { display: none; }
+  .panel.folded .ss-fold { border-bottom: 0; }
+  .panel.folded .ss-fold svg { transform: none; }
+  /* the nights in one row, swiped sideways, so the time bar leaves the map its room */
+  .ss-nights { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .ss-nights::-webkit-scrollbar { display: none; }
+  .ss-nights .ps-chip { flex: none; }
+}
+.ss-fold { display: none; }
+@media (max-width: 820px) { .ss-fold { display: flex; } }
+
+/* inside the Universe view, as its Solar tab (solar.html?embed): no links back nor full screen, the Universe's bar has them */
+.embed .uv-back { visibility: hidden; }
+.embed #fsBtn { display: none; }
+@media (max-width: 820px) {
+  .embed .uv-back { display: none; }
+  .embed .panel { top: 4.2rem; }
+}

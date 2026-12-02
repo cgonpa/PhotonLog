@@ -1,0 +1,4 @@
+# Targets you want to image next. The Universe view (python -m photonlog, then "Universe") adds and
+# removes entries when you star a target; you can also edit this file by hand.
+# id is a catalog id from data/objects.json (targets found online are added there first).
+targets: []

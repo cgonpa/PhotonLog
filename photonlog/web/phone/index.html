@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07090b">
+  <title>PhotonLog</title>
+  <!-- PhotonLog on the phone: a copy of the library to look at, written by photonlog/web/phone.py -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="phone.css">
+  <link rel="stylesheet" href="solver.css">
+</head>
+<body>
+  <header class="bar">
+    <button class="back" id="back" type="button" aria-label="Back" hidden>
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12.5 4 6.5 10l6 6"/></svg>
+    </button>
+    <div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="9" fill="none" stroke="#c47b74" stroke-width="2"/><circle cx="16" cy="16" r="3" fill="#e8e4dc"/><path d="M16 1v5M16 26v5M1 16h5M26 16h5" stroke="#8e9698" stroke-width="1.5"/></svg><span id="brand">PhotonLog</span></div>
+  </header>
+  <main id="main"></main>
+  <div class="viewer" id="viewer" hidden>
+    <div class="vw-scroll" id="vwScroll"><img id="vwImg" alt=""></div>
+    <div class="vw-cmp" id="vwCmp" hidden>
+      <div class="cmp-box" id="cmpBox">
+        <div class="cmp-l"><img id="cmpA" alt=""></div>
+        <div class="cmp-l" id="cmpR"><img id="cmpB" alt=""></div>
+        <div class="cmp-div" id="cmpDiv"><i></i></div>
+        <span class="cmp-tag" id="cmpTagA"></span><span class="cmp-tag r" id="cmpTagB"></span>
+      </div>
+    </div>
+    <video id="vwVid" controls playsinline hidden></video>
+    <div class="vw-cap" id="vwCap"></div>
+    <button class="vw-x" id="vwClose" type="button" aria-label="Close">
+      <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 5l10 10M15 5 5 15"/></svg>
+    </button>
+  </div>
+  <script src="data.js"></script>
+  <script src="phone.js"></script>
+  <script src="solver.js"></script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<title>{{ obj.id }} · {{ page_title }}</title>
+<style>
+  @font-face { font-family: "JetBrains Mono"; font-weight: 400; src: url("{{ fonts.mono_regular }}") format("truetype"); }
+  @font-face { font-family: "JetBrains Mono"; font-weight: 500; src: url("{{ fonts.mono_medium }}") format("truetype"); }
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("{{ fonts.sans_regular }}") format("truetype"); }
+  @font-face { font-family: "Inter"; font-weight: 500; src: url("{{ fonts.sans_medium }}") format("truetype"); }
+
+  :root {
+    --bg: {{ d.bg }};
+    --halpha: {{ d.halpha }};
+    --oiii: {{ d.oiii }};
+    --text: {{ d.text }};
+    --text-2: {{ d.text_secondary }};
+    --text-3: {{ d.text_muted }};
+    --desc: {{ d.description }};
+    --axis: {{ d.axis_strip }};
+    --grid: {{ d.grid }};
+    --mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+    --sans: "Inter", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: {{ W }}px; height: {{ H }}px; overflow: hidden; background: var(--bg); }
+  body { position: relative; font-family: var(--mono); color: var(--text); -webkit-font-smoothing: antialiased; }
+
+  .axis { position: absolute; left: 0; top: 0; width: 10px; height: {{ H }}px; background: var(--axis); z-index: 3; }
+  .axis .line { position: absolute; left: 0; width: 10px; height: 6px; }
+  .axis .line.oiii { background: var(--oiii); top: {{ axis.oiii_y }}px; }
+  .axis .line.halpha { background: var(--halpha); top: {{ axis.halpha_y }}px; }
+  .axis-label {
+    position: absolute; left: 17px; font-size: 16px; letter-spacing: 1.5px; line-height: 1; z-index: 3;
+    writing-mode: vertical-rl; transform: rotate(180deg);
+  }
+  .axis-label.oiii { color: var(--oiii); top: {{ axis.oiii_y - 40 }}px; }
+  .axis-label.halpha { color: var(--halpha); top: {{ axis.halpha_y - 40 }}px; }
+
+  .head { position: absolute; left: 70px; right: 64px; top: 78px; }
+  .kicker { font-size: 18px; letter-spacing: 4px; color: var(--oiii); }
+  .big { display: flex; align-items: baseline; gap: 22px; margin-top: 26px; white-space: nowrap; }
+  .big .n { font-size: {{ big_px }}px; font-weight: 500; color: var(--halpha); letter-spacing: -2px; line-height: 1; }
+  .big .u { font-size: 34px; letter-spacing: 1px; line-height: 1; }
+  .big .k { font-size: 30px; letter-spacing: 1px; color: var(--oiii); line-height: 1; margin-right: -8px; }
+  .sub { margin-top: 22px; font-size: 21px; color: var(--text-2); letter-spacing: 0.3px; }
+  .sub b { font-weight: 400; color: var(--text); }
+  .lead {
+    margin-top: 22px; font-family: var(--sans); font-size: 23px; line-height: 1.4; color: var(--desc);
+    max-width: 900px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .foot {
+    position: absolute; left: 70px; right: 64px; bottom: 34px; display: flex; justify-content: space-between;
+    font-size: 15px; letter-spacing: 0.5px; color: var(--text-3); border-top: 1px solid var(--grid); padding-top: 14px;
+  }
+  .ruler { position: absolute; left: 0; top: {{ ruler_top }}px; display: block; }
+  .table { position: absolute; left: 70px; right: 64px; top: {{ table_top }}px; }
+  .row { display: grid; grid-template-columns: 320px 140px 190px minmax(0, 1fr); column-gap: 16px; align-items: baseline;
+         padding: 23px 0; border-top: 1px solid var(--grid); }
+  .row.thead { padding: 0 0 10px; border-top: 0; font-size: 14px; letter-spacing: 2px; color: var(--oiii); }
+  .row .name { font-size: 23px; letter-spacing: 0.5px; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .row .val { font-size: 23px; color: var(--text); white-space: nowrap; }
+  .row .val.muted { color: var(--text-2); font-size: 18px; }
+  .row .note { display: block; font-size: 13px; color: var(--text-3); letter-spacing: 0.5px; margin-top: 3px; }
+  .row.object { border-top: 1px solid rgba(255, 59, 47, 0.6); border-bottom: 1px solid rgba(255, 59, 47, 0.6); }
+  .row.object .name, .row.object .val { color: var(--halpha); }
+</style>
+</head>
+<body>
+  <div class="axis"><div class="line oiii"></div><div class="line halpha"></div></div>
+  <div class="axis-label oiii">501 nm</div>
+  <div class="axis-label halpha">656 nm</div>
+
+  <header class="head">
+    <div class="kicker">{{ L.distance_ladder }}</div>
+    <div class="big">
+      <div class="n">{{ big_number }}{% if big_unit %} {{ big_unit }}{% endif %}</div>
+      <div class="u">{{ L.light_years_unit }}</div>
+    </div>
+    <div class="sub"><b>{{ obj.id }}</b> · {{ obj.common_name|upper }} · {{ km }} · {{ L.light_time_prefix }} {{ light_time }}</div>
+    <p class="lead">{{ lead_text }}</p>
+  </header>
+
+  {{ ruler_svg | safe }}
+
+  <section class="table">
+    <div class="row thead"><div>{{ L.reference }}</div><div>{{ L.distance_col }}</div><div>{{ L.light_time_col }}</div><div>{{ vs_label }}</div></div>
+    {% for r in rows %}
+    <div class="row{% if r.is_object %} object{% endif %}">
+      <div class="name">{{ r.name }}{% if r.note %}<span class="note">{{ r.note }}</span>{% endif %}</div>
+      <div class="val">{{ r.distance }}</div>
+      <div class="val">{{ r.time }}</div>
+      <div class="val muted">{{ r.ratio }}</div>
+    </div>
+    {% endfor %}
+  </section>
+
+  <footer class="foot">
+    <div>{{ footer_text }}</div>
+    <div>{{ date_label }} · {{ site.place(lang) | upper }}</div>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,250 @@
+# One interesting sentence per object, shown under the cover card's "what it is" line.
+# Keyed by the catalog id (data/objects.json). Keep each under ~130 characters so it fits two lines.
+# An object without an entry simply has no extra line.
+
+M31:
+  en: "It is falling toward the Milky Way at about 110 km/s and will merge with it in roughly 4–5 billion years."
+  es: "Se acerca a la Vía Láctea a unos 110 km/s y se fundirá con ella dentro de unos 4,000 a 5,000 millones de años."
+M32:
+  en: "It may be the stripped core of a larger galaxy that Andromeda tore apart long ago."
+  es: "Podría ser el núcleo de una galaxia mayor que Andrómeda despedazó hace mucho tiempo."
+M110:
+  en: "A dwarf elliptical that, unusually, still holds dust and some young stars."
+  es: "Una elíptica enana que, algo inusual, aún conserva polvo y algunas estrellas jóvenes."
+M33:
+  en: "Under truly dark skies it is one of the most distant objects you can see with the naked eye."
+  es: "Bajo cielos realmente oscuros es uno de los objetos más lejanos que se pueden ver a simple vista."
+M51:
+  en: "Lord Rosse drew its spiral arms in 1845, the first time a galaxy was seen to be a spiral."
+  es: "Lord Rosse dibujó sus brazos en espiral en 1845: fue la primera galaxia en la que se vio esa forma."
+M63:
+  en: "Its arms are patchy and broken instead of long and smooth, which gives it a petal-like look."
+  es: "Sus brazos son irregulares y fragmentados en vez de largos y suaves, como pétalos de girasol."
+M64:
+  en: "The gas in its outer disc spins the opposite way to the stars inside, probably after swallowing a smaller galaxy."
+  es: "El gas de su disco exterior gira al revés que las estrellas del interior, probablemente tras absorber otra galaxia."
+M65:
+  en: "With M66 and NGC 3628 it forms the Leo Triplet, three galaxies close enough to share one field of view."
+  es: "Con M66 y NGC 3628 forma el Triplete de Leo: tres galaxias tan cercanas que caben en un mismo campo."
+M66:
+  en: "Three supernovae have been seen in it since 1973, and its lopsided arms hint at tugs from its neighbours."
+  es: "En ella se han visto tres supernovas desde 1973, y sus brazos asimétricos delatan los tirones de sus vecinas."
+M74:
+  en: "It faces us almost perfectly, yet its light is so spread out that it is one of the hardest Messier objects to see."
+  es: "Nos mira casi de frente, pero su luz está tan repartida que es uno de los objetos Messier más difíciles de ver."
+M77:
+  en: "A black hole at its heart is feeding on gas, making it one of the closest and brightest active galaxies."
+  es: "Un agujero negro en su centro se alimenta de gas, y eso la hace una de las galaxias activas más cercanas y brillantes."
+M81:
+  en: "Johann Bode found it in 1774. A close pass with its neighbour M82 likely set off M82's burst of star formation."
+  es: "Johann Bode la descubrió en 1774. Un paso cercano de su vecina M82 probablemente desató allí un estallido de formación estelar."
+M82:
+  en: "It forms stars about ten times faster than the Milky Way, blowing glowing gas out from both poles."
+  es: "Forma estrellas unas diez veces más rápido que la Vía Láctea y lanza gas incandescente por sus dos polos."
+M101:
+  en: "In 2011 it hosted SN 2011fe, one of the nearest Type Ia supernovae in decades, caught within hours of exploding."
+  es: "En 2011 albergó la supernova SN 2011fe, una de las de tipo Ia más cercanas en décadas, captada a las pocas horas de explotar."
+M104:
+  en: "Its central black hole weighs roughly a billion Suns, and a dark dust lane cuts across its huge bulge like a hat's brim."
+  es: "Su agujero negro central pesa unos mil millones de Soles, y una banda de polvo cruza su enorme bulbo como el ala de un sombrero."
+M106:
+  en: "Water masers around its black hole gave one of the most precise distances to any galaxy, a yardstick for the cosmos."
+  es: "Los máseres de agua junto a su agujero negro dieron una de las distancias más precisas a una galaxia, una vara de medir del cosmos."
+NGC 253:
+  en: "Caroline Herschel found it in 1783 while sweeping the sky for comets; it is dusty and forming stars at a furious rate."
+  es: "Caroline Herschel la encontró en 1783 buscando cometas; es muy polvorienta y forma estrellas a un ritmo frenético."
+NGC 891:
+  en: "Seen exactly edge-on, it shows the thin dust lane of a spiral and is often called a near twin of the Milky Way."
+  es: "Vista exactamente de canto, muestra la fina banda de polvo de una espiral y se la suele considerar una gemela de la Vía Láctea."
+NGC 2403:
+  en: "It holds NGC 2404, one of the largest known clouds of glowing gas in any galaxy."
+  es: "Contiene NGC 2404, una de las mayores nubes de gas incandescente que se conocen en cualquier galaxia."
+NGC 4565:
+  en: "The textbook edge-on galaxy: a razor-thin disc and a dust lane slicing through a bright central bulge."
+  es: "La galaxia de canto de manual: un disco finísimo y una banda de polvo que atraviesa un brillante bulbo central."
+NGC 6946:
+  en: "Ten supernovae have been recorded in it since 1917, hence its nickname."
+  es: "Desde 1917 se han registrado diez supernovas en ella, de ahí su apodo."
+NGC 7331:
+  en: "Often compared to our own Galaxy; the faint smudges around it are galaxies many times farther away."
+  es: "Se la suele comparar con la nuestra; las manchas tenues a su alrededor son galaxias muchísimo más lejanas."
+M42:
+  en: "The nearest star factory for massive stars, and bright enough to see with the naked eye."
+  es: "La fábrica de estrellas masivas más cercana a la Tierra, tan brillante que se ve a simple vista."
+M43:
+  en: "A piece of the Orion Nebula split off by a dark dust lane, lit by a single young star, NU Orionis."
+  es: "Un trozo de la Nebulosa de Orión separado por una banda de polvo, iluminado por una sola estrella joven, NU Orionis."
+NGC 1977:
+  en: "Its blue glow is starlight scattered by dust, the same way sunlight is scattered in our own sky."
+  es: "Su brillo azul es luz estelar dispersada por el polvo, igual que la luz del Sol se dispersa en nuestro cielo."
+M78:
+  en: "Often called the brightest reflection nebula in the sky: dust that shines by bouncing starlight."
+  es: "Se la suele considerar la nebulosa de reflexión más brillante del cielo: polvo que brilla al reflejar la luz de las estrellas."
+NGC 2024:
+  en: "It sits beside Alnitak, a star of Orion's Belt, and its dust hides newborn stars that only infrared can see."
+  es: "Está junto a Alnitak, una estrella del Cinturón de Orión, y su polvo esconde estrellas recién nacidas que solo el infrarrojo ve."
+IC 434:
+  en: "The horse's head is a dark dust cloud; Williamina Fleming found it on a photographic plate in 1888."
+  es: "La cabeza del caballo es una nube oscura de polvo; Williamina Fleming la descubrió en una placa fotográfica en 1888."
+M1:
+  en: "Chinese astronomers saw the star explode in 1054; a pulsar at its heart now spins about 30 times a second."
+  es: "Astrónomos chinos vieron explotar la estrella en 1054; en su centro, un púlsar gira unas 30 veces por segundo."
+M8:
+  en: "One of the few nebulae visible to the naked eye, with a young cluster still forming stars at its heart."
+  es: "Una de las pocas nebulosas visibles a simple vista, con un cúmulo joven que aún forma estrellas en su centro."
+M16:
+  en: "It contains the Pillars of Creation, columns of gas several light-years tall that Hubble made famous in 1995."
+  es: "Contiene los Pilares de la Creación, columnas de gas de varios años luz de alto que el Hubble hizo famosas en 1995."
+M17:
+  en: "Seen as a swan or as the Greek letter omega, it is among the brightest star-forming regions in the Galaxy."
+  es: "Se parece a un cisne o a la letra griega omega, y es una de las regiones de formación estelar más brillantes de la Galaxia."
+M20:
+  en: "Trifid means 'split in three': dark dust lanes cut it into lobes, and it mixes emission, reflection and dark nebula."
+  es: "Trífida significa «dividida en tres»: bandas de polvo la parten en lóbulos, y mezcla nebulosa de emisión, de reflexión y oscura."
+M27:
+  en: "Charles Messier found it in 1764, the first planetary nebula ever discovered."
+  es: "Charles Messier la descubrió en 1764: fue la primera nebulosa planetaria conocida."
+M57:
+  en: "A dying Sun-like star threw off this shell; the ring is probably a barrel of gas seen end-on."
+  es: "Una estrella como el Sol, al morir, expulsó esta envoltura; el anillo es probablemente un barril de gas visto de frente."
+M76:
+  en: "Often called the faintest object in Messier's catalogue, it looks like a smaller sibling of the Dumbbell."
+  es: "Suele llamarse el objeto más tenue del catálogo de Messier; parece una hermana pequeña de la Dumbbell."
+M97:
+  en: "Lord Rosse sketched an owl's face in it in 1848; the two dark 'eyes' gave it its name."
+  es: "Lord Rosse dibujó en ella la cara de un búho en 1848; los dos «ojos» oscuros le dieron nombre."
+NGC 6543:
+  en: "In 1864 William Huggins studied its light and proved that some nebulae are glowing gas, not unresolved stars."
+  es: "En 1864 William Huggins analizó su luz y demostró que algunas nebulosas son gas incandescente, no estrellas sin resolver."
+NGC 7293:
+  en: "One of the closest planetary nebulae, it shows what will happen to the Sun in about five billion years."
+  es: "Una de las nebulosas planetarias más cercanas; muestra lo que le pasará al Sol dentro de unos 5,000 millones de años."
+NGC 7000:
+  en: "It really looks like North America; the Cygnus Wall, its brightest ridge, is a nursery of new stars."
+  es: "Se parece de verdad a Norteamérica; el Muro del Cisne, su cresta más brillante, es una guardería de estrellas."
+IC 5070:
+  en: "A pelican's head shaped by young stars eroding the gas around them; it shares a cloud with the North America Nebula."
+  es: "Una cabeza de pelícano esculpida por estrellas jóvenes que erosionan el gas; comparte nube con la Nebulosa Norteamérica."
+NGC 6960:
+  en: "The Witch's Broom: part of the shockwave of a star that exploded some 10,000 to 20,000 years ago."
+  es: "La Escoba de la Bruja: parte de la onda de choque de una estrella que explotó hace entre 10,000 y 20,000 años."
+NGC 6992:
+  en: "The brightest arc of the Veil, a bubble that has been expanding since a star exploded thousands of years ago."
+  es: "El arco más brillante del Velo, una burbuja que se expande desde que una estrella explotó hace miles de años."
+NGC 6888:
+  en: "The Wolf-Rayet star WR 136 blew this shell, and it will end as a supernova within a few hundred thousand years."
+  es: "La estrella Wolf-Rayet WR 136 sopló esta envoltura y acabará como supernova en unos cientos de miles de años."
+IC 5146:
+  en: "A young star blows a cocoon-shaped bubble in the gas; the long dark lane trailing away is Barnard 168."
+  es: "Una estrella joven sopla una burbuja en forma de capullo; la larga banda oscura que se aleja es Barnard 168."
+IC 1396:
+  en: "The trunk is a dark cloud some 20 light-years long, sculpted by a bright star and now forming new stars."
+  es: "La trompa es una nube oscura de unos 20 años luz de largo, esculpida por una estrella brillante y que ya forma estrellas nuevas."
+NGC 7023:
+  en: "A single young star, far hotter and heavier than the Sun, lights the blue petals of the Iris."
+  es: "Una sola estrella joven, mucho más caliente y pesada que el Sol, ilumina los pétalos azules del Iris."
+Sh2-155:
+  en: "A cavity hollowed out of a dusty cloud by the winds of young stars and lit red by their radiation."
+  es: "Una cavidad excavada en una nube de polvo por los vientos de estrellas jóvenes y teñida de rojo por su radiación."
+NGC 7380:
+  en: "The Wizard glows thanks to a young cluster only a few million years old, still lighting the gas it was born from."
+  es: "El Mago brilla gracias a un cúmulo de solo unos pocos millones de años que aún ilumina el gas donde nació."
+NGC 7635:
+  en: "The wind of a star about 45 times heavier than the Sun blew this bubble into the surrounding gas."
+  es: "El viento de una estrella unas 45 veces más pesada que el Sol sopló esta burbuja en el gas que la rodea."
+NGC 281:
+  en: "E. E. Barnard found it in 1881; the cluster at its heart is only a few million years old."
+  es: "E. E. Barnard la descubrió en 1881; el cúmulo de su centro tiene solo unos pocos millones de años."
+IC 1805:
+  en: "The cluster Melotte 15 at its centre, full of very hot massive stars, carved out the heart shape."
+  es: "El cúmulo Melotte 15, lleno de estrellas masivas muy calientes, esculpió la forma de corazón desde su centro."
+IC 1848:
+  en: "Heart and Soul are neighbours in one huge star-forming complex along the Perseus Arm of the Galaxy."
+  es: "Corazón y Alma son vecinas dentro de un mismo gran complejo de formación estelar, en el brazo de Perseo de la Galaxia."
+NGC 1499:
+  en: "Its red glow is the ultraviolet light of the hot star Menkib (Xi Persei) energising the gas."
+  es: "Su brillo rojo es la luz ultravioleta de la estrella caliente Menkib (Xi Persei) excitando el gas."
+IC 405:
+  en: "Its star, AE Aurigae, was flung out of Orion about 2.5 million years ago and is just passing through this cloud."
+  es: "Su estrella, AE Aurigae, fue expulsada de Orión hace unos 2.5 millones de años y solo está de paso por esta nube."
+IC 410:
+  en: "The 'tadpoles' are dense columns of gas about 10 light-years long, shaped by radiation from the cluster NGC 1893."
+  es: "Los «renacuajos» son columnas densas de gas de unos 10 años luz, esculpidas por la radiación del cúmulo NGC 1893."
+IC 443:
+  en: "The shockwave of a star that died thousands of years ago, still sweeping through space and lighting up its filaments."
+  es: "La onda de choque de una estrella que murió hace miles de años, que sigue barriendo el espacio e iluminando sus filamentos."
+NGC 2174:
+  en: "Hubble chose it for its 24th-anniversary portrait in 2014; the gas is a nursery of newborn stars."
+  es: "El Hubble la eligió para su retrato del 24.º aniversario en 2014; el gas es una guardería de estrellas recién nacidas."
+NGC 2237:
+  en: "Winds from the cluster NGC 2244 hollowed out its centre, leaving the rose-shaped ring."
+  es: "Los vientos del cúmulo NGC 2244 vaciaron su centro y dejaron el anillo en forma de rosa."
+NGC 2264:
+  en: "It includes the Christmas Tree Cluster and the dark Cone, a pillar of dust about 7 light-years long."
+  es: "Incluye el Cúmulo del Árbol de Navidad y el Cono oscuro, un pilar de polvo de unos 7 años luz de largo."
+M45:
+  en: "The blue haze is not the stars' birthplace: the cluster is just passing through an unrelated cloud of dust."
+  es: "La neblina azul no es su cuna: el cúmulo solo está atravesando una nube de polvo que no tiene que ver con él."
+M44:
+  en: "Galileo's telescope first resolved it into individual stars in 1609; the ancients called it the Manger."
+  es: "El telescopio de Galileo lo resolvió en estrellas en 1609; en la Antigüedad se le llamaba el Pesebre."
+M35:
+  en: "Look beside it for NGC 2158, a cluster several times farther away that appears as a small hazy patch."
+  es: "Junto a él aparece NGC 2158, un cúmulo varias veces más lejano que parece una pequeña mancha difusa."
+M37:
+  en: "The richest of Auriga's three Messier clusters, with a bright orange star near its centre."
+  es: "El más rico de los tres cúmulos Messier de Auriga, con una brillante estrella naranja cerca del centro."
+M11:
+  en: "Admiral Smyth saw its V-shaped crowd of stars as a flock of wild ducks in flight."
+  es: "El almirante Smyth vio su multitud de estrellas en forma de V como una bandada de patos salvajes en vuelo."
+M39:
+  en: "A loose triangle of stars so wide that binoculars often show it better than a telescope."
+  es: "Un triángulo de estrellas tan extenso que unos prismáticos suelen mostrarlo mejor que un telescopio."
+M52:
+  en: "It sits in the same field as the Bubble Nebula, so a single frame can catch both."
+  es: "Comparte campo con la Nebulosa de la Burbuja, así que un solo encuadre puede captar a las dos."
+M103:
+  en: "Pierre Méchain found it in 1781, and it is the last object of Messier's original catalogue."
+  es: "Pierre Méchain lo encontró en 1781 y es el último objeto del catálogo original de Messier."
+NGC 869:
+  en: "Visible to the naked eye as a hazy patch, it has been known since antiquity: Hipparchus listed it around 130 BC."
+  es: "Se ve a simple vista como una mancha difusa y se conoce desde la Antigüedad: Hiparco lo anotó hacia el 130 a. C."
+M13:
+  en: "In 1974 the Arecibo radio message was aimed at it; by the time it arrives, the cluster will have moved away."
+  es: "En 1974 se apuntó hacia él el mensaje de radio de Arecibo; cuando llegue, el cúmulo ya se habrá movido."
+M92:
+  en: "Often overshadowed by M13, it is one of the oldest clusters, with stars over 12 billion years old."
+  es: "Suele quedar a la sombra de M13, pero es de los cúmulos más antiguos, con estrellas de más de 12,000 millones de años."
+M3:
+  en: "Roughly 270 of its stars pulse in brightness, and astronomers use them as yardsticks to measure distances."
+  es: "Unas 270 de sus estrellas pulsan en brillo, y los astrónomos las usan como varas de medir distancias."
+M5:
+  en: "Gottfried Kirch spotted it in 1702, and its roughly 13-billion-year-old stars make it one of the oldest clusters known."
+  es: "Gottfried Kirch lo vio en 1702, y sus estrellas de unos 13,000 millones de años lo hacen uno de los cúmulos más antiguos."
+M15:
+  en: "It hides Pease 1, the first planetary nebula found inside a globular cluster, spotted in 1928."
+  es: "Esconde a Pease 1, la primera nebulosa planetaria hallada dentro de un cúmulo globular, en 1928."
+M2:
+  en: "A rich globular holding around 150,000 stars, first noticed in 1746 by Jean-Dominique Maraldi."
+  es: "Un cúmulo globular rico, con unas 150,000 estrellas, visto por primera vez en 1746 por Jean-Dominique Maraldi."
+Alkaid:
+  en: "Alkaid and Dubhe drift differently from the other five Big Dipper stars, so the Dipper will slowly lose its shape."
+  es: "Alkaid y Dubhe se mueven distinto que las otras cinco estrellas del Carro, así que el Carro irá perdiendo su forma."
+NGC 457:
+  en: "Its two brightest stars look like the eyes of an owl, or of the alien E.T. with arms outstretched."
+  es: "Sus dos estrellas más brillantes parecen los ojos de un búho, o los de E.T. con los brazos abiertos."
+NGC 2419:
+  en: "It lies so far out in the Milky Way's halo that Harlow Shapley called it the Intergalactic Wanderer."
+  es: "Está tan lejos en el halo de la Vía Láctea que Harlow Shapley lo llamó el Vagabundo Intergaláctico."
+HCG 92:
+  en: "The first compact galaxy group ever found, in 1877; NGC 7320 only looks part of it, being a galaxy seven times closer."
+  es: "El primer grupo compacto de galaxias descubierto, en 1877; NGC 7320 solo lo parece, pues es una galaxia siete veces más cercana."
+M4:
+  en: "One of the nearest globular clusters, it sits just beside the red supergiant Antares, which makes it easy to find."
+  es: "Uno de los cúmulos globulares más cercanos, justo al lado de la supergigante roja Antares, lo que facilita encontrarlo."
+M22:
+  en: "Found in 1665, one of the first globular clusters ever seen; radio signals hint at black holes hiding inside."
+  es: "Descubierto en 1665, uno de los primeros cúmulos globulares conocidos; señales de radio sugieren agujeros negros en su interior."
+NGC 5139:
+  en: "Probably the stripped core of a dwarf galaxy the Milky Way swallowed, it holds around 10 million stars."
+  es: "Probablemente el núcleo de una galaxia enana que la Vía Láctea devoró, con unos 10 millones de estrellas."

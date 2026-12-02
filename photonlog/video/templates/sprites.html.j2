@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<style>
+  /* The tour's name tags, in the glass cards' look, and its end title, only words over the photo. Each sits in
+     its own box with room for its shadow; the page is shot on a transparent background and cut into sprites.
+     The tags' frosting (the photo blurred behind the panel) is done frame by frame in Python. */
+  @font-face { font-family: "Inter Glass"; font-weight: 100 900; src: url("{{ fonts.sans_variable }}") format("truetype"); }
+  @font-face { font-family: "Inter"; font-weight: 400; src: url("{{ fonts.sans_regular }}") format("truetype"); }
+  @font-face { font-family: "Inter"; font-weight: 500; src: url("{{ fonts.sans_medium }}") format("truetype"); }
+  @font-face { font-family: "Inter"; font-weight: 600; src: url("{{ fonts.sans_semibold }}") format("truetype"); }
+  :root {
+    --ink: {{ g.ink }}; --ink-2: {{ g.ink_2 }}; --ink-3: {{ g.ink_3 }}; --line: {{ g.line }};
+    --accent: {{ accent }};
+    --sans: "Inter Glass", "Inter", "Segoe UI", system-ui, sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: transparent; }
+  body { width: {{ W }}px; font-family: var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased;
+    font-optical-sizing: auto; font-feature-settings: "cv11", "ss03"; }
+  .box { padding: {{ m }}px; width: max-content; }
+  .tag {
+    display: flex; align-items: center; gap: 16px; padding: 16px 30px 17px 20px; border-radius: 28px;
+    background: rgba({{ g.glass_rgb }}, 0.46);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.10);
+    max-width: {{ W - 2 * m - 60 }}px;
+  }
+  .tag .ic { flex: none; color: rgba(255, 255, 255, 0.92); filter: drop-shadow(0 0 4px rgba(255, 255, 255, 0.35)); }
+  .tag .n { font-size: 38px; font-weight: 560; letter-spacing: -0.008em; line-height: 1.15; white-space: nowrap; }
+  .tag .d { margin-top: 4px; font-size: 26px; font-weight: 420; color: var(--ink-2); line-height: 1.25; }
+  .tag.main { border-color: color-mix(in srgb, var(--accent) 55%, transparent); }
+  .tag.main .n, .tag.main .ic { color: var(--accent); }
+
+  /* the end title: no panel, only the words, a soft shadow under them so they read on any photo */
+  .title {
+    width: {{ W - 2 * inset - right }}px; padding: 0 8px;
+    text-shadow: 0 2px 22px rgba(0, 0, 0, 0.6), 0 1px 4px rgba(0, 0, 0, 0.55);
+  }
+  .kicker { white-space: nowrap; color: var(--accent);
+    font-size: 21px; font-weight: 560; letter-spacing: 0.24em; text-transform: uppercase; }
+  .name { margin-top: 10px; font-weight: 300; font-size: 66px; line-height: 1.04; letter-spacing: -0.022em;
+    text-wrap: balance; }
+  .line { margin-top: 10px; font-size: 29px; line-height: 1.3; font-weight: 350; letter-spacing: -0.01em;
+    color: rgba(255, 255, 255, 0.86); text-wrap: balance; }
+  /* a slow zoom's name at its end: only the name and what it is */
+  .title.cap .name { font-size: 72px; }
+</style>
+</head>
+<body>
+  {% for t in tags %}
+  <div class="box" data-key="{{ t.key }}"><div class="tag{% if t.main %} main{% endif %}">{% if t.icon %}<svg class="ic" width="30" height="30" viewBox="0 0 22 22" aria-hidden="true">{{ t.icon | safe }}</svg>{% endif %}<div><div class="n">{{ t.name }}</div>{% if t.line %}<div class="d">{{ t.line }}</div>{% endif %}</div></div></div>
+  {% endfor %}
+  <div class="box" data-key="~title"><div class="title">
+    <div class="kicker">{{ kicker }}</div>
+    <div class="name">{{ name }}</div>
+    {% if line %}<p class="line">{{ line }}</p>{% endif %}
+  </div></div>
+  {% if caption %}
+  <div class="box" data-key="~name"><div class="title cap">
+    {% if caption.kicker %}<div class="kicker">{{ caption.kicker }}</div>{% endif %}
+    <div class="name">{{ caption.name }}</div>
+    {% if caption.line %}<p class="line">{{ caption.line }}</p>{% endif %}
+  </div></div>
+  {% endif %}
+</body>
+</html>
