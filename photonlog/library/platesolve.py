@@ -45,6 +45,7 @@ SIRIL_PLACES = (
     "/usr/local/bin/siril-cli",
 )
 SEESTAR_FOCAL_MM = 260.0            # the S50 Pro's, as its subs' FOCALLEN says (solves measure ~266)
+S30_FOCAL_MM = 160.0                # the S30 Pro's (FOCALLEN 160, solves measure ~163), tried when the S50's fails
 SEESTAR_SHORT_SIDE = 2160           # px, the S50 Pro sensor's short side before drizzle
 PIXEL_SIZES_UM = {"drizzle 2×": 1.45, "native": 2.9, "drizzle 3×": 2.9 / 3}
 
@@ -129,14 +130,16 @@ def solve(image: Path, ra: float | None, dec: float | None, siril: Path, pixel_s
     tried = []
     with tempfile.TemporaryDirectory(prefix="photonlog-solve-") as tmp:
         work = Path(tmp)
-        for px in _scale_order(width, height, pixel_size):
-            log(f"  solving {image.name} at {px:.3g} µm pixels …")
+        for focal, px in ((f, px) for f in (SEESTAR_FOCAL_MM, S30_FOCAL_MM)
+                          for px in _scale_order(width, height, pixel_size)):
+            scope = "" if focal == SEESTAR_FOCAL_MM else f", {focal:g} mm (S30)"
+            log(f"  solving {image.name} at {px:.3g} µm pixels{scope} …")
             script = "\n".join([
                 "requires 1.4.0",
                 f"load {_siril_path(image)}",
                 # -noflip: without it Siril mirrors an image it finds upside-down, and the solution then
                 # describes the mirrored copy instead of your file
-                f"platesolve{centre} -focal={SEESTAR_FOCAL_MM:g} -pixelsize={px:g} -noflip",
+                f"platesolve{centre} -focal={focal:g} -pixelsize={px:g} -noflip",
                 "save solved",
                 "",
             ])
@@ -154,7 +157,7 @@ def solve(image: Path, ra: float | None, dec: float | None, siril: Path, pixel_s
                 raise SolveError(f"Siril could not reach the star catalogue server (VizieR{f', HTTP {code}' if code else ''}) "
                                  f"to solve {image.name}. It is not the image: try again later.")
             # the last failure Siril names, not the "Script execution failed." every failed script ends with
-            tried.append(f"{px:.3g} µm: " + next((ln for ln in reversed(lines) if "fail" in ln.lower()
+            tried.append(f"{px:.3g} µm{scope}: " + next((ln for ln in reversed(lines) if "fail" in ln.lower()
                                                   and not ln.startswith("Script execution")),
                                                  lines[-1] if lines else "no output"))
         else:
