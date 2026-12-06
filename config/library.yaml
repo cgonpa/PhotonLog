@@ -33,6 +33,7 @@ site_radius_km: 10
 telescope_names:
   S50 Pro: Seestar S50 Pro
   S50: Seestar S50
+  S30 Pro: Seestar S30 Pro
   S30: Seestar S30
 filter_names:
   IRCUT: IR-cut filter
