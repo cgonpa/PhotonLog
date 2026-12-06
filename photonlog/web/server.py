@@ -80,18 +80,15 @@ def _set_hero(key: str, file: str | None) -> dict:
 
 
 def _open_folder(folder: Path) -> dict:
-    """Show the cards' folder in Explorer (the page runs on this machine)."""
+    """Show the cards' folder in Explorer or the Finder (the page runs on this machine)."""
     from ..cards.post import POST_DIR, PostError
+    from ..core.platform import open_folder
     folder = folder.resolve()
     if folder != POST_DIR.resolve() and POST_DIR.resolve() not in folder.parents:
         raise PostError("Not a cards folder.")
     if not folder.is_dir():
         raise PostError("No cards rendered yet.")
-    if hasattr(os, "startfile"):
-        os.startfile(folder)  # noqa: S606 - a folder under output/, opened on the user's own machine
-    else:
-        import subprocess
-        subprocess.Popen(["xdg-open", str(folder)])
+    open_folder(folder)
     return {"ok": True}
 
 
