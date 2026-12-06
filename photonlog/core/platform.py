@@ -9,6 +9,9 @@ import sys
 from pathlib import Path
 
 
+TRASH = "Recycle Bin" if sys.platform == "win32" else "Trash"   # what move_to_trash's place is called, on the pages
+
+
 def move_to_trash(path: Path) -> None:
     """To the Recycle Bin on Windows (core/recycle.py), the Trash elsewhere (send2trash): a slip can be undone.
     Raises OSError when the file is still there afterwards (open in a player, say)."""

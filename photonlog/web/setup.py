@@ -17,6 +17,7 @@ from pathlib import Path
 
 import yaml
 
+from ..core.platform import TRASH
 from ..library.build import CONFIG_PATH, DATA_PATH, LOCATIONS_PATH, _resolve, load_config
 from ..library.scan import distance_km
 
@@ -98,6 +99,7 @@ def state() -> dict:
         "sites": sites_state(cfg),
         "site_radius_km": cfg["site_radius_km"],
         "scanned": bool(_sessions()),
+        "trash": TRASH,
     }
 
 

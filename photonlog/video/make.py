@@ -134,7 +134,7 @@ def rendered(stem: str) -> list[dict]:
 
 
 def delete_video(key: str, file: str, name: str) -> list[dict]:
-    """Move one of an image's videos (and its _cover.png) to the Recycle Bin (a slip can be undone there); the videos
+    """Move one of an image's videos (and its _cover.png) to the Recycle Bin, or the Trash on macOS and Linux (a slip can be undone there); the videos
     left."""
     stem = post.facts(key, file)["stem"]
     if name not in {v["name"] for v in rendered(stem)}:    # only a video the page lists, never another path

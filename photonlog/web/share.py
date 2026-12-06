@@ -6,7 +6,7 @@ always what the PC has now and nothing is copied. Look-only, with one exception:
 its own port (8770 unless `share_port` in config/library.yaml says otherwise) that answers GET for the copy's files
 and, live only, the Universe view (its page marked look-only, the library's data and pictures); the one thing the
 phone may ask is to render an image's cards or video on this PC, as last set up in the page (api/render), or to
-move one of them to the PC's Recycle Bin (api/delete). The
+move one of them to the PC's Recycle Bin or Trash (api/delete). The
 PhotonLog page and its API stay on 127.0.0.1. It needs PhotonLog running: there is no offline copy.
 
 On or off is `phone_share` in config/library.yaml, written by the Phone popover's Share button; when on, it starts
@@ -30,6 +30,7 @@ from urllib.parse import parse_qs, unquote, urlsplit
 
 from . import phone
 from ..core.paths import CACHE_DIR, ROOT
+from ..core.platform import TRASH
 from ..library import media
 from ..library.build import DATA_PATH
 
@@ -216,7 +217,7 @@ def _cancel(body: dict) -> dict:
 
 def _delete(c: dict, body: dict) -> dict:
     """Delete on the phone: one of an image's cards (every language of it, and its 3× copies) or one of its videos
-    (the tile's files: each language, in every size, with its _cover.png; drafts and other choices stay) to the PC's Recycle Bin. Only files
+    (the tile's files: each language, in every size, with its _cover.png; drafts and other choices stay) to the PC's Recycle Bin (the Trash on macOS and Linux). Only files
     the listings find by name, never a path the phone sends. The copy is made again at once, so the phone's next load
     no longer has it."""
     from ..cards import post
@@ -350,7 +351,7 @@ class ShareHandler(BaseHTTPRequestHandler):
             self._file(_cache_media(m.group(1)), head, cache=True)
         elif path == "data.js":
             # live: the viewer offers Make on the PC and Delete
-            self._body(200, phone.data_js({**c["library"], "live": True}).encode(), "text/javascript; charset=utf-8", head)
+            self._body(200, phone.data_js({**c["library"], "live": True, "trash": TRASH}).encode(), "text/javascript; charset=utf-8", head)
         elif path == "manifest.webmanifest":
             self._body(200, phone.manifest(c["library"]).encode(), "application/manifest+json", head)
         elif path in ("icons/icon-192.png", "icons/icon-512.png"):
