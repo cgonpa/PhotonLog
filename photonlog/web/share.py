@@ -523,6 +523,8 @@ def addresses() -> list[dict]:
                    for a in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET)]
         except OSError:
             out = []
+        if (ip := _route_ip()):             # Linux names the host 127.0.1.1, so the lookup above finds nothing there
+            out.append({"ip": ip, "name": "", "public": False})
     seen, keep = set(), []
     for a in out:
         if a["ip"].startswith(("127.", "169.254.")) or a["ip"] in seen:
@@ -532,6 +534,16 @@ def addresses() -> list[dict]:
     keep.sort(key=lambda a: (not a["ip"].startswith("192.168."), a["ip"]))
     _addr.update(at=time.time(), list=keep)
     return keep
+
+
+def _route_ip() -> str | None:
+    """The address of the network card the default route leaves by (a UDP connect sends nothing)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("10.255.255.255", 1))
+            return s.getsockname()[0]
+    except OSError:
+        return None
 
 
 def _qr(url: str) -> str:
