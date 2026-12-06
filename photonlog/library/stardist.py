@@ -1,5 +1,5 @@
 """How far away the stars of a plate-solved image are: every star Siril's findstar detects in it, matched to
-ESA's Gaia DR3 (photonlog.library.gaia: Bailer-Jones et al.'s distances).
+ESA's Gaia (photonlog.library.gaia: DR4 with its GSP-Phot distances; DR3 with Bailer-Jones et al.'s where asked before).
 
 findstar fits a star's profile to each detection, so its list is the honest count of the stars in *your*
 image (the starless trick of video/fly.py finds blobs, doubles and leftovers included). Its x, y are the

@@ -97,7 +97,7 @@ AROUND_MAX = 2              # more than this many: it is the place (thin cloud, 
 CLOUD_MAG = 0.25            # a sub this much dimmer than the clear ones around it: cloud, left out
 CLOUD_NIGHT = 0.5           # ... or than the night's clear subs (a spell of cloud dims every sub around it alike)
 CLOUD_FIT = 1.8             # ... or whose steady stars scatter this many times more about its scale than the night's do
-GAIA_EPOCH = 2016.0         # when Gaia's positions are for; the stars have moved on since
+GAIA_EPOCH = 2017.5         # when Gaia DR4's positions are for (DR3's: 2016.0); the stars have moved on since
 ETA_MAX = 1.0               # von Neumann's ratio: 2 for noise, towards 0 for a smooth curve
 NIGHT_SIGMA = 5.0           # nights apart by this many times what the peers' are: it changed between them
 NIGHT_UNLISTED = 8.0        # ... and by this many for a star no catalogue lists
@@ -121,7 +121,7 @@ class LightCurveError(RuntimeError):
 # --- the stars to measure ---------------------------------------------------------------------
 
 def gaia_field(sol: dict, stem: str) -> list[list]:
-    """Every Gaia DR3 source of a solved image's field down to G = NEIGHBOUR_LIMIT, as [ra, dec, G, BP−RP, pmRA, pmDec,
+    """Every Gaia DR4 source of a solved image's field down to G = NEIGHBOUR_LIMIT, as [ra, dec, G, BP−RP, pmRA, pmDec,
     variable] (BP−RP and the motions None where Gaia has none; variable: Gaia's own photometry found it varying). Not the stars of gaia.stars: those are only the ones with a
     distance, and a star without one (a close pair, mostly) still puts its light in its neighbour's circle. Asked
     once of the same service, kept in cache/lightcurves/gaia_<image>.json."""
@@ -134,7 +134,7 @@ def gaia_field(sol: dict, stem: str) -> list[list]:
             return kept["stars"]
     c = sol["center"]
     radius = math.hypot(*sol["fov_arcmin"]) / 120 * 1.02
-    query = ("SELECT ra, dec, phot_g_mean_mag, bp_rp, pmra, pmdec, phot_variable_flag FROM gaiadr3.gaia_source_lite "
+    query = ("SELECT ra, dec, phot_g_mean_mag, bp_rp, pmra, pmdec, phot_variable_flag FROM gaiadr4.gaia_source "
              f"WHERE 1 = CONTAINS(POINT('ICRS', ra, dec), CIRCLE('ICRS', {c['ra']}, {c['dec']}, {radius:.5f})) "
              f"AND phot_g_mean_mag < {NEIGHBOUR_LIMIT}")
     url = gaia.TAP + "?" + urllib.parse.urlencode({"REQUEST": "doQuery", "LANG": "ADQL", "FORMAT": "json",
@@ -174,7 +174,7 @@ def catalogue(sol: dict, stem: str, year: float | None = None) -> dict:
     g = np.array([r[2] for r in rows], float)
     col = np.array([np.nan if r[3] is None else r[3] for r in rows], float)
     col = np.where(np.isfinite(col), col, np.nanmedian(col) if np.isfinite(col).any() else 0.8)
-    # where each star is now, not in 2016: a near one has moved an arcsecond or more (xi, eta only; ra, dec stay Gaia's)
+    # where each star is now, not in 2017: a near one has moved an arcsecond or more (xi, eta only; ra, dec stay Gaia's)
     dt = (year if year is not None else datetime.now().year + 0.5) - GAIA_EPOCH
     pmra = np.array([r[4] or 0 for r in rows], float)
     pmdec = np.array([r[5] or 0 for r in rows], float)
