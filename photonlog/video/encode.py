@@ -5,10 +5,13 @@ from __future__ import annotations
 import functools
 import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 _NO_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+# how to get ffmpeg, said when it isn't found
+_INSTALL = {"win32": "`winget install ffmpeg`", "darwin": "`brew install ffmpeg`"}.get(sys.platform, "`sudo apt install ffmpeg`")
 
 
 class VideoError(RuntimeError):
@@ -19,7 +22,7 @@ def find_ffmpeg(configured: str | None = None) -> Path:
     for c in (configured, shutil.which("ffmpeg")):
         if c and Path(c).expanduser().is_file():
             return Path(c).expanduser()
-    raise VideoError("ffmpeg not found. Install it (ffmpeg.org, or `winget install ffmpeg`) "
+    raise VideoError(f"ffmpeg not found. Install it (ffmpeg.org, or {_INSTALL}) "
                      "or set ffmpeg in config/library.yaml.")
 
 
