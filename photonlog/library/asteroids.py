@@ -46,6 +46,14 @@ AU_KM = 149_597_870.7
 EARTH_RADIUS_AU = 6378.137 / AU_KM
 PIXEL_UM, FOCAL_MM = 2.9, 260.0     # a sub's pixel and the S50 Pro's focal length (FITS XPIXSZ, FOCALLEN)
 BIN = 2                             # subs are binned 2x2 (one Bayer cell, 4.6"/px) before anything else
+
+
+def binned_scale(pixel_um: float = PIXEL_UM, focal_mm: float = FOCAL_MM) -> float:
+    """Arcsec per binned pixel: 4.6 on the S50 Pro, 7.5 on the S30 Pro (160 mm)."""
+    return BIN * pixel_um / (focal_mm * 1000) * 206264.8
+
+
+SCALE = binned_scale()              # the S50 Pro's, when a sub's header doesn't say
 STAMP_ARCSEC = 2.0 * 60             # margin around a track in the stamps
 MASK_PX = 2.5                       # binned px: the body's disc, left out of the stars-only image
 
@@ -65,6 +73,7 @@ class Frame:
     dec: float
     lat: float
     lon: float
+    scale: float = SCALE        # arcsec per binned pixel, from the sub's XPIXSZ and FOCALLEN
 
     @property
     def jd(self) -> float:
@@ -96,7 +105,8 @@ def night_frames(target: str, night: date, raw_dir: Path, cutoff_hour: int) -> l
         exp = float(h.get("EXPTIME") or it.exp or 0)
         start = datetime.fromisoformat(str(h["DATE-OBS"])).replace(tzinfo=timezone.utc)
         out.append(Frame(it.files["fit"], start + timedelta(seconds=exp / 2), exp, float(h["RA"]), float(h["DEC"]),
-                         float(h.get("SITELAT") or 0), float(h.get("SITELONG") or 0)))
+                         float(h.get("SITELAT") or 0), float(h.get("SITELONG") or 0),
+                         binned_scale(float(h.get("XPIXSZ") or PIXEL_UM), float(h.get("FOCALLEN") or FOCAL_MM))))
     return sorted(out, key=lambda f: f.mid)
 
 
@@ -381,7 +391,8 @@ class SkyMap:
         return np.column_stack([np.atleast_1d(xi), np.atleast_1d(eta), np.ones(np.size(xi))]) @ self.a.T
 
 
-def sky_map(img: np.ndarray, cat: np.ndarray, pointing: tuple[float, float], prior: tuple | None = None) -> SkyMap:
+def sky_map(img: np.ndarray, cat: np.ndarray, pointing: tuple[float, float], prior: tuple | None = None,
+            scale: float = SCALE) -> SkyMap:
     """Match a binned sub's stars to Gaia's (cat: xi, eta, G on the night's tangent plane) and fit its map.
     Without a prior every rotation, both parities and ±7 % around the nominal scale are tried."""
     bg = _background(img)
@@ -391,7 +402,7 @@ def sky_map(img: np.ndarray, cat: np.ndarray, pointing: tuple[float, float], pri
         raise AsteroidError("too few stars (cloud?)")
     centre = np.array([img.shape[1] / 2, img.shape[0] / 2])
     bright = cat[np.argsort(cat[:, 2])]
-    nominal = 1 / (BIN * PIXEL_UM / (FOCAL_MM * 1000) * 206264.8)       # pixels per arcsec
+    nominal = 1 / scale                                                 # pixels per arcsec
     # the scope's own pointing puts the catalogue near the right place; the vote finds the rest
     shifted = bright.copy()
     shifted[:, :2] -= np.array(pointing)
@@ -473,7 +484,7 @@ def confirm(found: dict, sol: dict, frames: list[Frame], max_frames: int = 400, 
     cat = cat[cat[:, 2] < 15.5]
 
     chosen = [frames[i] for i in sorted({round(i) for i in np.linspace(0, len(frames) - 1, max_frames)})]
-    s = BIN * PIXEL_UM / (FOCAL_MM * 1000) * 206264.8                 # grid: arcsec per pixel, north up
+    s = chosen[0].scale                                               # grid: arcsec per pixel, north up
     t_ref = chosen[len(chosen) // 2].mid
     for o in objs:
         pts = [_tangent(*position(o, f.mid, f.lat, f.lon), ra0, dec0) for f in chosen]
@@ -490,7 +501,7 @@ def confirm(found: dict, sol: dict, frames: list[Frame], max_frames: int = 400, 
         try:
             img = _load(f.path)
             pointing = tuple(float(v) for v in _tangent(f.ra, f.dec, ra0, dec0))
-            m = sky_map(img, cat, pointing, prior)
+            m = sky_map(img, cat, pointing, prior, f.scale)
         except AsteroidError as e:
             log(f"asteroids: {f.path.name}: {e}")
             continue
