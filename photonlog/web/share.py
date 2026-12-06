@@ -220,7 +220,7 @@ def _delete(c: dict, body: dict) -> dict:
     the listings find by name, never a path the phone sends. The copy is made again at once, so the phone's next load
     no longer has it."""
     from ..cards import post
-    from ..core.recycle import to_recycle_bin
+    from ..core.platform import move_to_trash
     key, file, what = str(body.get("target") or ""), str(body.get("file") or ""), body.get("what")
     _image(c, key, file)
     stem = post.facts(key, file)["stem"]
@@ -239,7 +239,7 @@ def _delete(c: dict, body: dict) -> dict:
         raise ValueError("Already gone: reload the page.")
     try:
         for n in names:
-            to_recycle_bin(post.POST_DIR / stem / n)
+            move_to_trash(post.POST_DIR / stem / n)
     finally:
         _copy["at"] = 0.0
     return {"ok": True, "deleted": len(names)}

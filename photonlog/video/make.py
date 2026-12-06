@@ -147,10 +147,10 @@ def delete_video(key: str, file: str, name: str) -> list[dict]:
 
 
 def _to_recycle_bin(path: Path) -> None:
-    """Windows' own delete with undo, as Explorer does it, without its dialogs (core/recycle.py)."""
-    from ..core.recycle import to_recycle_bin
+    """The system's own delete with undo: Windows' Recycle Bin, the Trash elsewhere (core/platform.py)."""
+    from ..core.platform import move_to_trash
     try:
-        to_recycle_bin(path)
+        move_to_trash(path)
     except OSError as e:
         raise VideoError(str(e)) from e
 
