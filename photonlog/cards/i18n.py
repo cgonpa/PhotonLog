@@ -374,7 +374,7 @@ UI: dict[str, dict[str, str]] = {
         "now": "now",
         "depart_sub": "{calendar} · {km} still to travel",
         "now_line": "NOW · {date}",
-        "now_sub": "The light reaches a Seestar S50 Pro in {site}",
+        "now_sub": "The light reaches a {scope} in {site}",
         "ago_about": "about {phrase} ago",
         "ago_plain": "{phrase} ago",
         "light_lead": ("The light in this picture left {name} {ago} and crossed {km} of space before it "
@@ -449,7 +449,7 @@ UI: dict[str, dict[str, str]] = {
         "now": "ahora",
         "depart_sub": "{calendar} · quedan {km} por recorrer",
         "now_line": "AHORA · {date}",
-        "now_sub": "La luz llega a un Seestar S50 Pro en {site}",
+        "now_sub": "La luz llega a un {scope} en {site}",
         "ago_about": "hace aproximadamente {phrase}",
         "ago_plain": "hace {phrase}",
         "light_lead": ("La luz de esta foto salió de {name} {ago} y recorrió {km} de espacio antes de "
@@ -557,8 +557,8 @@ GLASS: dict[str, dict[str, str]] = {
         # Seestar against Hubble or Webb
         "compare_kicker": "Seestar vs {scope}",
         "compare_line": "The same patch of sky, star for star. {scope}'s mirror is {m} m across, {x} times the "
-                        "Seestar's 50 mm lens.",
-        "compare_mine": "Seestar S50 Pro · 50 mm", "compare_theirs": "{scope} · {m} m mirror",
+                        "Seestar's {mm} mm lens.",
+        "compare_mine": "{mine} · {mm} mm", "compare_theirs": "{scope} · {m} m mirror",
         "compare_credit": "{scope} image: {credit}",
         # the photo without its stars
         "starless_kicker": "Without the stars",
@@ -688,8 +688,8 @@ GLASS: dict[str, dict[str, str]] = {
         "frame_near": "{head}; la más cercana, a {dist}.",
         "compare_kicker": "Seestar vs {scope}",
         "compare_line": "El mismo trozo de cielo, estrella por estrella. El espejo de {scope} mide {m} m, {x} veces "
-                        "la lente de 50 mm del Seestar.",
-        "compare_mine": "Seestar S50 Pro · 50 mm", "compare_theirs": "{scope} · espejo de {m} m",
+                        "la lente de {mm} mm del Seestar.",
+        "compare_mine": "{mine} · {mm} mm", "compare_theirs": "{scope} · espejo de {m} m",
         "compare_credit": "Imagen de {scope}: {credit}",
         "starless_kicker": "Sin las estrellas",
         "starless_line": "La misma foto sin las estrellas.",

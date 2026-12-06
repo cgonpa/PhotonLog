@@ -190,7 +190,7 @@ def build_light_context(session: Session, catalog: Catalog | None = None, lang: 
                            site=site.place(lang), date=date_words)
     depart_sub = i18n.t("depart_sub", lang, calendar=calendar, km=km)
     now_line = i18n.t("now_line", lang, date=f"{session.date:%Y-%m-%d}")
-    now_sub = i18n.t("now_sub", lang, site=site.place(lang))
+    now_sub = i18n.t("now_sub", lang, scope=scope_name(session, lang), site=site.place(lang))
 
     # Distance ladder merged in: a horizontal log ruler between the header and a shorter timeline.
     anchors = None
@@ -427,7 +427,7 @@ def _glass_context(session: Session, catalog: Catalog | None, lang: str, page_ti
         "page_title": page_title, "accent": glass.photo_accent(photo), "tint": tint,
         "photo_uri": image.to_data_uri(photo),
         "footer_left": i18n.gl("footer", lang, site=site.place(lang), date=_dates_line(session, lang)),
-        "footer_right": i18n.gl("scope_name", lang),
+        "footer_right": scope_name(session, lang),
         "_raw": raw, "_src": src, "_photo": photo, "_photo_path": Path(photo_path), "_notes": notes,
     }
 
@@ -526,7 +526,7 @@ def build_glass_session_context(session: Session, catalog: Catalog | None = None
 
     rows_left = [(gl("location"), place),
                  (gl("sky"), f"Bortle {site.bortle} · {words.bortle_words(site.bortle, lang)}")]
-    rows_right = [(gl("telescope"), gl("scope_name")),
+    rows_right = [(gl("telescope"), scope_name(session, lang)),
                   (gl("filter"), glass.filter_words(gear, lang) if gear else None)]
     stats = []
     if minutes:
@@ -747,6 +747,16 @@ def build_glass_starless_context(session: Session, catalog: Catalog | None = Non
 
 COMPARE_MIRROR_M = {"hst": 2.4, "phat": 2.4, "jwst": 6.5, "jwstepo": 6.5}     # their mirror, across
 SEESTAR_MM = 50
+
+
+def scope_name(session, lang: str) -> str:
+    """The telescope as the scan named it from the subs ("Seestar S30 Pro"), else the S50 Pro's words."""
+    return session.telescope or i18n.gl("scope_name", lang)
+
+
+def aperture_mm(session) -> int:
+    """The Seestar's lens: 30 mm on an S30 or S30 Pro, else the S50's 50."""
+    return 30 if "S30" in (session.telescope or "") else SEESTAR_MM
 COMPARE_PICS = (276, 1194)       # px: where the two pictures sit, between the heading and the credit
 COMPARE_GAP = 16
 COMPARE_SLACK = 1.35             # a picture's panel may be this much wider than the picture (its top and bottom cut)
@@ -785,10 +795,12 @@ def build_glass_compare_context(session: Session, catalog: Catalog | None = None
     m = COMPARE_MIRROR_M.get(c["source"], 2.4)
     m_text = f"{m:g}".replace(".", ",") if lang == "es" else f"{m:g}"
     minutes = session.integration_min
-    mine_label = gl("compare_mine") + (f" · {glass.integration_words(minutes, lang)}" if minutes else "")
+    mm = aperture_mm(session)
+    mine_label = (gl("compare_mine", mine=scope_name(session, lang), mm=mm)
+                  + (f" · {glass.integration_words(minutes, lang)}" if minutes else ""))
     ctx.update(
         kicker=" · ".join(x for x in (gl("compare_kicker", scope=scope), obj.id if ctx["name"] != obj.id else "") if x),
-        line=gl("compare_line", scope=scope, m=m_text, x=round(m * 1000 / SEESTAR_MM)),
+        line=gl("compare_line", scope=scope, m=m_text, mm=mm, x=round(m * 1000 / mm)),
         pics=[{"uri": image.to_data_uri(mine), "label": mine_label, "mine": True},
               {"uri": image.to_data_uri(theirs), "label": gl("compare_theirs", scope=scope, m=m_text), "mine": False}],
         pic_w=round(w), pic_h=round(h), pics_top=COMPARE_PICS[0], gap=COMPARE_GAP,
