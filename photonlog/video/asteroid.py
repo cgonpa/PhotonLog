@@ -46,7 +46,7 @@ GOLD = (255, 206, 110)
 GOLD_INK = (*GOLD, 255)
 WINDOW_MIN = 240.0        # arcsec: the patch of sky the camera closes in on, at least this wide,
 WINDOW_TRACK = 3.2        # and this many times the way the asteroid went that night
-SUB_SCALE = 2.3           # arcsec a pixel of the subs, full resolution (2.9 µm at 260 mm)
+SUB_SCALE = 2.3           # arcsec a pixel of the subs, full resolution (2.9 µm at 260 mm); other optics: in proportion
 MEAN_OF = (6, 32)         # subs in the sliding mean: as many as keep the asteroid within
 MEAN_SMEAR = 1.5          # this many of the subs' pixels (a slow one gets more, a fast one fewer)
 SMOOTH = 0.8              # px of the subs: a light blur, so the noise doesn't turn to blotches when enlarged
@@ -150,8 +150,9 @@ def _moved(o: dict, mids: list[datetime], lang: str) -> str | None:
     return i18n.gl("ast_moved", lang, time=f"{h} h {m:02d} min" if h else f"{m} min", km=_km(v * span, lang), v=kms)
 
 
-def _subs(kept: dict, o: dict, log) -> tuple[list, list[datetime], list[dict]]:
-    """The night's subs that got a map of the sky (in time order): their paths, mid-exposure times and maps."""
+def _subs(kept: dict, o: dict, log) -> tuple[list, list[datetime], list[dict], float]:
+    """The night's subs that got a map of the sky (in time order): their paths, mid-exposure times and maps, and
+    arcsec a pixel of them at full resolution (2.3 on the S50 Pro, 3.7 on the S30 Pro)."""
     from datetime import date
 
     from ..library import asteroids
@@ -164,7 +165,7 @@ def _subs(kept: dict, o: dict, log) -> tuple[list, list[datetime], list[dict]]:
     use = [f for f in frames if f.path.name in maps and maps[f.path.name].get("zp") is not None]
     if len(use) < 2 * MEAN_OF[1]:
         raise VideoError(f"Only {len(use)} of {o['name']}'s subs are still on disk with a map of the sky: too few to show it.")
-    return [f.path for f in use], [f.mid for f in use], [maps[f.path.name] for f in use]
+    return [f.path for f in use], [f.mid for f in use], [maps[f.path.name] for f in use], SUB_SCALE * use[0].scale / asteroids.SCALE
 
 
 def _photo_to_tangent(sol: dict, kx: float, box: tuple[float, float, float, float], tangent) -> np.ndarray:
@@ -252,7 +253,7 @@ def render_asteroid_video(key: str, file: str, fmt: str = "reel", lang: str = "e
     sw, sh = src.size
     kx = sw / sol["width"]
 
-    paths, mids, maps = _subs(kept, o, log)
+    paths, mids, maps, sub_scale = _subs(kept, o, log)
     lat, lon = kept.get("site") or (0.0, 0.0)
     pts = [asteroids.position(o, t, lat, lon) for t in mids]
     bx, by = platesolve.sky_to_image(sol, [p[0] for p in pts], [p[1] for p in pts])
@@ -286,7 +287,7 @@ def render_asteroid_video(key: str, file: str, fmt: str = "reel", lang: str = "e
     canvas = fr.Canvas(src, (W, H), [camera(float(t)) for t in times])
 
     # the subs on the window's grid (about the subs' own pixels), then a sliding mean of them
-    gw = max(64, round(ww * photo_scale / SUB_SCALE))
+    gw = max(64, round(ww * photo_scale / sub_scale))
     gh = round(gw * H / W)
     grid_to_photo = np.array([[ww / gw, 0, cx1 - ww / 2], [0, wh / gh, cy1 - wh / 2], [0, 0, 1]])
     p2t = _photo_to_tangent(sol, kx, (cx1 - ww / 2, cy1 - wh / 2, cx1 + ww / 2, cy1 + wh / 2), kept["maps"]["tangent"])
