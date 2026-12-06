@@ -112,7 +112,8 @@ def rendered(stem: str) -> list[dict]:
         ffmpeg = find_ffmpeg(_ffmpeg_config())
     except VideoError:
         ffmpeg = None
-    for p, kind in sorted((p, k) for k in KINDS for p in (folder.glob(f"{stem}_{k}_*.mp4") if folder.is_dir() else [])):
+    # the kind is upper case in the name (video_name): Windows finds it either way, macOS and Linux only so
+    for p, kind in sorted((p, k) for k in KINDS for p in (folder.glob(f"{stem}_{k.upper()}_*.mp4") if folder.is_dir() else [])):
         rest = p.stem[len(stem) + len(kind) + 1:]
         if rest.endswith(".part"):
             continue
