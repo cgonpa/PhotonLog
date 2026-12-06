@@ -43,6 +43,10 @@ default_telescope: Seestar S50 Pro
 # Plate solving (python -m explorer solve IMAGE) runs Siril's command-line tool.
 # null = look on the PATH and in the usual install folders (C:\Program Files\Siril\bin, …).
 siril_cli: null
+# The Siril window's settings folder (its config*.ini, copied for each solve so it uses the same star catalogue).
+# null = where Siril keeps it: %LOCALAPPDATA%\siril, ~/Library/Application Support/org.siril.Siril/siril on a Mac,
+# ~/.config/siril on Linux.
+siril_settings: null
 
 # Tour videos (the Cards panel's Video tab, python -m photonlog video) are encoded by ffmpeg.
 # null = look on the PATH.

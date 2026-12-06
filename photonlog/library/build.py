@@ -44,6 +44,7 @@ DEFAULTS = {
     "default_telescope": None,
     "targets": {},
     "siril_cli": None,
+    "siril_settings": None,
     "card_designs": ["classic", "glass"],
 }
 
