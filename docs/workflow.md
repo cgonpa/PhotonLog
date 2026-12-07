@@ -8,8 +8,10 @@ button in PhotonLog's top bar walks through the same steps, with a name builder.
 
 | Folder | Set in Settings as | What it finds there |
 | --- | --- | --- |
-| The folder you copy off the Seestar (`Raw_Seestar`, say) | *Your Seestar's folder* | the nights, targets, subs and hours; the GPS position of each night; the Seestar's own stacks |
+| The folder you copy off the scope (`Raw_Seestar` or a Dwarf's `Astronomy`, say) | *Your telescope's folder* | the nights, targets, subs and hours; the GPS position of each night (a Seestar's); the scope's own stacks |
 | Your processed images (`PROCESSED`, say) | *Your processed images* | your finished pictures, and the stacks they came from |
+
+A Dwarf's folder works the same way, with one `DWARF_RAW_…` folder per run: copy them as they are.
 
 Keep the Seestar's folder **as the scope wrote it**: copy each night's `<target>` and `<target>_sub` folders
 into it without renaming anything. A target seen on several nights keeps one `<target>_sub` folder: copy the

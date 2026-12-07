@@ -3,8 +3,8 @@
 **Explore everything your telescope saw.** Log your nights, discover what's hiding in your photos, and fly
 through the Universe to where your targets really are.
 
-PhotonLog works with the Seestar smart telescopes today. Point it at the folder you copy off your Seestar
-and the folder of your processed pictures. It builds
+PhotonLog works with the Seestar and DWARFLAB Dwarf smart telescopes today. Point it at the folder you copy off
+your telescope and the folder of your processed pictures. It builds
 one local page with every night, target, stack and finished image. From there you can plate-solve a photo to
 see what else is in the frame, how far its stars are (from Gaia), which asteroids your subs caught and which
 stars changed brightness; visit your targets in a 3-D Universe; and make Instagram-ready cards and videos.
@@ -23,7 +23,8 @@ is, which stack it came from and which picture stands for a target all come from
 ## What you need
 
 - **Windows** (10 or 11). On **macOS or Linux**, see [docs/platforms.md](docs/platforms.md).
-- **A Seestar** (made and tested with the S50 Pro; the S50 and S30 write the same kind of files).
+- **A Seestar or a Dwarf** (made and tested with the Seestar S50 Pro; the S50 and S30 write the same kind of files.
+  Dwarf support is tested with a Dwarf mini; the Dwarf 3 and Dwarf II are built in from their specifications).
 - **Python 3.13 or newer** (developed on 3.14), from [python.org](https://www.python.org/downloads/).
   In its installer, tick **Add python.exe to PATH**.
 - Optional, for some features:
@@ -49,11 +50,13 @@ The first start also downloads the star and sky data for the Universe view.
 
 **The first time**, a setup screen opens by itself:
 
-1. **Your Seestar's folder:** the folder you copy off the scope (the one with `M 31`, `M 31_sub`, … inside).
+1. **Your telescope's folder:** the folder you copy off the scope (a Seestar's has `M 31`, `M 31_sub`, … inside;
+   a Dwarf's is its `Astronomy` folder).
    *Browse…* opens Windows' folder picker.
 2. **Your processed images:** the folders with your finished pictures.
-3. **Save and scan.** PhotonLog reads your files and finds the places your Seestar has been from the GPS
-   position it saves in every file. Give each place a name and its Bortle number, remove the example site
+3. **Save and scan.** PhotonLog reads your files and finds the places a Seestar has been from the GPS
+   position it saves in every file (a Dwarf saves none: add your sites with *+ Add a site*). Give each place a
+   name and its Bortle number, remove the example site
    (Greenwich), and save once more.
 
 You can change all this later with **Settings** in the top bar. The settings live in `config/library.yaml`
@@ -75,9 +78,9 @@ the phone viewer if you turn it on.
 | --- | --- |
 | **Universe** | your targets in 3-D, from the sky over your site to their true distances; when each is up, night by night and through the year |
 | **Solar System** | the asteroids your subs caught, on their real orbits, and the line of sight to your target on that night |
-| **Guide** | the workflow and stacking guide: from the Seestar to a finished image |
+| **Guide** | the workflow and stacking guide: from your telescope to a finished image |
 | **Phone** | a copy of the library for your phone, offline, or shared live on your home network with a QR code |
-| **Settings** | your folders, your observing sites (found from your Seestar's GPS) and your Instagram name |
+| **Settings** | your folders, your observing sites (found from a Seestar's GPS, or added by hand), your telescopes and your Instagram name |
 | **Solve all** | plate-solves every image that isn't solved yet, in the background |
 | **Rescan** | read the folders again |
 
@@ -112,7 +115,7 @@ an asteroid crossing your subs. English or Spanish.
 
 Star positions, distances and motions: ESA/Gaia/DPAC. Object lookups: SIMBAD (CDS, Strasbourg).
 Asteroids: IMCCE SkyBoT and the NASA/JPL Small-Body Database. Sky-survey, Hubble and Webb images are
-shown with their own credits. PhotonLog isn't affiliated with ZWO (the makers of the Seestar), Siril,
+shown with their own credits. PhotonLog isn't affiliated with ZWO (the makers of the Seestar), DWARFLAB (the Dwarf), Siril,
 RC-Astro or AstroWizard.
 
 ## Licence

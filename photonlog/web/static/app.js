@@ -424,7 +424,7 @@
 
   function emptyState() {
     if (!S.length) {
-      return `<div class="empty-state">No Seestar sessions found in <code>${esc(DATA.meta.raw_dir)}</code>.<br>Set <code>raw_dir</code> in <code>config/library.yaml</code> and press Rescan.</div>`;
+      return `<div class="empty-state">No observing sessions found in <code>${esc(DATA.meta.raw_dir)}</code>.<br>Set <code>raw_dir</code> in <code>config/library.yaml</code> and press Rescan.</div>`;
     }
     return `<div class="empty-state">Nothing matches these filters.</div>`;
   }
@@ -1041,7 +1041,7 @@ ${p.terms}`;            // what a card or a post would have to carry
 
   async function removeStackSet(btn) {
     const name = btn.dataset.removeSet;
-    if (!confirm(`Remove the ${btn.dataset.links} links in ${name}?\n\nYour subs stay in Raw_Seestar; only the links go.`)) return;
+    if (!confirm(`Remove the ${btn.dataset.links} links in ${name}?\n\nYour subs stay in your telescope's folder; only the links go.`)) return;
     btn.disabled = true;
     try {
       const j = await api("api/stackset", { remove: name });
@@ -1212,7 +1212,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     glass_frame: ["What's in this frame", "Your photo with a ring and a name tag on each plate-solved object you pick, and how far the farthest is"],
     glass_stars: ["The stars in this photo", "How many stars Gaia measured in it, a histogram of how far they are, and the nearest and the farthest ringed on your photo"],
     glass_hr: ["What kind of stars", "The stars of your photo on an HR diagram: their colour against their true brightness, from Gaia, the Sun among them"],
-    glass_compare: ["Seestar vs Hubble", "The same patch of sky from Hubble or Webb under yours, star for star, with their credit on the card"],
+    glass_compare: ["Your telescope vs Hubble", "The same patch of sky from Hubble or Webb under yours, star for star, with their credit on the card"],
     glass_session: ["Imaging session","Altitude through the night, the sky dome over your site, the big numbers and how it was captured"],
     glass_galaxy: ["Galactic radar", "Top-down: galactic longitude and log distance from the Sun, on glass"],
     glass_galaxy3d: ["Galactic 3D", "The galactic plane as a tilted disc, the object lifted off it by its latitude, on glass"],
@@ -1619,8 +1619,8 @@ ${p.terms}`;            // what a card or a post would have to carry
       <section class="pc-sec"><h4>Cards</h4><div class="pc-cards">${boxes}</div>
         ${design === "glass" && (pc.cards.has("glass_stars") || pc.cards.has("glass_hr")) && st.stardist === null ? `<p class="pc-hint">The stars in this photo: Render finds the stars with Siril and asks ESA's Gaia how far they are first, up to a minute the first time.</p>` : ""}
         ${design === "glass" && pc.cards.has("glass_compare") && st.compare !== false ? `<p class="pc-hint">${st.compare
-          ? `Seestar vs ${esc(st.compare.survey)}: their picture, with their credit on the card (${esc(st.compare.credit)}). ${esc(st.compare.terms)}`
-          : "Seestar vs Hubble: Render looks for Hubble's or Webb's picture of this field first (or open Next to other telescopes on the target page)."}</p>` : ""}
+          ? `Your telescope vs ${esc(st.compare.survey)}: their picture, with their credit on the card (${esc(st.compare.credit)}). ${esc(st.compare.terms)}`
+          : "Your telescope vs Hubble: Render looks for Hubble's or Webb's picture of this field first (or open Next to other telescopes on the target page)."}</p>` : ""}
         ${design === "classic" ? `<div class="pc-row"><span class="pc-k">Distance ladder</span>${seg("data-pc-ladder", [["merged", "In the timeline"], ["separate", "Own card"], ["off", "Off"]], e.ladder || "merged")}</div>` : ""}</section>
       ${design === "glass" && st.frame && pc.cards.has("glass_frame") ? frameSecHtml() : ""}
       <section class="pc-sec"><h4>Language</h4>${seg("data-pc-lang", [["en", "English"], ["es", "Español"], ["both", "Both"]], langCur)}</section>
@@ -3139,8 +3139,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     const objs = a.objects;
     const seen = objs.filter((o) => o.seen === "yes" || o.seen === "faint");
     const sum = `On ${done.length === 1 ? fmtDay(done[0].night) : `these ${nightsWord(done.length)}`} IMCCE knows <b>${nf0.format(known)}</b> bodies in this field;
-      ${objs.length ? `<b>${objs.length}</b> ${objs.length === 1 ? "was" : "were"} bright enough for the Seestar (magnitude ${a.limit} or brighter)${seen.length ? `, and your subs show <b>${seen.length === objs.length ? (objs.length === 1 ? "it" : "all of them") : seen.length}</b>` : objs.length === 1 ? ", but it isn't clear in your subs" : ", none of them clear in your subs"}.`
-        : `none brighter than magnitude ${a.limit}, too faint for the Seestar.`}`;
+      ${objs.length ? `<b>${objs.length}</b> ${objs.length === 1 ? "was" : "were"} bright enough for your telescope (magnitude ${a.limit} or brighter)${seen.length ? `, and your subs show <b>${seen.length === objs.length ? (objs.length === 1 ? "it" : "all of them") : seen.length}</b>` : objs.length === 1 ? ", but it isn't clear in your subs" : ", none of them clear in your subs"}.`
+        : `none brighter than magnitude ${a.limit}, too faint for your telescope.`}`;
     const rows = objs.map((o, i) => `<div class="sv-obj sv-arow ${o.seen || "no"}" data-ai="${i}" title="${esc(astTip(o))}">
         <span class="sv-dot sv-ast-dot ${o.seen || "no"}"></span>
         <div class="sv-obj-text"><span class="sv-obj-name">${esc(astName(o))} <small>${esc(AST_SEEN[o.seen])}</small></span>
