@@ -132,6 +132,16 @@ def sky_position(info: dict, nights: list[Night]) -> dict:
 WIDE_CAMERA = " · wide-angle camera"     # after the telescope's name for the Seestar's 6 mm camera (cards/render.py)
 
 
+def eyebrow(cfg: dict) -> str:
+    """The line above the title: library.yaml's eyebrow, unless it's left empty or is a telescope's name (as the
+    example's "Seestar S50 Pro" was): then the main telescope, default_telescope, as its profile names it."""
+    own = str(cfg.get("eyebrow") or "").strip()
+    if own and telescopes.find(own, cfg) is None:
+        return own
+    main = telescopes.find(cfg.get("default_telescope"), cfg)
+    return main.name if main else str(cfg.get("default_telescope") or own)
+
+
 def telescope_name(header: dict | None, cfg: dict) -> str | None:
     """The telescope as pages and cards name it (its profile's name; telescopes.display_name)."""
     return telescopes.display_name(header, cfg)
@@ -369,7 +379,7 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     data = {
         "meta": {
             "title": cfg["title"],
-            "eyebrow": cfg["eyebrow"],
+            "eyebrow": eyebrow(cfg),
             "tagline": cfg["tagline"],
             "subtitle": cfg["subtitle"] or _subtitle(sessions, sites),
             "generated": datetime.now().isoformat(timespec="seconds"),

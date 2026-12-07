@@ -3,7 +3,7 @@
 # Relative paths are resolved against the project folder (the one holding run_photonlog.bat).
 
 title: Imaging Database
-eyebrow: Seestar S50 Pro            # small red line above the title
+eyebrow: null                       # small red line above the title; null = your main telescope (default_telescope)
 tagline: "Every photon, logged. <em>Night after night.</em>"   # headline over the hours chart
 subtitle: null                      # null = computed: main site · Bortle · years
 
@@ -47,7 +47,8 @@ telescope_names:
 filter_names:
   IRCUT: IR-cut filter
   LP: LP filter (dual-band Hα/OIII)
-# Used for Moon / Sun photos, which carry no FITS header.
+# Your main telescope (Settings > Your telescopes): named above the title, and used for photos whose files name
+# no telescope (Moon / Sun photos, which carry no FITS header).
 default_telescope: Seestar S50 Pro
 
 # Plate solving (python -m explorer solve IMAGE) runs Siril's command-line tool.

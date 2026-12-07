@@ -191,6 +191,8 @@ def state() -> dict:
         "sites": sites_state(cfg),
         "telescopes": telescopes_state(cfg),
         "builtin_telescopes": [t.name for t in telescopes.profiles(cfg).values() if t.model in telescopes.BUILTIN],
+        "telescope_choices": [t.name for t in telescopes.profiles(cfg).values()],
+        "main_telescope": telescopes.default(cfg).name,
         "site_radius_km": cfg["site_radius_km"],
         "scanned": bool(_sessions()),
         "trash": TRASH,
@@ -295,7 +297,18 @@ def save(body: dict) -> dict:
     loc = ("\n".join(header).rstrip() + "\n" if header else "") + f"timezone: {timezone}\n\n" \
         + yaml.safe_dump({"sites": sites}, sort_keys=False, allow_unicode=True, default_flow_style=False)
 
-    scopes = _telescopes_text(body.get("telescopes") or [], load_config())
+    cfg = load_config()
+    scopes = _telescopes_text(body.get("telescopes") or [], cfg)
+    main = str(body.get("main_telescope") or "").strip()
+    if main:
+        mine = telescopes.read_mine()
+        if scopes is not None:
+            mine = (yaml.safe_load(scopes) or {}).get("telescopes") or {}
+        t = telescopes.find(main, cfg) or telescopes.lookup(main, telescopes.profiles(cfg, mine)) or next(
+            (t for t in telescopes.profiles(cfg, mine).values() if t.name.casefold() == main.casefold()), None)
+        if t is None:
+            raise ValueError(f"{main} isn't a telescope PhotonLog knows: add it under Your telescopes first.")
+        lib = _set_key(lib, "default_telescope", f"default_telescope: {_yaml_str(t.name)}\n")
 
     yaml.safe_load(lib), yaml.safe_load(loc)        # both must still read before either is written
     CONFIG_PATH.write_text(lib, encoding="utf-8")

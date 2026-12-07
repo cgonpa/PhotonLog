@@ -4085,6 +4085,7 @@ ${p.terms}`;            // what a card or a post would have to carry
       // the telescopes the last scan found; an unknown one gets empty fields to give it a profile
       scopes: (st.telescopes || []).map((t) => (t.known ? { ...t } : { ...t, aperture_mm: "", focal_mm: "", pixel_um: "", sensor_w: "", sensor_h: "" })),
       builtin: st.builtin_telescopes || [],
+      choices: st.telescope_choices || [], main: st.main_telescope || "",
       // the PC's own time zone, which the altitude charts and the nights' dates use
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || st.timezone,
     };
@@ -4169,6 +4170,8 @@ ${p.terms}`;            // what a card or a post would have to carry
           <p class="pc-hint">Time zone: <b>${esc(s.timezone)}</b> (this computer's).</p></section>
         <section class="pc-sec"><h4>4 · Your telescopes</h4>
           <p class="pc-hint">The telescopes your files name, and the optics PhotonLog uses for each: for plate solving, the stars' scale and the cards' lens size. Built in: ${esc(s.builtin.join(", "))}. Any other telescope can be added here, before or after a scan (its files' <code>FOCALLEN</code> and <code>XPIXSZ</code> say the focal length and pixel). Profiles are kept in <code>config/telescopes.yaml</code>, which you can also edit.</p>
+          <label class="pc-field su-main"><span class="pc-k">Your main telescope: named at the top of the page, and used for photos whose files name no telescope (the Moon, the Sun).</span>
+            <select data-su-main>${[...new Set([...s.choices, ...(s.choices.includes(s.main) ? [] : [s.main])])].map((n) => `<option${n === s.main ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
           ${s.scopes.length ? `<div class="su-scopes">${s.scopes.map(scopeRow).join("")}</div>` : ""}
           ${!s.scopes.some((t) => !t.added) ? `<p class="pc-hint">${s.scanned ? "The last scan found no telescope named in your files." : "Once your folder is set and scanned, the telescopes your files name show up here."}</p>` : ""}
           <div><button class="ghost-btn" type="button" data-su-addscope>+ Add a telescope</button></div></section>
@@ -4195,6 +4198,7 @@ ${p.terms}`;            // what a card or a post would have to carry
       await api("api/setup", {
         raw_dir: s.raw.text, processed_dirs: s.processed.map((p) => p.text), handle: s.handle, timezone: s.timezone,
         sites: s.sites.map(({ key, name, region, bortle, lat, lon, remove }) => ({ key, name, region, bortle, lat, lon, remove })),
+        main_telescope: s.main,
         telescopes: s.scopes.filter((t) => !t.known).map((t) => ({
           model: t.model, name: t.name, aperture_mm: t.aperture_mm, focal_mm: t.focal_mm, pixel_um: t.pixel_um,
           sensor_px: t.sensor_w === "" && t.sensor_h === "" ? null : [t.sensor_w, t.sensor_h],
@@ -4251,6 +4255,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (el.matches("[data-su-raw]")) su.raw.text = el.value;
     else if (el.matches("[data-su-proc]")) su.processed[+el.dataset.suProc].text = el.value;
     else if (el.matches("[data-su-handle]")) su.handle = el.value;
+    else if (el.matches("[data-su-main]")) su.main = el.value;
     else if (el.matches("[data-su-scope]")) su.scopes[+el.dataset.suScope][el.dataset.k] = el.value;
     else if (el.matches("[data-su-site]")) {
       const r = su.sites[+el.dataset.suSite];
