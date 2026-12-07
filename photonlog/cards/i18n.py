@@ -375,6 +375,7 @@ UI: dict[str, dict[str, str]] = {
         "depart_sub": "{calendar} · {km} still to travel",
         "now_line": "NOW · {date}",
         "now_sub": "The light reaches a {scope} in {site}",
+        "now_sub_wide": "The light reaches the wide-angle camera of a {scope} in {site}",
         "ago_about": "about {phrase} ago",
         "ago_plain": "{phrase} ago",
         "light_lead": ("The light in this picture left {name} {ago} and crossed {km} of space before it "
@@ -450,6 +451,7 @@ UI: dict[str, dict[str, str]] = {
         "depart_sub": "{calendar} · quedan {km} por recorrer",
         "now_line": "AHORA · {date}",
         "now_sub": "La luz llega a un {scope} en {site}",
+        "now_sub_wide": "La luz llega a la cámara gran angular de un {scope} en {site}",
         "ago_about": "hace aproximadamente {phrase}",
         "ago_plain": "hace {phrase}",
         "light_lead": ("La luz de esta foto salió de {name} {ago} y recorrió {km} de espacio antes de "
@@ -508,6 +510,7 @@ GLASS: dict[str, dict[str, str]] = {
     "en": {
         # every card
         "footer": "{site} · {date}", "scope_name": "Seestar S50 Pro",
+        "wide_camera": "{scope} · wide-angle camera",
         # cover
         "cover_line": "{kind}, {dist} away.",
         # the facts along the bottom of the cover
@@ -558,6 +561,7 @@ GLASS: dict[str, dict[str, str]] = {
         "compare_kicker": "Seestar vs {scope}",
         "compare_line": "The same patch of sky, star for star. {scope}'s mirror is {m} m across, {x} times the "
                         "Seestar's {mm} mm lens.",
+        "compare_line_wide": "The same patch of sky, star for star. {scope}'s mirror is {m} m across.",
         "compare_mine": "{mine} · {mm} mm", "compare_theirs": "{scope} · {m} m mirror",
         "compare_credit": "{scope} image: {credit}",
         # the photo without its stars
@@ -648,6 +652,7 @@ GLASS: dict[str, dict[str, str]] = {
     },
     "es": {
         "footer": "{site} · {date}", "scope_name": "Seestar S50 Pro",
+        "wide_camera": "{scope} · cámara gran angular",
         "cover_line": "{kind}, a {dist}.",
         "fact_size": "Años luz de ancho", "fact_size_1": "Año luz de ancho",
         "fact_moons": "Lunas llenas de ancho", "fact_moon_1": "Luna llena de ancho",
@@ -689,6 +694,7 @@ GLASS: dict[str, dict[str, str]] = {
         "compare_kicker": "Seestar vs {scope}",
         "compare_line": "El mismo trozo de cielo, estrella por estrella. El espejo de {scope} mide {m} m, {x} veces "
                         "la lente de {mm} mm del Seestar.",
+        "compare_line_wide": "El mismo trozo de cielo, estrella por estrella. El espejo de {scope} mide {m} m.",
         "compare_mine": "{mine} · {mm} mm", "compare_theirs": "{scope} · espejo de {m} m",
         "compare_credit": "Imagen de {scope}: {credit}",
         "starless_kicker": "Sin las estrellas",

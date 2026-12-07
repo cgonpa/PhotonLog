@@ -129,6 +129,9 @@ def sky_position(info: dict, nights: list[Night]) -> dict:
             "position_source": source}
 
 
+WIDE_CAMERA = " · wide-angle camera"     # after the telescope's name for the Seestar's 6 mm camera (cards/render.py)
+
+
 def telescope_name(header: dict | None, cfg: dict) -> str | None:
     raw = str((header or {}).get("TELESCOP") or "").strip()
     if not raw:
@@ -137,7 +140,7 @@ def telescope_name(header: dict | None, cfg: dict) -> str | None:
     name = cfg["telescope_names"].get(model, model)
     focal = (header or {}).get("FOCALLEN")
     if focal and float(focal) < 50:                      # the Seestar's 6 mm wide-angle camera
-        name += " · wide-angle camera"
+        name += WIDE_CAMERA
     return name
 
 

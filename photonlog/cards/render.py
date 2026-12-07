@@ -190,7 +190,8 @@ def build_light_context(session: Session, catalog: Catalog | None = None, lang: 
                            site=site.place(lang), date=date_words)
     depart_sub = i18n.t("depart_sub", lang, calendar=calendar, km=km)
     now_line = i18n.t("now_line", lang, date=f"{session.date:%Y-%m-%d}")
-    now_sub = i18n.t("now_sub", lang, scope=scope_name(session, lang), site=site.place(lang))
+    name, wide = _scope(session, lang)
+    now_sub = i18n.t("now_sub_wide" if wide else "now_sub", lang, scope=name, site=site.place(lang))
 
     # Distance ladder merged in: a horizontal log ruler between the header and a shorter timeline.
     anchors = None
@@ -749,13 +750,27 @@ COMPARE_MIRROR_M = {"hst": 2.4, "phat": 2.4, "jwst": 6.5, "jwstepo": 6.5}     # 
 SEESTAR_MM = 50
 
 
+def _scope(session, lang: str) -> tuple[str, bool]:
+    """The telescope as the scan named it from the subs ("Seestar S30 Pro"), else the S50 Pro's words, without
+    the scan's English mark for the wide-angle camera; and whether the photo is that camera's."""
+    from ..library.build import WIDE_CAMERA
+    name = session.telescope or ""
+    wide = name.endswith(WIDE_CAMERA)
+    return (name[:-len(WIDE_CAMERA)] if wide else name) or i18n.gl("scope_name", lang), wide
+
+
 def scope_name(session, lang: str) -> str:
-    """The telescope as the scan named it from the subs ("Seestar S30 Pro"), else the S50 Pro's words."""
-    return session.telescope or i18n.gl("scope_name", lang)
+    """The telescope for a card's footer and rows: "Seestar S30 Pro", or "Seestar S50 Pro · wide-angle camera"
+    in the card's language for the Seestar's 6 mm camera."""
+    name, wide = _scope(session, lang)
+    return i18n.gl("wide_camera", lang, scope=name) if wide else name
 
 
-def aperture_mm(session) -> int:
-    """The Seestar's lens: 30 mm on an S30 or S30 Pro, else the S50's 50."""
+def aperture_mm(session) -> int | None:
+    """The Seestar's lens: 30 mm on an S30 or S30 Pro, else the S50's 50; None for the wide-angle camera, whose
+    lens size the files don't give."""
+    if _scope(session, "en")[1]:
+        return None
     return 30 if "S30" in (session.telescope or "") else SEESTAR_MM
 COMPARE_PICS = (276, 1194)       # px: where the two pictures sit, between the heading and the credit
 COMPARE_GAP = 16
@@ -796,11 +811,12 @@ def build_glass_compare_context(session: Session, catalog: Catalog | None = None
     m_text = f"{m:g}".replace(".", ",") if lang == "es" else f"{m:g}"
     minutes = session.integration_min
     mm = aperture_mm(session)
-    mine_label = (gl("compare_mine", mine=scope_name(session, lang), mm=mm)
+    mine_label = ((gl("compare_mine", mine=scope_name(session, lang), mm=mm) if mm else scope_name(session, lang))
                   + (f" · {glass.integration_words(minutes, lang)}" if minutes else ""))
     ctx.update(
         kicker=" · ".join(x for x in (gl("compare_kicker", scope=scope), obj.id if ctx["name"] != obj.id else "") if x),
-        line=gl("compare_line", scope=scope, m=m_text, mm=mm, x=round(m * 1000 / mm)),
+        line=(gl("compare_line", scope=scope, m=m_text, mm=mm, x=round(m * 1000 / mm)) if mm
+              else gl("compare_line_wide", scope=scope, m=m_text)),
         pics=[{"uri": image.to_data_uri(mine), "label": mine_label, "mine": True},
               {"uri": image.to_data_uri(theirs), "label": gl("compare_theirs", scope=scope, m=m_text), "mine": False}],
         pic_w=round(w), pic_h=round(h), pics_top=COMPARE_PICS[0], gap=COMPARE_GAP,
