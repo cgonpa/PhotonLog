@@ -29,6 +29,14 @@ night_cutoff_hour: 9
 # (SITELAT/SITELONG in the FITS header) is within this distance of it.
 site_radius_km: 10
 
+# A library made on another computer (python -m photonlog import): where the folders its stored paths name are
+# on this one, e.g. a Windows drive read from a Mac or a Linux server. The longest "from" a path starts with
+# wins; backslashes and a drive letter's case don't matter. Empty: paths are used as they are.
+#   path_map:
+#     - from: "D:/Astro"
+#       to: /Volumes/Astro
+path_map: []
+
 # Names shown for the telescope (TELESCOP keyword, serial number stripped) and filters (FILTER).
 telescope_names:
   S50 Pro: Seestar S50 Pro

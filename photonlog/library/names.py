@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
 
-from ..core.paths import CONFIG_DIR, DATA_DIR
+from ..core.paths import CONFIG_DIR, DATA_DIR, remap
 from . import lineage
 
 RENAMES_LOG = DATA_DIR / "renames.csv"
@@ -263,7 +263,7 @@ def undo(log=print) -> int:
         log("nothing to undo")
         return 0
     last = rows[-1]["batch"]
-    back = [(Path(r["folder"]) / r["new"], Path(r["folder"]) / r["old"]) for r in rows if r["batch"] == last]
+    back = [(Path(remap(r["folder"])) / r["new"], Path(remap(r["folder"])) / r["old"]) for r in rows if r["batch"] == last]
     done = []
     for cur, old in back:
         if cur.exists() and not old.exists():

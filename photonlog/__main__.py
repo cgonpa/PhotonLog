@@ -38,13 +38,17 @@ def main(argv: list[str] | None = None) -> int:
     if argv[:1] == ["names"]:
         from .library.names import main as names_main
         return names_main(argv[1:])
+    if argv[:1] == ["import"]:
+        from .library.carry import main as import_main
+        return import_main(argv[1:])
     if argv[:1] == ["stackset"]:
         from .library.stackset import main as stackset_main
         return stackset_main(argv[1:])
 
     ap = argparse.ArgumentParser(prog="python -m photonlog", description="Local imaging database for Seestar sessions.",
                                  epilog="Also: python -m photonlog stacks [--csv FILE], python -m photonlog stackset TARGET [--nights …], "
-                                        "python -m photonlog cards render SESSION.yaml")
+                                        "python -m photonlog cards render SESSION.yaml, "
+                                        "python -m photonlog import --from OTHER_PHOTONLOG [--map FROM=TO]")
     ap.add_argument("command", nargs="?", choices=["serve", "build", "solve"], default="serve")
     ap.add_argument("images", nargs="*", type=Path, help="solve: finished image(s) to plate-solve")
     ap.add_argument("--port", type=int, default=8765, help="first port to try (default 8765)")

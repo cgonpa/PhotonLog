@@ -12,6 +12,8 @@ output/*
 
 # imaging database: scan results and downscaled previews
 cache/
+# what `python -m photonlog import` replaced
+backups/
 # Universe view: three.js and sky data, fetched by `python -m photonlog` on first start
 photonlog/web/static/vendor/
 

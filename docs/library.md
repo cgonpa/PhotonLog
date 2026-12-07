@@ -137,6 +137,38 @@ JPG together with its TIFF and plate-solved copy, keeps `config/crops.yaml`, `co
 `data/solves/` in step, and logs every rename in `data/renames.csv`; `--undo` puts the last batch back.
 Stacks, receipts and byte-identical copies are never renamed (copies are listed for you to delete).
 
+## Moving a library to another computer
+
+```bash
+python -m photonlog import --from D:/PhotonLog --map "D:/Astro=/Volumes/Astro" --dry-run
+```
+
+brings another PhotonLog folder's library into this one, so nothing has to be solved, looked up or picked again:
+its settings (`config/*.yaml`), plate solutions (`data/solves/`), card sessions, made cards and videos (`output/`)
+and caches (`cache/`; `--no-media` leaves the previews, which the next scan makes again). Every file it replaces is
+first copied to `backups/import-<time>/`. `library.yaml` is merged rather than replaced: this install's file
+(its comments, and settings a newer PhotonLog added) with the other library's values, and its own telescope,
+filter and target names added to this one's. Stacking sets are not copied: their hard links don't survive a copy, so
+make them again in a target's Sessions.
+
+The library keeps the paths it was given (its folders in `library.yaml`, each plate solution's image, the frames in
+`config/crops.yaml`, the card sessions' photos). `--map "FROM=TO"`, once per folder, adds to `path_map` in
+`library.yaml`, which translates them whenever they are read:
+
+```yaml
+path_map:
+  - from: "D:/Astro"
+    to: /Volumes/Astro
+  - from: "//DS924/astro"
+    to: /mnt/astro
+```
+
+The longest `from` a path starts with wins; backslashes count as slashes, and a drive letter or share is matched
+without regard to case. The same library can then be opened from Windows and from a Mac or a Linux server. Empty
+(the default): paths are used as they are. Run it with `--dry-run` first: it lists, by folder, every stored path
+that still leads nowhere, and names that differ from the files on disk only in upper/lower case (Windows doesn't
+mind, Linux does). Then `python -m photonlog build`.
+
 ## Plate solving: extra targets cut out of a frame
 
 One frame often holds more than one target: the NGC 7331 frame also has Stephan's Quintet, NGC 7335,

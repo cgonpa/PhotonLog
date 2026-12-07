@@ -8,6 +8,7 @@ from pathlib import Path
 
 import yaml
 
+from ..core.paths import remap
 from .config import CARD_ASPECT, CARD_SIZES, ROOT
 
 
@@ -56,7 +57,7 @@ class Session:
     source_path: Path | None = None
 
     def _resolve(self, photo: str) -> Path:
-        p = Path(photo).expanduser()
+        p = Path(remap(photo)).expanduser()
         if p.is_absolute():
             return p
         candidates = []
