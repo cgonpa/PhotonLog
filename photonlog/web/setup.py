@@ -2,7 +2,8 @@
 
 It shows what config/library.yaml and config/locations.yaml say, checks the folders, and lists the places the
 Seestar was at (the GPS position it writes into its files, as the last scan found it): those within
-site_radius_km of a site are that site's nights, the rest are offered as new sites to name. Nothing is written
+site_radius_km of a site are that site's nights, the rest are offered as new sites to name. A Dwarf writes no
+position, so a site can also be added by hand with its latitude and longitude. Nothing is written
 until the page's Save: then raw_dir, processed_dirs and handle are replaced in library.yaml (its comments and
 other settings kept) and locations.yaml is written again from the sites kept (fields the screen doesn't show,
 such as min_alt or region, kept as they were).
@@ -271,7 +272,7 @@ def _slug(name: str, taken: set[str]) -> str:
 def save(body: dict) -> dict:
     raw_dir = str(body.get("raw_dir") or "").strip()
     if not raw_dir:
-        raise ValueError("Pick the folder you copy off your Seestar.")
+        raise ValueError("Pick the folder you copy off your telescope.")
     processed = [p.strip() for p in body.get("processed_dirs") or [] if str(p).strip()]
     handle = str(body.get("handle") or "").strip()
     if handle and not handle.startswith("@"):
@@ -304,7 +305,13 @@ def save(body: dict) -> dict:
         site.update(name=name, region=region, bortle=bortle)
         if not key or key not in old_sites:
             key = _slug(name, set(sites) | set(old_sites))
-            site.update(lat=round(float(row["lat"]), 3), lon=round(float(row["lon"]), 3))
+            try:
+                lat, lon = float(row["lat"]), float(row["lon"])
+            except (KeyError, TypeError, ValueError):
+                raise ValueError(f"Give {name} its latitude and longitude (e.g. 33.14 and -117.17).") from None
+            if not (-90 <= lat <= 90 and -180 <= lon <= 180):
+                raise ValueError(f"{name}: latitude goes from -90 to 90, longitude from -180 to 180.")
+            site.update(lat=round(lat, 3), lon=round(lon, 3))
         # name first, as a person would write it
         sites[key] = {"name": site.pop("name"), "label": site.pop("label"), **site}
     if not sites:

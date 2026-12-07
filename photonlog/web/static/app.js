@@ -4071,7 +4071,7 @@ ${p.terms}`;            // what a card or a post would have to carry
 
   // ---------- Settings (web/setup.py) ----------
   // Where the files are, the observing sites, the telescopes, the Instagram name: what config/library.yaml,
-  // locations.yaml and telescopes.yaml say, changed here and written only by Save, which scans again. Opens by itself when the Seestar folder
+  // locations.yaml and telescopes.yaml say, changed here and written only by Save, which scans again. Opens by itself when the telescope's folder
   // isn't found (a first start); the sites to name come from the GPS positions the last scan found.
   let su = null;      // the open settings screen
 
@@ -4158,9 +4158,12 @@ ${p.terms}`;            // what a card or a post would have to carry
     const site = (r, i) => `<div class="su-site${r.remove ? " off" : ""}">
         <input type="text" data-su-site="${i}" data-k="name" value="${esc(r.name)}" placeholder="${r.key ? "" : "Name this place"}" aria-label="Site name">
         <input type="text" data-su-site="${i}" data-k="region" value="${esc(r.region)}" placeholder="Region, e.g. Bavaria, Germany" aria-label="Region printed on the cards">
-        <span class="su-where">${coord(r.lat, r.lon)}<small>${r.nights ? `${r.nights} night${r.nights === 1 ? "" : "s"}` : "no nights yet"}${r.key ? "" : " · new"}</small></span>
+        ${r.manual ? `<span class="su-where su-latlon">
+            <input type="number" step="any" min="-90" max="90" data-su-site="${i}" data-k="lat" value="${esc(r.lat)}" placeholder="Lat, e.g. 33.14" aria-label="Latitude (north positive)">
+            <input type="number" step="any" min="-180" max="180" data-su-site="${i}" data-k="lon" value="${esc(r.lon)}" placeholder="Lon, e.g. -117.2" aria-label="Longitude (east positive, west negative)">
+          </span>` : `<span class="su-where">${coord(r.lat, r.lon)}<small>${r.nights ? `${r.nights} night${r.nights === 1 ? "" : "s"}` : "no nights yet"}${r.key ? "" : " · new"}</small></span>`}
         <label class="su-bortle"><span>Bortle</span><input type="number" min="1" max="9" step="1" data-su-site="${i}" data-k="bortle" value="${esc(r.bortle)}"></label>
-        ${r.key ? `<label class="su-remove"><input type="checkbox" data-su-site="${i}" data-k="remove"${r.remove ? " checked" : ""}> Remove</label>` : "<span></span>"}
+        ${r.manual ? `<button class="ghost-btn" type="button" data-su-unsite="${i}">Remove</button>` : r.key ? `<label class="su-remove"><input type="checkbox" data-su-site="${i}" data-k="remove"${r.remove ? " checked" : ""}> Remove</label>` : "<span></span>"}
       </div>`;
     $("#setupBox").innerHTML = `
       <div class="modal-head">
@@ -4170,18 +4173,19 @@ ${p.terms}`;            // what a card or a post would have to carry
       </div>
       <div class="su-body">
         ${s.msg ? `<p class="su-msg">${esc(s.msg)}</p>` : ""}
-        <section class="pc-sec"><h4>1 · Your Seestar's folder</h4>
-          <p class="pc-hint">The folder you copy off the scope, as it is: the one with <code>M 31</code>, <code>M 31_sub</code> and so on inside.</p>
-          ${folder(s.raw, 'data-su-raw', "Pick the folder you copy off your Seestar")}
+        <section class="pc-sec"><h4>1 · Your telescope's folder</h4>
+          <p class="pc-hint">The folder you copy off the scope, as it is. A Seestar's has <code>M 31</code>, <code>M 31_sub</code> and so on inside; a Dwarf's is its <code>Astronomy</code> folder, with <code>DWARF_RAW_…</code> folders inside.</p>
+          ${folder(s.raw, 'data-su-raw', "Pick the folder you copy off your telescope")}
           ${folderNote(s.raw, true)}</section>
         <section class="pc-sec"><h4>2 · Your processed images</h4>
           <p class="pc-hint">Where your finished pictures are (looked through with every folder inside). Each image is matched to its target by the catalog number in its name, such as <code>M31_…</code> or <code>NGC7331_…</code>.</p>
           ${s.processed.map((p, i) => folder(p, `data-su-proc="${i}"`, "Pick a folder of processed images", i + 1) + folderNote(p, false)).join("")}
           <div><button class="ghost-btn" type="button" data-su-addproc>+ Add a folder</button></div></section>
         <section class="pc-sec"><h4>3 · Where you observe</h4>
-          <p class="pc-hint">Your Seestar writes its GPS position into every file, so the places it has been are listed here: name each one to make it a site. The name is only for you; the cards print the <b>region</b> (a broad place such as "Bavaria, Germany", never the name or the position) and the <b>Bortle</b> number, how dark the sky is, from 1 (darkest) to 9 (inner city). A night counts for a site within ${esc(String(s.radius))} km of it.</p>
+          <p class="pc-hint">A Seestar writes its GPS position into every file, so the places it has been are listed here: name each one to make it a site. A Dwarf doesn't, so add the places you observe from by hand, with their latitude and longitude (a map app shows them for a spot). The name is only for you; the cards print the <b>region</b> (a broad place such as "Bavaria, Germany", never the name or the position) and the <b>Bortle</b> number, how dark the sky is, from 1 (darkest) to 9 (inner city). A night counts for a site within ${esc(String(s.radius))} km of it.</p>
           ${s.sites.length ? `<div class="su-sites">${s.sites.map(site).join("")}</div>` : ""}
-          ${!s.sites.some((r) => !r.key) ? `<p class="pc-hint">${s.scanned ? "Every place your Seestar has been is a site already." : "Once your Seestar's folder is set and scanned, the places it has been show up here to name."}</p>` : ""}
+          ${!s.sites.some((r) => !r.key) ? `<p class="pc-hint">${s.scanned ? "Every place your telescope's files give is a site already." : "Once your folder is set and scanned, the places a Seestar has been show up here to name."}</p>` : ""}
+          <div><button class="ghost-btn" type="button" data-su-addsite>+ Add a site</button></div>
           <p class="pc-hint">Time zone: <b>${esc(s.timezone)}</b> (this computer's).</p></section>
         <section class="pc-sec"><h4>4 · Your telescopes</h4>
           <p class="pc-hint">The telescopes your files name, and the optics used for plate solving and the cards. Click one to see them.</p>
@@ -4229,10 +4233,10 @@ ${p.terms}`;            // what a card or a post would have to carry
     const first = s.first;
     closeSetup();
     await load();
-    // a first start: the scan has just found where the Seestar was, so the places to name are there now
+    // a first start: the scan has just found where a Seestar was, so the places to name are there now
     if (first) {
       const st = await api("api/setup").catch(() => null);
-      if (st?.sites.some((r) => !r.key)) openSetup(false, "Your folders are read. Now name the places your Seestar has been, then Save once more.");
+      if (st?.sites.some((r) => !r.key)) openSetup(false, "Your folders are read. Now name the places your telescope has been, then Save once more.");
     }
   }
 
@@ -4252,6 +4256,13 @@ ${p.terms}`;            // what a card or a post would have to carry
       return;
     }
     if (e.target.closest("[data-su-addproc]")) { su.processed.push({ text: "", path: "", found: false }); renderSetup(); return; }
+    if (e.target.closest("[data-su-addsite]")) {
+      su.sites.push({ key: null, name: "", region: "", bortle: "", lat: "", lon: "", nights: 0, remove: false, manual: true });
+      renderSetup();
+      return;
+    }
+    const unsite = e.target.closest("[data-su-unsite]");
+    if (unsite) { su.sites.splice(+unsite.dataset.suUnsite, 1); renderSetup(); return; }
     if (e.target.closest("[data-su-addscope]")) {
       su.scopes.push({ model: "", name: "", known: false, added: true, nights: 0, wide_nights: 0, aperture_mm: "", focal_mm: "", pixel_um: "", sensor_w: "", sensor_h: "" });
       renderSetup();
