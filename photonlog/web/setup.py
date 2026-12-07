@@ -284,7 +284,7 @@ def save(body: dict) -> dict:
         if row.get("remove") or not name:
             continue
         bortle = row.get("bortle")
-        if bortle in (None, "") and row.get("lat") is not None:
+        if bortle in (None, "") and row.get("lat") not in (None, "") and row.get("lon") not in (None, ""):
             bortle = skyglow.bortle_for({"lat": row["lat"], "lon": row["lon"]})[0]
         if bortle in (None, ""):
             raise ValueError(f"Give {name} its Bortle number (1 = darkest sky, 9 = inner city): "
