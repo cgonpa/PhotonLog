@@ -57,7 +57,9 @@ The first start also downloads the star and sky data for the Universe view.
    (Greenwich), and save once more.
 
 You can change all this later with **Settings** in the top bar. The settings live in `config/library.yaml`
-and `config/locations.yaml`, if you prefer a text editor.
+and `config/locations.yaml`, if you prefer a text editor. The first start makes them from the
+`*.example.yaml` files beside them, and they stay yours: git ignores them, so updating PhotonLog never
+overwrites them.
 
 How to name your processed files so PhotonLog recognises them: [docs/workflow.md](docs/workflow.md).
 

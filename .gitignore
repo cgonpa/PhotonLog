@@ -19,3 +19,27 @@ photonlog/web/static/vendor/
 
 # made by scripts/make_app.sh on a Mac (it holds this folder's path)
 PhotonLog.app/
+
+# --- yours alone: never uploaded, never overwritten by an update -------------------------------
+# settings (made from config/*.example.yaml on the first start)
+config/*.yaml
+!config/*.example.yaml
+# card sessions, plate solutions, renames (the two example sessions are shared)
+sessions/*
+!sessions/example_m13.yaml
+!sessions/test_bright_ngc7000.yaml
+data/solves/*
+!data/solves/.gitkeep
+data/renames.csv
+data/*.local.json
+# your own notes and versions of shared pages
+CLAUDE.md
+TODO*.md
+*.local.md
+photonlog/web/static/*.local.html
+docs/archive/
+docs/stackingwizard.md
+docs/img/stackingwizard/
+*.lnk
+# the Glass cards' example pictures (Glass stays yours: card_designs in your config/library.yaml)
+docs/examples/*glass*

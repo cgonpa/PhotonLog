@@ -22,6 +22,7 @@ import os
 import re
 import socket
 import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -435,7 +436,7 @@ class ShareHandler(BaseHTTPRequestHandler):
                         break
                     self.wfile.write(chunk)
                     left -= len(chunk)
-            except (ConnectionResetError, BrokenPipeError):     # the phone stopped the video or left
+            except ConnectionError:     # the phone stopped the video or left (reset, aborted, broken pipe)
                 pass
 
     def log_message(self, fmt, *args) -> None:  # quiet
@@ -456,6 +457,12 @@ class ShareServer(ThreadingHTTPServer):
     # (as server.Server)
     allow_reuse_address = os.name != "nt"
     daemon_threads = True
+
+    def handle_error(self, request, client_address) -> None:
+        # a phone that gave up or left mid-answer is no error worth a traceback in the server window
+        if isinstance(sys.exc_info()[1], ConnectionError):
+            return
+        super().handle_error(request, client_address)
 
 
 def start() -> None:

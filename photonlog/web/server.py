@@ -140,6 +140,8 @@ class Handler(SimpleHTTPRequestHandler):
         path = unquote(urlsplit(path).path)
         if path == "/data.json":
             return str(DATA_PATH)
+        if path == "/workflow.html" and (WEB_DIR / "workflow.local.html").is_file():   # your own guide (git ignores it)
+            return str(WEB_DIR / "workflow.local.html")
         if path.startswith("/media/") and path.endswith("_full.jpg"):    # every pixel, for zooming in
             found = media.full_file(ROUTES["/media/"], path[len("/media/"):])
             return str(found) if found else str(WEB_DIR / "__not_found__")

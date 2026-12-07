@@ -15,6 +15,19 @@ SESSIONS_DIR = ROOT / "sessions"
 SAMPLES_DIR = ROOT / "samples"
 
 
+def _first_start() -> None:
+    """Your settings (config/library.yaml, locations.yaml …) are yours alone: git ignores them, and the first start
+    makes each one from its config/<name>.example.yaml. A file that exists is never touched."""
+    import shutil
+    for example in CONFIG_DIR.glob("*.example.yaml"):
+        mine = example.with_name(example.name.replace(".example.yaml", ".yaml"))
+        if not mine.exists():
+            shutil.copyfile(example, mine)
+
+
+_first_start()
+
+
 def resolve(p: str | Path) -> Path:
     """A path from a config file: absolute as given, relative to the project folder otherwise."""
     path = Path(p).expanduser()

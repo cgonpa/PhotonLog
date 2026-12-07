@@ -96,9 +96,22 @@ class Milestone:
         return f"HACE ≈ {phrase}" if i18n.norm_lang(lang) == "es" else f"≈ {phrase} AGO"
 
 
-def load_milestones(ref_year: int, path: Path | None = None, lang: str = "en") -> list[Milestone]:
-    path = path or DATA_DIR / "milestones.json"
+def _milestones(path: Path) -> list[dict]:
+    """The milestones of data/milestones.json, with yours from data/milestones.local.json (git ignores it) on top:
+    one of yours with the same year (or years_ago) replaces that one, `"instead_of": {"year": 1206}` drops another,
+    and the rest are added. E.g. your town's founding instead of a world event of about the same time."""
     raw = json.loads(path.read_text(encoding="utf-8"))["milestones"]
+    local = path.with_name(path.stem + ".local.json")
+    if not local.is_file():
+        return raw
+    key = lambda m: ("year", m["year"]) if "year" in m else ("years_ago", m.get("years_ago"))   # noqa: E731
+    mine = json.loads(local.read_text(encoding="utf-8")).get("milestones") or []
+    drop = {key(m) for m in mine} | {key(m["instead_of"]) for m in mine if isinstance(m.get("instead_of"), dict)}
+    return [m for m in raw if key(m) not in drop] + [{k: v for k, v in m.items() if k != "instead_of"} for m in mine]
+
+
+def load_milestones(ref_year: int, path: Path | None = None, lang: str = "en") -> list[Milestone]:
+    raw = _milestones(path or DATA_DIR / "milestones.json")
     es = i18n.norm_lang(lang) == "es"
     out = []
     for m in raw:
