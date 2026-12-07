@@ -31,7 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..core.paths import ROOT
+from ..core.paths import ROOT, remap
 from .scan import CATALOG_RE, norm
 
 SOLVES_DIR = ROOT / "data" / "solves"
@@ -395,7 +395,7 @@ def rel_path(p: Path) -> str:
 
 
 def image_path(sol: dict) -> Path:
-    p = Path(sol["image"])
+    p = Path(remap(sol["image"]))
     return p if p.is_absolute() else (ROOT / p).resolve()
 
 

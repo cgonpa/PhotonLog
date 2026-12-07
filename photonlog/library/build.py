@@ -15,7 +15,7 @@ from pathlib import Path
 
 import yaml
 
-from ..core.paths import CACHE_DIR, CONFIG_DIR, ROOT
+from ..core.paths import CACHE_DIR, CONFIG_DIR, ROOT, remap
 from ..core.sky import galactic
 from .media import MediaCache
 from . import heroes, lineage
@@ -78,7 +78,7 @@ def load_config(path: Path = CONFIG_PATH) -> dict:
 
 
 def _resolve(p: str) -> Path:
-    path = Path(p).expanduser()
+    path = Path(remap(p)).expanduser()
     return path if path.is_absolute() else (ROOT / path).resolve()
 
 

@@ -39,7 +39,7 @@ from pathlib import Path
 import yaml
 
 from . import platesolve
-from ..core.paths import ROOT
+from ..core.paths import ROOT, remap
 from .build import category_of
 from .scan import norm
 from ..core.sky import galactic
@@ -150,7 +150,7 @@ def set_frame_if_missing(target_name: str, image: Path) -> bool:
 
 
 def _frame_path(frame: str) -> Path:
-    p = Path(frame)
+    p = Path(remap(frame))
     return p if p.is_absolute() else (ROOT / p).resolve()
 
 
