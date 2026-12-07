@@ -1,12 +1,13 @@
 """Telescope profiles: each scope's optics in one place, for plate solving, sub scales and the cards.
 
 A profile is keyed by the model the subs' TELESCOP keyword names, its serial number stripped ("S50 Pro_8a9c47f8"
--> "S50 Pro"). The Seestars are built in; `telescopes:` in config/library.yaml adds a scope or changes any field
+-> "S50 Pro"), matched without regard to case, spaces or underscores ("DWARF mini" is "Dwarf_Mini"). The Seestars
+and the DWARFLAB Dwarfs are built in; `telescopes:` in config/library.yaml adds a scope or changes any field
 of one (a field left out keeps the built-in value):
 
     telescopes:
       S50 Pro: {focal_mm: 266}                       # what your solves measure, say
-      Dwarf 3: {name: DWARFLAB Dwarf 3, aperture_mm: 35, focal_mm: 150, pixel_um: 2.0, sensor_px: [2160, 3840]}
+      My Scope: {name: My 80 mm refractor, aperture_mm: 80, focal_mm: 480, pixel_um: 3.76, sensor_px: [4176, 6248]}
 
 The older `telescope_names` (model -> name) still names a scope whose profile gives no name of its own, and
 `default_telescope` (a name or a model) is the profile used when a file says nothing: Moon and Sun photos, subs
@@ -34,6 +35,7 @@ class Telescope:
     focal_mm: float             # as the subs' FOCALLEN says it
     pixel_um: float             # the sensor's pixel (XPIXSZ)
     sensor_px: tuple[int, int]  # short side, long side, before drizzle
+    maker: str = ""             # a built-in scope's maker; a plate solve tries the default's maker's scopes only
 
     @property
     def short_side(self) -> int:
@@ -44,13 +46,22 @@ class Telescope:
         return (pixel_um or self.pixel_um) / (self.focal_mm * 1000) * ARCSEC_PER_RAD
 
 
-# From ZWO's specifications; the S50 Pro's and the S30 Pro's as their subs' headers say them too.
+# Seestars from ZWO's specifications; the S50 Pro's and the S30 Pro's as their subs' headers say them too.
+# Dwarfs (telephoto camera) from DWARFLAB's pages: Dwarf 3 IMX678 and Dwarf mini IMX662 pixels from its file naming
+# rules (help.dwarflab.com), apertures and focal lengths from its product and setup pages; Dwarf II's 100 mm and
+# 1.45 um as its subs' headers say them. Their TELESCOP keys are best guesses until a real header confirms them
+# ("DWARF mini" has been seen; "DWARFII" is what other tools look for).
 BUILTIN = {
-    "S50 Pro": Telescope("S50 Pro", "Seestar S50 Pro", 50, 260, 2.9, (2160, 3840)),
-    "S50": Telescope("S50", "Seestar S50", 50, 250, 2.9, (1080, 1920)),
-    "S30 Pro": Telescope("S30 Pro", "Seestar S30 Pro", 30, 160, 2.9, (2160, 3840)),
-    "S30": Telescope("S30", "Seestar S30", 30, 150, 2.9, (1080, 1920)),
+    "S50 Pro": Telescope("S50 Pro", "Seestar S50 Pro", 50, 260, 2.9, (2160, 3840), "ZWO"),
+    "S50": Telescope("S50", "Seestar S50", 50, 250, 2.9, (1080, 1920), "ZWO"),
+    "S30 Pro": Telescope("S30 Pro", "Seestar S30 Pro", 30, 160, 2.9, (2160, 3840), "ZWO"),
+    "S30": Telescope("S30", "Seestar S30", 30, 150, 2.9, (1080, 1920), "ZWO"),
+    "DWARF 3": Telescope("DWARF 3", "Dwarf 3", 35, 150, 2.0, (2160, 3840), "DWARFLAB"),
+    "DWARF mini": Telescope("DWARF mini", "Dwarf mini", 30, 150, 2.9, (1080, 1920), "DWARFLAB"),
+    "DWARFII": Telescope("DWARFII", "Dwarf II", 24, 100, 1.45, (2160, 3840), "DWARFLAB"),
 }
+# Other ways a TELESCOP may spell a built-in model, as _key() writes them
+_ALIASES = {"dwarf2": "dwarfii", "dwarfiii": "dwarf3"}
 FALLBACK = "S50 Pro"            # the scope PhotonLog was made with, when nothing else says
 
 _FIELDS = ("name", "aperture_mm", "focal_mm", "pixel_um", "sensor_px")
@@ -61,6 +72,22 @@ _WIDE_SUFFIX = " · wide-angle camera"
 def model_of(telescop: str | None) -> str:
     """"S50 Pro_8a9c47f8" -> "S50 Pro"."""
     return _SERIAL_RE.sub("", str(telescop or "").strip())
+
+
+def _key(model: str) -> str:
+    """How models are matched: "DWARF 3", "Dwarf3" and "DWARF_3" -> "dwarf3"."""
+    k = re.sub(r"[^0-9a-z]", "", str(model).casefold())
+    return _ALIASES.get(k, k)
+
+
+def lookup(model: str | None, every: dict[str, Telescope]) -> Telescope | None:
+    """The profile of a model however its TELESCOP spells it."""
+    if not model:
+        return None
+    if (t := every.get(model)) is not None:
+        return t
+    k = _key(model)
+    return next((t for m, t in every.items() if _key(m) == k), None)
 
 
 def _read_config() -> dict:
@@ -75,11 +102,14 @@ def profiles(cfg: dict | None = None) -> dict[str, Telescope]:
     out = {m: replace(t, name=str(names.get(m, t.name))) for m, t in BUILTIN.items()}
     for model, given in (cfg.get("telescopes") or {}).items():
         model, given = str(model), given or {}
+        model = next((m for m in out if _key(m) == _key(model)), model)    # "Dwarf 3:" changes DWARF 3
         unknown = set(given) - set(_FIELDS)
         if unknown:
             raise ValueError(f"telescopes: {model} in config/library.yaml has {', '.join(sorted(unknown))}; "
                              f"a profile has {', '.join(_FIELDS)}")
         base = out.get(model)
+        if base is not None:
+            base = replace(base, maker="") if base.maker and set(given) - {"name"} else base
         if base is None:
             missing = [f for f in _FIELDS if f != "name" and f not in given]
             if missing:
@@ -101,7 +131,7 @@ def find(name_or_model: str | None, cfg: dict | None = None) -> Telescope | None
         return None
     key = str(name_or_model).removesuffix(_WIDE_SUFFIX).strip()
     every = profiles(cfg)
-    if (t := every.get(model_of(key))) is not None:
+    if (t := lookup(model_of(key), every)) is not None:
         return t
     low = key.casefold()
     return next((t for t in every.values() if t.name.casefold() == low), None)
@@ -119,7 +149,7 @@ def display_name(header: dict | None, cfg: dict | None = None) -> str | None:
     model = model_of((header or {}).get("TELESCOP"))
     if not model:
         return cfg.get("default_telescope")
-    t = profiles(cfg).get(model)
+    t = lookup(model, profiles(cfg))
     name = t.name if t else str((cfg.get("telescope_names") or {}).get(model, model))
     focal = (header or {}).get("FOCALLEN")
     if focal and float(focal) < WIDE_ANGLE_BELOW_MM:
@@ -129,10 +159,14 @@ def display_name(header: dict | None, cfg: dict | None = None) -> str | None:
 
 def solve_order(cfg: dict | None = None, tolerance: float = 0.1) -> list[Telescope]:
     """The profiles a plate solve tries, the default first; one of each focal length and pixel (within `tolerance`,
-    which the solver's own search covers: the S50's 250 mm is the S50 Pro's 260)."""
+    which the solver's own search covers: the S50's 250 mm is the S50 Pro's 260). Of the built-in scopes only the
+    default's maker's are tried (a Seestar library never waits on Dwarf focal lengths); a scope library.yaml adds
+    or changes is always tried."""
     first = default(cfg)
     out: list[Telescope] = []
     for t in (first, *profiles(cfg).values()):
+        if t.maker and first.maker and t.maker != first.maker:
+            continue
         if not any(abs(t.focal_mm / o.focal_mm - 1) <= tolerance and abs(t.pixel_um / o.pixel_um - 1) <= tolerance
                    for o in out):
             out.append(t)

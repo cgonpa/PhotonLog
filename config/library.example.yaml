@@ -44,7 +44,7 @@ telescope_names:
   S30 Pro: Seestar S30 Pro
   S30: Seestar S30
 # Telescope profiles: each scope's optics, for plate solving, the subs' scale and the cards (lens size).
-# The Seestar S50, S50 Pro, S30 and S30 Pro are built in. Add another scope here, keyed by its TELESCOP
+# The Seestar S50, S50 Pro, S30, S30 Pro and the Dwarf 3, Dwarf mini, Dwarf II are built in. Add another scope here, keyed by its TELESCOP
 # model, or change a field of a built-in one (fields left out keep their values):
 telescopes:
 #  S50 Pro: {focal_mm: 266}             # e.g. the focal length your solves measure
