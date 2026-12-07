@@ -101,7 +101,7 @@ an asteroid crossing your subs. English or Spanish.
 | Document | About |
 | --- | --- |
 | [docs/workflow.md](docs/workflow.md) | folders and file names, stacking and reprocessing, adding a night |
-| [docs/library.md](docs/library.md) | where the numbers come from; stacks; plate solving, star distances, the time machine, asteroids; the Universe and Solar System views |
+| [docs/library.md](docs/library.md) | where the numbers come from; stacks; moving a library to another computer; plate solving, star distances, the time machine, asteroids; the Universe and Solar System views |
 | [docs/cards.md](docs/cards.md) | the cards, the Cards panel, and every video |
 | [docs/phone.md](docs/phone.md) | the copy for the phone |
 
