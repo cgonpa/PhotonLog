@@ -14,3 +14,6 @@ output/*
 cache/
 # Universe view: three.js and sky data, fetched by `python -m photonlog` on first start
 photonlog/web/static/vendor/
+
+# made by scripts/make_app.sh on a Mac (it holds this folder's path)
+PhotonLog.app/

@@ -22,7 +22,7 @@ is, which stack it came from and which picture stands for a target all come from
 
 ## What you need
 
-- **Windows** (10 or 11). Other systems may work but aren't tested.
+- **Windows** (10 or 11). On **macOS or Linux**, see [docs/platforms.md](docs/platforms.md).
 - **A Seestar** (made and tested with the S50 Pro; the S50 and S30 write the same kind of files).
 - **Python 3.13 or newer** (developed on 3.14), from [python.org](https://www.python.org/downloads/).
   In its installer, tick **Add python.exe to PATH**.
@@ -38,7 +38,7 @@ None of these are bundled. You install them yourself, and PhotonLog finds them.
 ## Install and start
 
 1. Download PhotonLog (the green **Code** button → **Download ZIP**) and unzip it wherever you like.
-2. Double-click **`run_photonlog.bat`**.
+2. Double-click **`run_photonlog.bat`**. (On macOS or Linux, run `./run_photonlog.sh`: [docs/platforms.md](docs/platforms.md).)
 
 **The first double-click installs everything** PhotonLog needs into its own folder (`.venv`): the libraries,
 the browser that draws the cards, and the fonts. That takes about 1 GB of disk space and 5 to 10 minutes, only
@@ -104,6 +104,7 @@ an asteroid crossing your subs. English or Spanish.
 | [docs/library.md](docs/library.md) | where the numbers come from; stacks; plate solving, star distances, the time machine, asteroids; the Universe and Solar System views |
 | [docs/cards.md](docs/cards.md) | the cards, the Cards panel, and every video |
 | [docs/phone.md](docs/phone.md) | the copy for the phone |
+| [docs/platforms.md](docs/platforms.md) | installing and running on macOS and Linux |
 
 ## Credits
 
