@@ -781,7 +781,7 @@ COMPARE_LONG = 2000              # px: the long side a picture is kept at, at mo
 
 def build_glass_compare_context(session: Session, catalog: Catalog | None = None,
                                 lang: str = "en") -> tuple[dict, RenderResult]:
-    """Seestar against Hubble (or Webb): the same patch of sky, star for star, your photo above and theirs below,
+    """Your telescope against Hubble (or Webb): the same patch of sky, star for star, your photo above and theirs below,
     at the same scale and turn (survey.compare_for_version), with their credit along the bottom."""
     from PIL import Image, ImageOps
 
@@ -812,11 +812,12 @@ def build_glass_compare_context(session: Session, catalog: Catalog | None = None
     m_text = f"{m:g}".replace(".", ",") if lang == "es" else f"{m:g}"
     minutes = session.integration_min
     mm = aperture_mm(session)
+    short = _scope(session, lang)[0]                       # "Dwarf mini", without its wide-angle camera's words
     mine_label = ((gl("compare_mine", mine=scope_name(session, lang), mm=mm) if mm else scope_name(session, lang))
                   + (f" · {glass.integration_words(minutes, lang)}" if minutes else ""))
     ctx.update(
-        kicker=" · ".join(x for x in (gl("compare_kicker", scope=scope), obj.id if ctx["name"] != obj.id else "") if x),
-        line=(gl("compare_line", scope=scope, m=m_text, mm=mm, x=round(m * 1000 / mm)) if mm
+        kicker=" · ".join(x for x in (gl("compare_kicker", mine=short, scope=scope), obj.id if ctx["name"] != obj.id else "") if x),
+        line=(gl("compare_line", mine=short, scope=scope, m=m_text, mm=mm, x=round(m * 1000 / mm)) if mm
               else gl("compare_line_wide", scope=scope, m=m_text)),
         pics=[{"uri": image.to_data_uri(mine), "label": mine_label, "mine": True},
               {"uri": image.to_data_uri(theirs), "label": gl("compare_theirs", scope=scope, m=m_text), "mine": False}],
