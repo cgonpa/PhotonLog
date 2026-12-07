@@ -43,12 +43,7 @@ telescope_names:
   S50: Seestar S50
   S30 Pro: Seestar S30 Pro
   S30: Seestar S30
-# Telescope profiles: each scope's optics, for plate solving, the subs' scale and the cards (lens size).
-# The Seestar S50, S50 Pro, S30, S30 Pro and the Dwarf 3, Dwarf mini, Dwarf II are built in. Add another scope here, keyed by its TELESCOP
-# model, or change a field of a built-in one (fields left out keep their values):
-telescopes:
-#  S50 Pro: {focal_mm: 266}             # e.g. the focal length your solves measure
-#  My Scope: {name: My 80 mm refractor, aperture_mm: 80, focal_mm: 480, pixel_um: 3.76, sensor_px: [4176, 6248]}
+# Each scope's optics (lens size, focal length, pixel, sensor) are in config/telescopes.yaml.
 filter_names:
   IRCUT: IR-cut filter
   LP: LP filter (dual-band Hα/OIII)

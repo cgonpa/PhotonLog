@@ -39,7 +39,6 @@ DEFAULTS = {
     "exclude_image_words": [],
     "night_cutoff_hour": 9,
     "site_radius_km": 10,
-    "telescopes": {},
     "telescope_names": {},
     "filter_names": {},
     "default_telescope": None,

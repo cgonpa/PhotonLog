@@ -2,8 +2,8 @@
 
 A profile is keyed by the model the subs' TELESCOP keyword names, its serial number stripped ("S50 Pro_8a9c47f8"
 -> "S50 Pro"), matched without regard to case, spaces or underscores ("DWARF mini" is "Dwarf_Mini"). The Seestars
-and the DWARFLAB Dwarfs are built in; `telescopes:` in config/library.yaml adds a scope or changes any field
-of one (a field left out keeps the built-in value):
+and the DWARFLAB Dwarfs are built in; config/telescopes.yaml (made from telescopes.example.yaml on the first
+start) adds a scope or changes any field of one (a field left out keeps the built-in value):
 
     telescopes:
       S50 Pro: {focal_mm: 266}                       # what your solves measure, say
@@ -14,7 +14,10 @@ A wide-angle camera (wide_focal_mm, wide_pixel_um, wide_sensor_px) is optional. 
 is 1 (the Seestars), its CAMERA says WIDE (the Dwarfs), or, with neither, its FOCALLEN is under 50 mm; pages name it
 "<scope> · wide-angle camera". A file with no TELESCOP is matched on its CREATOR ("ZWO Seestar S50 Pro").
 
-The older `telescope_names` (model -> name) still names a scope whose profile gives no name of its own, and
+It is a file of its own, beside library.yaml, because it describes the equipment, not a library: it holds no paths,
+so it can be shared, and Settings can write it whole (add_profile) without touching a hand-edited library.yaml.
+
+The older `telescope_names` in library.yaml (model -> name) still names a scope whose profile gives no name of its own, and
 `default_telescope` (a name or a model) is the profile used when a file says nothing: Moon and Sun photos, subs
 without FOCALLEN or XPIXSZ, sessions from before the scan read TELESCOP.
 """
@@ -28,6 +31,8 @@ from dataclasses import dataclass, replace
 import yaml
 
 from .paths import CONFIG_DIR
+
+TELESCOPES_PATH = CONFIG_DIR / "telescopes.yaml"
 
 ARCSEC_PER_RAD = 206264.8
 WIDE_ANGLE_BELOW_MM = 50        # a FOCALLEN under this is a wide-angle camera, not the telescope (no WIDECAM, CAMERA)
@@ -134,17 +139,35 @@ def _read_config() -> dict:
     return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
 
 
-def profiles(cfg: dict | None = None) -> dict[str, Telescope]:
-    """Every profile by model: the built-in ones with library.yaml's telescopes and telescope_names over them."""
+_mine_cache: tuple[float, dict] | None = None
+
+
+def read_mine() -> dict:
+    """telescopes.yaml's profiles, by model as written there ({} without the file); read again when it changes."""
+    global _mine_cache
+    try:
+        mtime = TELESCOPES_PATH.stat().st_mtime
+    except OSError:
+        return {}
+    if _mine_cache is None or _mine_cache[0] != mtime:
+        data = yaml.safe_load(TELESCOPES_PATH.read_text(encoding="utf-8")) or {}
+        _mine_cache = (mtime, dict(data.get("telescopes") or {}))
+    return dict(_mine_cache[1])
+
+
+def profiles(cfg: dict | None = None, mine: dict | None = None) -> dict[str, Telescope]:
+    """Every profile by model: the built-in ones with telescopes.yaml's (`mine`) and library.yaml's telescope_names
+    over them."""
     cfg = _read_config() if cfg is None else cfg
+    mine = read_mine() if mine is None else mine
     names = cfg.get("telescope_names") or {}
     out = {m: replace(t, name=str(names.get(m, t.name))) for m, t in BUILTIN.items()}
-    for model, given in (cfg.get("telescopes") or {}).items():
+    for model, given in mine.items():
         model, given = str(model), given or {}
         model = next((m for m in out if _key(m) == _key(model)), model)    # "Dwarf 3:" changes DWARF 3
         unknown = set(given) - set(_FIELDS)
         if unknown:
-            raise ValueError(f"telescopes: {model} in config/library.yaml has {', '.join(sorted(unknown))}; "
+            raise ValueError(f"{model} in config/telescopes.yaml has {', '.join(sorted(unknown))}; "
                              f"a profile has {', '.join(_FIELDS)}")
         base = out.get(model)
         if base is not None:
@@ -152,7 +175,7 @@ def profiles(cfg: dict | None = None) -> dict[str, Telescope]:
         if base is None:
             missing = [f for f in _NEEDED if f not in given]
             if missing:
-                raise ValueError(f"telescopes: {model} in config/library.yaml needs {', '.join(missing)}")
+                raise ValueError(f"{model} in config/telescopes.yaml needs {', '.join(missing)}")
             base = Telescope(model, str(names.get(model, model)), 0, 0, 0, (0, 0))
         fields = {k: v for k, v in given.items() if v is not None}
         for k in ("sensor_px", "wide_sensor_px"):
@@ -219,7 +242,7 @@ def display_name(header: dict | None, cfg: dict | None = None) -> str | None:
 def solve_order(cfg: dict | None = None, tolerance: float = 0.1) -> list[Telescope]:
     """The profiles a plate solve tries, the default first; one of each focal length and pixel (within `tolerance`,
     which the solver's own search covers: the S50's 250 mm is the S50 Pro's 260). Of the built-in scopes only the
-    default's maker's are tried (a Seestar library never waits on Dwarf focal lengths); a scope library.yaml adds
+    default's maker's are tried (a Seestar library never waits on Dwarf focal lengths); a scope telescopes.yaml adds
     or changes is always tried."""
     first = default(cfg)
     out: list[Telescope] = []
