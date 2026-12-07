@@ -21,7 +21,7 @@ from pathlib import Path
 
 import yaml
 
-from ..core import telescopes
+from ..core import skyglow, telescopes
 from ..core.platform import TRASH
 from ..library.build import CONFIG_PATH, DATA_PATH, LOCATIONS_PATH, WIDE_CAMERA, _resolve, load_config
 from ..library.scan import distance_km
@@ -87,6 +87,8 @@ def sites_state(cfg: dict | None = None) -> list[dict]:
     for r in found:     # a new place sits where its nights were, not where the first one was
         pts = r.pop("points")
         r["lat"], r["lon"] = (round(sum(p[i] for p in pts) / len(pts), 3) for i in (0, 1))
+    for r in rows + found:      # a site without a Bortle number shows Clear Outside's best guess, to keep or change
+        r["bortle"], r["bortle_source"] = skyglow.bortle_for(r, cfg)
     return [{**r, "nights": len(r["nights"])} for r in rows + found]
 
 
@@ -282,8 +284,11 @@ def save(body: dict) -> dict:
         if row.get("remove") or not name:
             continue
         bortle = row.get("bortle")
+        if bortle in (None, "") and row.get("lat") is not None:
+            bortle = skyglow.bortle_for({"lat": row["lat"], "lon": row["lon"]})[0]
         if bortle in (None, ""):
-            raise ValueError(f"Give {name} its Bortle number (1 = darkest sky, 9 = inner city).")
+            raise ValueError(f"Give {name} its Bortle number (1 = darkest sky, 9 = inner city): "
+                             "Clear Outside's estimate could not be looked up.")
         bortle = int(bortle)
         if not 1 <= bortle <= 9:
             raise ValueError(f"{name}: the Bortle number goes from 1 to 9.")

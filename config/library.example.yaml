@@ -47,6 +47,9 @@ telescope_names:
 filter_names:
   IRCUT: IR-cut filter
   LP: LP filter (dual-band Hα/OIII)
+# A site in locations.yaml without a bortle: number gets Clear Outside's estimate for its position (looked up
+# once, kept in cache/skyglow.json). A number you type always wins; false turns the lookup off.
+bortle_lookup: true
 # Your main telescope (Settings > Your telescopes): named above the title, and used for photos whose files name
 # no telescope (Moon / Sun photos, which carry no FITS header).
 default_telescope: Seestar S50 Pro
