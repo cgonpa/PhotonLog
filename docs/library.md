@@ -186,9 +186,9 @@ view zooms out as far as your farthest target needs, with distance spheres up to
 ### Star distances
 
 Under the objects of a solved image, **Show the stars' distances** finds every star in it with Siril's
-`findstar` (it fits each one's profile: the honest count, 14,026 in NGC 281) and matches each to ESA's Gaia DR3
-star within 2.5 px of it (the brightest, if several), with the distance Bailer-Jones et al. (2021) worked out
-from Gaia's parallax, its colour and the dust GSP-Phot found in front of it (asked of the Gaia service at ARI
+`findstar` (it fits each one's profile: the honest count, 14,026 in NGC 281) and matches each to ESA's Gaia DR4
+star within 2.5 px of it (the brightest, if several), with the distance Gaia's GSP-Phot worked out from its
+spectrum (else from its parallax, where that is measured well), its colour and the dust GSP-Phot found in front of it (asked of the Gaia service at ARI
 Heidelberg, down to G 18). Then:
 
 - **On the photo** (a tick to switch it off): each measured star a dot in its own colour, from Gaia's BP−RP as on

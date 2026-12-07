@@ -263,7 +263,7 @@ with every ring and the *What's in this frame* title, kept above it.
   zoom becomes the fly-in); one without is offered the slow zooms (the command line still makes either, and
   the slow zooms' *Stars* fade, with `--stars`). The stars are
   cut out of your own photo (the photo minus its `_starless` copy, one small sprite per star) and matched to
-  ESA's Gaia DR3 stars of the field, with Bailer-Jones et al.'s (2021) distances from their parallaxes
+  ESA's Gaia DR4 stars of the field, with Gaia's own GSP-Phot distances (else from their parallaxes)
   (`photonlog/library/gaia.py`: asked once of the Gaia service at ARI Heidelberg, down to G 17, kept in
   `cache/gaia/`). The camera flies from Earth towards the target as a pinhole camera would: a star nearer than
   where it stops grows a little, speeds up and flies out of the frame, a far one barely moves, and the target
@@ -273,7 +273,7 @@ with every ring and the *What's in this frame* title, kept above it.
   of ours, so its stars' distances are compressed onto a log scale in the first half of the way. Stars Gaia
   has no distance for (fainter than G 17, or not matched) stay in the background. It ends on the same name panel
   as the slow zoom, with nothing about the stars (the video shows them): when you post it, credit the
-  distances in the Instagram caption (ESA/Gaia/DPAC; Bailer-Jones et al. 2021). Files:
+  distances in the Instagram caption (ESA/Gaia/DPAC). Files:
   `…_fly[_es]_<reel|feed>…mp4`; a draft takes about a minute, plus half a minute the first time for Gaia.
   The code is `photonlog/video/fly.py`.
 - **3D fly-out** (under *Start*, beside the fly-in, with a `_starless` copy too): the same flight backwards.
