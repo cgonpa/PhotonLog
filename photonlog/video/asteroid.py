@@ -46,7 +46,6 @@ GOLD = (255, 206, 110)
 GOLD_INK = (*GOLD, 255)
 WINDOW_MIN = 240.0        # arcsec: the patch of sky the camera closes in on, at least this wide,
 WINDOW_TRACK = 3.2        # and this many times the way the asteroid went that night
-SUB_SCALE = 2.3           # arcsec a pixel of the subs, full resolution (2.9 µm at 260 mm); other optics: in proportion
 MEAN_OF = (6, 32)         # subs in the sliding mean: as many as keep the asteroid within
 MEAN_SMEAR = 1.5          # this many of the subs' pixels (a slow one gets more, a fast one fewer)
 SMOOTH = 0.8              # px of the subs: a light blur, so the noise doesn't turn to blotches when enlarged
@@ -165,7 +164,7 @@ def _subs(kept: dict, o: dict, log) -> tuple[list, list[datetime], list[dict], f
     use = [f for f in frames if f.path.name in maps and maps[f.path.name].get("zp") is not None]
     if len(use) < 2 * MEAN_OF[1]:
         raise VideoError(f"Only {len(use)} of {o['name']}'s subs are still on disk with a map of the sky: too few to show it.")
-    return [f.path for f in use], [f.mid for f in use], [maps[f.path.name] for f in use], SUB_SCALE * use[0].scale / asteroids.SCALE
+    return [f.path for f in use], [f.mid for f in use], [maps[f.path.name] for f in use], use[0].scale / asteroids.BIN
 
 
 def _photo_to_tangent(sol: dict, kx: float, box: tuple[float, float, float, float], tangent) -> np.ndarray:

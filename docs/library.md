@@ -27,7 +27,7 @@ are, the title lines, and names/types for targets the catalog doesn't know. Site
 | Night | The file's local timestamp; anything before 09:00 (`night_cutoff_hour`) belongs to the previous evening. |
 | Frame count per night | The larger of the subs on disk and what that night's onboard stacks hold. Saving again during a run writes a bigger stack, so a stack that grew no faster than subs could arrive continues the run; a smaller count or a long pause starts a new one. Sessions counted from stacks are marked `*`. |
 | Location | `SITELAT`/`SITELONG` from up to 7 FITS headers spread over the night, majority vote (the scope's position lags at the start of a run and can jump mid-run), matched to the nearest site within `site_radius_km`. |
-| Optics, filter | `TELESCOP` (serial number stripped) and `FILTER`; a 6 mm focal length is the wide-angle camera. |
+| Optics, filter | `TELESCOP` (serial number stripped) and `FILTER`; a 6 mm focal length is the wide-angle camera. The scope's optics (lens size, focal length, pixel, sensor) come from its *telescope profile*: the Seestar S50, S50 Pro, S30 and S30 Pro are built in, and `telescopes:` in `config/library.yaml` adds another or changes one. |
 | Versions | Each night's largest onboard stack (`Stacked_*.jpg`), plus every image in `processed_dirs` whose name or folder contains the target's id (`M31_FINAL…`, `NGC_457_…`, `IC1805_…`), dated by file time. A processed image shows the frames, hours and nights of the stack it was made from (see *Stacks* below); only when no stack is known does it show "h · nights by then", what you had captured up to that date. Images with identical bytes are one version. |
 | Moon, Sun | `Lunar_photo`, `Solar_video` …: photos counted as frames, no hours. |
 
@@ -178,7 +178,8 @@ the HR diagram, *Look in 3D*), *Time machine* and *Asteroids*; each says what it
 
 1. Pick one of the target's processed images and press **Solve with Siril**. The installed `siril-cli`
    matches its stars against the online NOMAD catalogue (a few seconds; it runs with a private copy of
-   your Siril settings, so the Siril window's defaults don't change). The first image you solve becomes
+   your Siril settings, so the Siril window's defaults don't change; it tries the default telescope's focal
+   length first, then each other profile's). The first image you solve becomes
    the target's **frame**: the one crops are cut from.
 2. Every object of Siril's annotation catalogues (Messier, NGC, IC, Sh2, LDN) and `data/objects.json`
    inside the frame is listed, with a type and distance from SIMBAD (asked once per object, cached in

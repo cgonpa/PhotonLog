@@ -44,7 +44,6 @@ from .hrclean import COUNT_PX, HIST_TICK, HIST_TITLE, INK, INK_2, INK_3, M, NAME
     text_sprite, u8
 from .watermark import stamped, watermark
 
-SUB_SCALE = 2.3           # arcsec a pixel of the subs, full resolution (2.9 µm at 260 mm); binned 2x2: twice
 TURN = (0, 8, -8, 16, -16, 24, -24)   # degrees tried round the field's last rotation (the vote spans ±4 each)
 MIN_SUBS = 16             # fewer than this and there's no story to tell
 LEVELS = 40               # the means kept, evenly spaced in log(count) from 1 to all

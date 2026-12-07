@@ -33,6 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..core import telescopes
 from ..core.paths import CACHE_DIR
 
 ASTEROIDS_DIR = CACHE_DIR / "asteroids"
@@ -44,16 +45,17 @@ CREDIT = "IMCCE SkyBoT / SsODNet; stars ESA/Gaia/DPAC"
 
 AU_KM = 149_597_870.7
 EARTH_RADIUS_AU = 6378.137 / AU_KM
-PIXEL_UM, FOCAL_MM = 2.9, 260.0     # a sub's pixel and the S50 Pro's focal length (FITS XPIXSZ, FOCALLEN)
 BIN = 2                             # subs are binned 2x2 (one Bayer cell, 4.6"/px) before anything else
+_DEFAULT = telescopes.default()     # the profile whose pixel and focal length a sub without XPIXSZ, FOCALLEN has
+PIXEL_UM, FOCAL_MM = _DEFAULT.pixel_um, _DEFAULT.focal_mm
 
 
 def binned_scale(pixel_um: float = PIXEL_UM, focal_mm: float = FOCAL_MM) -> float:
     """Arcsec per binned pixel: 4.6 on the S50 Pro, 7.5 on the S30 Pro (160 mm)."""
-    return BIN * pixel_um / (focal_mm * 1000) * 206264.8
+    return BIN * pixel_um / (focal_mm * 1000) * telescopes.ARCSEC_PER_RAD
 
 
-SCALE = binned_scale()              # the S50 Pro's, when a sub's header doesn't say
+SCALE = binned_scale()              # the default telescope's, when a sub's header doesn't say
 STAMP_ARCSEC = 2.0 * 60             # margin around a track in the stamps
 MASK_PX = 2.5                       # binned px: the body's disc, left out of the stars-only image
 

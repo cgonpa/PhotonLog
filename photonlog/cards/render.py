@@ -11,7 +11,7 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, select_autoescape
 
-from ..core import ephem
+from ..core import ephem, telescopes
 from . import galaxy, galaxy3d, glass, i18n, image, ladder, light, milkyway, subs, trace, words
 from .config import (BASE_HEIGHT, CARD_HEIGHT, CARD_WIDTH, DESIGN, FONT_DIR, GLASS_DESIGN, OUTPUT_DIR, PANEL_TOP,
                      SAMPLES_DIR, SUB_TICKS_ON_CARDS, TEMPLATE_DIR, card_size, load_locations)
@@ -747,31 +747,32 @@ def build_glass_starless_context(session: Session, catalog: Catalog | None = Non
 
 
 COMPARE_MIRROR_M = {"hst": 2.4, "phat": 2.4, "jwst": 6.5, "jwstepo": 6.5}     # their mirror, across
-SEESTAR_MM = 50
 
 
 def _scope(session, lang: str) -> tuple[str, bool]:
-    """The telescope as the scan named it from the subs ("Seestar S30 Pro"), else the S50 Pro's words, without
+    """The telescope as the scan named it from the subs ("Seestar S30 Pro"), else the default telescope's name, without
     the scan's English mark for the wide-angle camera; and whether the photo is that camera's."""
     from ..library.build import WIDE_CAMERA
     name = session.telescope or ""
     wide = name.endswith(WIDE_CAMERA)
-    return (name[:-len(WIDE_CAMERA)] if wide else name) or i18n.gl("scope_name", lang), wide
+    return (name[:-len(WIDE_CAMERA)] if wide else name) or telescopes.default().name, wide
 
 
 def scope_name(session, lang: str) -> str:
     """The telescope for a card's footer and rows: "Seestar S30 Pro", or "Seestar S50 Pro · wide-angle camera"
-    in the card's language for the Seestar's 6 mm camera."""
+    in the card's language for a wide-angle camera."""
     name, wide = _scope(session, lang)
     return i18n.gl("wide_camera", lang, scope=name) if wide else name
 
 
 def aperture_mm(session) -> int | None:
-    """The Seestar's lens: 30 mm on an S30 or S30 Pro, else the S50's 50; None for the wide-angle camera, whose
-    lens size the files don't give."""
-    if _scope(session, "en")[1]:
+    """The lens across, from the session's telescope profile (30 mm on an S30 Pro), else the default telescope's;
+    None for a wide-angle camera, whose lens size the files don't give."""
+    name, wide = _scope(session, "en")
+    if wide:
         return None
-    return 30 if "S30" in (session.telescope or "") else SEESTAR_MM
+    t = telescopes.find(name) or telescopes.default()
+    return round(t.aperture_mm)
 COMPARE_PICS = (276, 1194)       # px: where the two pictures sit, between the heading and the credit
 COMPARE_GAP = 16
 COMPARE_SLACK = 1.35             # a picture's panel may be this much wider than the picture (its top and bottom cut)

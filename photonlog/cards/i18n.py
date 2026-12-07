@@ -509,7 +509,7 @@ def date_range_short(first: date, last: date, lang: str = "en") -> str:
 GLASS: dict[str, dict[str, str]] = {
     "en": {
         # every card
-        "footer": "{site} · {date}", "scope_name": "Seestar S50 Pro",
+        "footer": "{site} · {date}",
         "wide_camera": "{scope} · wide-angle camera",
         # cover
         "cover_line": "{kind}, {dist} away.",
@@ -651,7 +651,7 @@ GLASS: dict[str, dict[str, str]] = {
         "hrv_super_red": "Red supergiant", "hrv_wd": "White dwarf", "hrv_temp": "about {k} K",
     },
     "es": {
-        "footer": "{site} · {date}", "scope_name": "Seestar S50 Pro",
+        "footer": "{site} · {date}",
         "wide_camera": "{scope} · cámara gran angular",
         "cover_line": "{kind}, a {dist}.",
         "fact_size": "Años luz de ancho", "fact_size_1": "Año luz de ancho",
