@@ -33,6 +33,8 @@ class Session:
     online: bool = False
     integration_min: float | None = None  # total integration in minutes (FITS LIVETIME / 60); default: subs × exposure
     software: str = ""                    # free text, e.g. "Seestar app, Siril, GraXpert"
+    telescope: str | None = None          # as the scan names it (TELESCOP, telescope_names): "Seestar S30 Pro";
+                                          # None: the S50 Pro's words
     nights: list[date] = field(default_factory=list)   # every night in the stack when it spans several; `date` is
                                                         # the one the altitude curve and sky dome show
     # "What's in this frame": the plate-solved objects named on the card, each {key, name, type, distance_ly,
@@ -149,6 +151,7 @@ def session_from_dict(raw: dict, source_path: Path | None = None) -> Session:
         online=bool(raw.get("online", False)),
         integration_min=float(raw["integration_min"]) if raw.get("integration_min") else None,
         software=str(raw.get("software") or "").strip(),
+        telescope=str(raw["telescope"]) if raw.get("telescope") else None,
         nights=sorted(_day(n) for n in (raw.get("nights") or [])),
         frame_labels=[dict(x) for x in raw.get("frame_labels") or [] if isinstance(x, dict) and "x" in x and "y" in x],
         frame_stars=int(raw["frame_stars"]) if raw.get("frame_stars") else None,

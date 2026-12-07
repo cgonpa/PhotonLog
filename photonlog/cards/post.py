@@ -239,6 +239,7 @@ def facts(key: str, file: str) -> dict:
         "start": main["start"][11:16] if main and main.get("start") else None,
         "end": main["end"][11:16] if main and main.get("end") else None,
         "exposure": _exposure(rows, nights, frames), "integration_min": round(v["hours"] * 60, 1) if v["hours"] else None,
+        "telescope": main.get("telescope") if main else None,
         "frames": frames, "notes": notes, "frame": frame, "stars": stars, "starless": _starless(t, v),
     }
 
@@ -273,7 +274,7 @@ def session_for(f: dict, edits: dict) -> Session:
         light_text_es=str(edits.get("light_text_es") or "").strip() or None,
         ladder=edits.get("ladder") if edits.get("ladder") in ("merged", "separate", "off") else "merged",
         aspect=edits["aspect"] if edits.get("aspect") in CARD_SIZES else CARD_ASPECT,
-        software=str(edits.get("software") or "").strip(), frame_labels=labels,
+        software=str(edits.get("software") or "").strip(), telescope=f["telescope"], frame_labels=labels,
         frame_stars=f["stars"] if labels and edits.get("frame_stars") else None,
         tour=edits.get("tour") if isinstance(edits.get("tour"), dict) else None,
         starless=str(f["starless"]) if f["starless"] else None,

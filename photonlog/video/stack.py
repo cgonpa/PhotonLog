@@ -143,7 +143,7 @@ def _means(frames: list, cat: np.ndarray, tangent: tuple[float, float], tangent_
     for n, fs in nights.items():
         for f in fs[:12:3]:               # a cloudy one: try the next
             try:
-                priors[n] = asteroids.sky_map(_raw(f.path).sum(axis=2), cat, point(f)).prior
+                priors[n] = asteroids.sky_map(_raw(f.path).sum(axis=2), cat, point(f), scale=f.scale).prior
                 break
             except asteroids.AsteroidError:
                 continue
@@ -159,7 +159,7 @@ def _means(frames: list, cat: np.ndarray, tangent: tuple[float, float], tangent_
         th, sc, fl = priors[n]
         for d in TURN:                    # the field turns through the night: look a little further each time
             try:
-                m = asteroids.sky_map(grey, cat, point(f), (th + math.radians(d), sc, fl))
+                m = asteroids.sky_map(grey, cat, point(f), (th + math.radians(d), sc, fl), f.scale)
                 break
             except asteroids.AsteroidError:
                 continue

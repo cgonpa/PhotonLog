@@ -164,7 +164,7 @@ def gaia_field(sol: dict, stem: str) -> list[list]:
     return out
 
 
-def catalogue(sol: dict, stem: str, year: float | None = None) -> dict:
+def catalogue(sol: dict, stem: str, year: float | None = None, px: float = ast.SCALE) -> dict:
     """Gaia's stars of a solved image's field as arrays: ra, dec, g, colour (BP−RP, the median where Gaia has none),
     xi/eta (arcsec on the tangent plane about the image's centre) and crowd: the light of its neighbours within
     CROWD_PX of its circle over its own. Only the stars down to MEASURE_LIMIT; the fainter ones count as neighbours."""
@@ -181,7 +181,6 @@ def catalogue(sol: dict, stem: str, year: float | None = None) -> dict:
     xi, eta = ast._tangent(ra + pmra * dt / 3.6e6 / np.cos(np.radians(dec)), dec + pmdec * dt / 3.6e6,
                            sol["center"]["ra"], sol["center"]["dec"])
     flux = 10 ** (-0.4 * g)
-    px = ast.BIN * ast.PIXEL_UM / (ast.FOCAL_MM * 1000) * 206264.8     # arcsec per binned pixel
     reach = (np.where(g < WIDE_G, RADII[1], RADII[0]) + CROWD_PX) * px  # how near a neighbour matters, by the circle
     by_eta = np.argsort(eta)                                          # neighbours are looked for in a band of eta
     eta_sorted = eta[by_eta]
@@ -364,7 +363,7 @@ def _read_subs(target: str, night: date, sol: dict, stem: str, frames: list, cat
             progress(i, len(frames))
         try:
             img, peak = _load(f.path)
-            m = ast.sky_map(img, match, tuple(float(v) for v in ast._tangent(f.ra, f.dec, ra0, dec0)), prior)
+            m = ast.sky_map(img, match, tuple(float(v) for v in ast._tangent(f.ra, f.dec, ra0, dec0)), prior, f.scale)
         except (ast.AsteroidError, OSError, ValueError) as e:
             log(f"lightcurves: {f.path.name}: {e}")
             continue
@@ -392,7 +391,8 @@ def _read_subs(target: str, night: date, sol: dict, stem: str, frames: list, cat
 def measure(target: str, night: date, sol: dict, stem: str, frames: list, log=print, progress=None,
             reread: bool = False) -> Path:
     """Every star of the catalogue in every sub of one night, on Gaia's scale; kept in cache/lightcurves/."""
-    cat = catalogue(sol, stem, night.year + (night.timetuple().tm_yday - 0.5) / 365.25)
+    cat = catalogue(sol, stem, night.year + (night.timetuple().tm_yday - 0.5) / 365.25,
+                    frames[0].scale if frames else ast.SCALE)
     ref = steady(cat["g"], cat["crowd"])
     if ref.sum() < MIN_REF:
         raise LightCurveError("Too few steady stars in this field to put the subs on one scale.")
