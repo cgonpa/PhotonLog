@@ -8,6 +8,11 @@ of one (a field left out keeps the built-in value):
     telescopes:
       S50 Pro: {focal_mm: 266}                       # what your solves measure, say
       My Scope: {name: My 80 mm refractor, aperture_mm: 80, focal_mm: 480, pixel_um: 3.76, sensor_px: [4176, 6248]}
+      DWARF 3: {wide_focal_mm: 6.7}                  # its wide-angle camera, once a header says it
+
+A wide-angle camera (wide_focal_mm, wide_pixel_um, wide_sensor_px) is optional. A file is from it when its WIDECAM
+is 1 (the Seestars), its CAMERA says WIDE (the Dwarfs), or, with neither, its FOCALLEN is under 50 mm; pages name it
+"<scope> · wide-angle camera". A file with no TELESCOP is matched on its CREATOR ("ZWO Seestar S50 Pro").
 
 The older `telescope_names` (model -> name) still names a scope whose profile gives no name of its own, and
 `default_telescope` (a name or a model) is the profile used when a file says nothing: Moon and Sun photos, subs
@@ -16,6 +21,7 @@ without FOCALLEN or XPIXSZ, sessions from before the scan read TELESCOP.
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, replace
 
@@ -24,7 +30,7 @@ import yaml
 from .paths import CONFIG_DIR
 
 ARCSEC_PER_RAD = 206264.8
-WIDE_ANGLE_BELOW_MM = 50        # a FOCALLEN under this is the Seestar's wide-angle camera, not the telescope
+WIDE_ANGLE_BELOW_MM = 50        # a FOCALLEN under this is a wide-angle camera, not the telescope (no WIDECAM, CAMERA)
 
 
 @dataclass(frozen=True)
@@ -36,6 +42,10 @@ class Telescope:
     pixel_um: float             # the sensor's pixel (XPIXSZ)
     sensor_px: tuple[int, int]  # short side, long side, before drizzle
     maker: str = ""             # a built-in scope's maker; a plate solve tries the default's maker's scopes only
+    # the wide-angle camera beside the telescope, where the scope has one and its optics are known (0 if not)
+    wide_focal_mm: float = 0
+    wide_pixel_um: float = 0
+    wide_sensor_px: tuple[int, int] = (0, 0)
 
     @property
     def short_side(self) -> int:
@@ -45,33 +55,62 @@ class Telescope:
         """Arcsec per sensor pixel (or per pixel of the size given, e.g. a drizzled one)."""
         return (pixel_um or self.pixel_um) / (self.focal_mm * 1000) * ARCSEC_PER_RAD
 
+    @property
+    def has_wide(self) -> bool:
+        return bool(self.wide_focal_mm and self.wide_pixel_um and min(self.wide_sensor_px))
 
-# Seestars from ZWO's specifications; the S50 Pro's and the S30 Pro's as their subs' headers say them too.
-# Dwarfs (telephoto camera) from DWARFLAB's pages: Dwarf 3 IMX678 and Dwarf mini IMX662 pixels from its file naming
+    def fov_deg(self, wide: bool = False) -> tuple[float, float] | None:
+        """The field of view, short side by long side in degrees, of the telescope or its wide-angle camera."""
+        focal, pixel, px = ((self.wide_focal_mm, self.wide_pixel_um, self.wide_sensor_px) if wide
+                            else (self.focal_mm, self.pixel_um, self.sensor_px))
+        if not (focal and pixel and min(px)):
+            return None
+        side = lambda n: math.degrees(2 * math.atan(n * pixel / 1000 / (2 * focal)))   # noqa: E731
+        return side(min(px)), side(max(px))
+
+
+# Seestars from ZWO's specifications; the S50 Pro's (both cameras) and the S30 Pro's as their subs' headers say them too.
+# Dwarfs from DWARFLAB's pages (the telescope is its telephoto camera): Dwarf 3 IMX678 and Dwarf mini IMX662 pixels from its file naming
 # rules (help.dwarflab.com), apertures and focal lengths from its product and setup pages; Dwarf II's 100 mm and
 # 1.45 um as its subs' headers say them. Their TELESCOP keys are best guesses until a real header confirms them
 # ("DWARF mini" has been seen; "DWARFII" is what other tools look for).
 BUILTIN = {
-    "S50 Pro": Telescope("S50 Pro", "Seestar S50 Pro", 50, 260, 2.9, (2160, 3840), "ZWO"),
+    "S50 Pro": Telescope("S50 Pro", "Seestar S50 Pro", 50, 260, 2.9, (2160, 3840), "ZWO",
+                         6, 1.6, (2160, 3840)),         # wide-angle: FOCALLEN 6, XPIXSZ 1.6 in its subs (WIDECAM 1)
     "S50": Telescope("S50", "Seestar S50", 50, 250, 2.9, (1080, 1920), "ZWO"),
     "S30 Pro": Telescope("S30 Pro", "Seestar S30 Pro", 30, 160, 2.9, (2160, 3840), "ZWO"),
     "S30": Telescope("S30", "Seestar S30", 30, 150, 2.9, (1080, 1920), "ZWO"),
-    "DWARF 3": Telescope("DWARF 3", "Dwarf 3", 35, 150, 2.0, (2160, 3840), "DWARFLAB"),
-    "DWARF mini": Telescope("DWARF mini", "Dwarf mini", 30, 150, 2.9, (1080, 1920), "DWARFLAB"),
+    "DWARF 3": Telescope("DWARF 3", "Dwarf 3", 35, 150, 2.0, (2160, 3840), "DWARFLAB",
+                         0, 2.9, (1080, 1920)),         # wide-angle IMX307; its focal length not yet seen in a header
+    "DWARF mini": Telescope("DWARF mini", "Dwarf mini", 30, 150, 2.9, (1080, 1920), "DWARFLAB",
+                            7, 2.9, (1080, 1920)),      # wide-angle OS02K10, 7 mm as its subs' FOCALLEN says
     "DWARFII": Telescope("DWARFII", "Dwarf II", 24, 100, 1.45, (2160, 3840), "DWARFLAB"),
 }
 # Other ways a TELESCOP may spell a built-in model, as _key() writes them
 _ALIASES = {"dwarf2": "dwarfii", "dwarfiii": "dwarf3"}
 FALLBACK = "S50 Pro"            # the scope PhotonLog was made with, when nothing else says
 
-_FIELDS = ("name", "aperture_mm", "focal_mm", "pixel_um", "sensor_px")
+_FIELDS = ("name", "aperture_mm", "focal_mm", "pixel_um", "sensor_px", "wide_focal_mm", "wide_pixel_um", "wide_sensor_px")
+_NEEDED = ("aperture_mm", "focal_mm", "pixel_um", "sensor_px")
 _SERIAL_RE = re.compile(r"_[0-9a-fA-F]{6,}$")
+_CREATOR_RE = re.compile(r"^(?:ZWO\s+)?(?:Seestar\s+)?", re.I)   # "ZWO Seestar S50 Pro" -> "S50 Pro"
 _WIDE_SUFFIX = " · wide-angle camera"
 
 
 def model_of(telescop: str | None) -> str:
     """"S50 Pro_8a9c47f8" -> "S50 Pro"."""
     return _SERIAL_RE.sub("", str(telescop or "").strip())
+
+
+def header_model(header: dict | None) -> str:
+    """The model a file's header names: its TELESCOP without the serial number, else its CREATOR without the
+    maker's words ("ZWO Seestar S50 Pro" -> "S50 Pro"); "" when it names neither."""
+    h = header or {}
+    model = model_of(h.get("TELESCOP"))
+    if model:
+        return model
+    creator = str(h.get("CREATOR") or "").strip()
+    return _CREATOR_RE.sub("", creator).strip() if creator else ""
 
 
 def _key(model: str) -> str:
@@ -109,16 +148,17 @@ def profiles(cfg: dict | None = None) -> dict[str, Telescope]:
                              f"a profile has {', '.join(_FIELDS)}")
         base = out.get(model)
         if base is not None:
-            base = replace(base, maker="") if base.maker and set(given) - {"name"} else base
+            base = replace(base, maker="") if base.maker and set(given) & {"focal_mm", "pixel_um", "sensor_px"} else base
         if base is None:
-            missing = [f for f in _FIELDS if f != "name" and f not in given]
+            missing = [f for f in _NEEDED if f not in given]
             if missing:
                 raise ValueError(f"telescopes: {model} in config/library.yaml needs {', '.join(missing)}")
             base = Telescope(model, str(names.get(model, model)), 0, 0, 0, (0, 0))
         fields = {k: v for k, v in given.items() if v is not None}
-        if "sensor_px" in fields:
-            fields["sensor_px"] = tuple(int(v) for v in fields["sensor_px"])
-        for k in ("aperture_mm", "focal_mm", "pixel_um"):
+        for k in ("sensor_px", "wide_sensor_px"):
+            if k in fields:
+                fields[k] = tuple(sorted(int(v) for v in fields[k]))
+        for k in ("aperture_mm", "focal_mm", "pixel_um", "wide_focal_mm", "wide_pixel_um"):
             if k in fields:
                 fields[k] = float(fields[k])
         out[model] = replace(base, **fields)
@@ -143,16 +183,35 @@ def default(cfg: dict | None = None) -> Telescope:
     return find(cfg.get("default_telescope"), cfg) or profiles(cfg)[FALLBACK]
 
 
+def is_wide(header: dict | None) -> bool:
+    """Whether a file comes from the scope's wide-angle camera: a Seestar says WIDECAM = 1, a Dwarf CAMERA = 'WIDE';
+    a file with neither only shows it in its short FOCALLEN."""
+    h = header or {}
+    widecam = h.get("WIDECAM")
+    if widecam is not None and str(widecam).strip() != "":
+        try:
+            return int(float(widecam)) == 1
+        except (TypeError, ValueError):
+            pass
+    camera = str(h.get("CAMERA") or "").strip().upper()
+    if camera:
+        return camera == "WIDE"
+    focal = h.get("FOCALLEN")
+    try:
+        return bool(focal) and float(focal) < WIDE_ANGLE_BELOW_MM
+    except (TypeError, ValueError):
+        return False
+
+
 def display_name(header: dict | None, cfg: dict | None = None) -> str | None:
-    """The telescope as pages and cards name it, from a FITS header (TELESCOP, FOCALLEN)."""
+    """The telescope as pages and cards name it, from a FITS header (TELESCOP or CREATOR; WIDECAM, CAMERA, FOCALLEN)."""
     cfg = _read_config() if cfg is None else cfg
-    model = model_of((header or {}).get("TELESCOP"))
+    model = header_model(header)
     if not model:
         return cfg.get("default_telescope")
     t = lookup(model, profiles(cfg))
     name = t.name if t else str((cfg.get("telescope_names") or {}).get(model, model))
-    focal = (header or {}).get("FOCALLEN")
-    if focal and float(focal) < WIDE_ANGLE_BELOW_MM:
+    if is_wide(header):
         name += _WIDE_SUFFIX
     return name
 
