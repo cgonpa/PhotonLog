@@ -4070,8 +4070,8 @@ ${p.terms}`;            // what a card or a post would have to carry
   });
 
   // ---------- Settings (web/setup.py) ----------
-  // Where the files are, the observing sites, the Instagram name: what config/library.yaml and locations.yaml
-  // say, changed here and written only by Save, which scans again. Opens by itself when the Seestar folder
+  // Where the files are, the observing sites, the telescopes, the Instagram name: what config/library.yaml,
+  // locations.yaml and telescopes.yaml say, changed here and written only by Save, which scans again. Opens by itself when the Seestar folder
   // isn't found (a first start); the sites to name come from the GPS positions the last scan found.
   let su = null;      // the open settings screen
 
@@ -4082,6 +4082,8 @@ ${p.terms}`;            // what a card or a post would have to carry
       first, msg, busy: "", scanned: st.scanned, radius: st.site_radius_km,
       raw: { ...st.raw_dir }, processed: st.processed_dirs.map((p) => ({ ...p })), handle: st.handle,
       sites: st.sites.map((s) => ({ ...s, bortle: s.bortle ?? "", remove: false })),
+      // the telescopes the last scan found; an unknown one gets empty fields to give it a profile
+      scopes: (st.telescopes || []).map((t) => (t.known ? { ...t } : { ...t, aperture_mm: "", focal_mm: "", pixel_um: "", sensor_w: "", sensor_h: "" })),
       // the PC's own time zone, which the altitude charts and the nights' dates use
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || st.timezone,
     };
@@ -4103,6 +4105,25 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (!f.text) return raw ? `<p class="su-note">Not set yet.</p>` : "";
     if (!f.found) return `<p class="su-note bad">✗ Not found: ${esc(f.path)}</p>`;
     return `<p class="su-note ${raw && f.check.startsWith("No ") ? "bad" : "good"}">${raw && f.check.startsWith("No ") ? "!" : "✓"} ${esc(f.path)}${raw && f.check ? ` · ${esc(f.check)}` : ""}</p>`;
+  }
+
+  const num = (v) => (v === null || v === undefined || v === "" ? "" : String(+(+v).toFixed(2)));
+  function scopeRow(t, i) {
+    const nights = [t.nights && `${t.nights} night${t.nights === 1 ? "" : "s"}`,
+      t.wide_nights && `${t.wide_nights} with the wide-angle camera`].filter(Boolean).join(" · ") || "no nights yet";
+    if (t.known) {
+      const optics = `${num(t.aperture_mm)} mm across · ${num(t.focal_mm)} mm focal length · ${num(t.pixel_um)} µm pixels · ${t.sensor_px.join(" × ")} px`
+        + (t.wide ? ` · wide-angle camera ${num(t.wide.focal_mm)} mm, ${num(t.wide.pixel_um)} µm` : "");
+      return `<div class="su-scope"><span class="su-scope-name">${esc(t.name)}<small>${esc(t.source)} · ${esc(nights)}</small></span>
+        <span class="su-scope-optics">${esc(optics)}</span></div>`;
+    }
+    const field = (k, label, ph, step = "any") => `<label class="su-num"><span>${label}</span><input type="number" min="0" step="${step}" data-su-scope="${i}" data-k="${k}" value="${esc(t[k])}" placeholder="${ph}"></label>`;
+    return `<div class="su-scope new"><span class="su-scope-name">${esc(t.model)}<small>no profile yet · ${esc(nights)}</small></span>
+        <div class="su-scope-form">
+          <input type="text" data-su-scope="${i}" data-k="name" value="${esc(t.name)}" placeholder="Name on pages and cards" aria-label="Telescope name">
+          ${field("aperture_mm", "Lens / mirror mm", "80")}${field("focal_mm", "Focal length mm", "480")}${field("pixel_um", "Pixel µm", "3.76")}
+          ${field("sensor_w", "Sensor px", "6248", "1")}<span class="su-x">×</span>${field("sensor_h", "", "4176", "1")}
+        </div></div>`;
   }
 
   function renderSetup() {
@@ -4141,7 +4162,11 @@ ${p.terms}`;            // what a card or a post would have to carry
           ${s.sites.length ? `<div class="su-sites">${s.sites.map(site).join("")}</div>` : ""}
           ${!s.sites.some((r) => !r.key) ? `<p class="pc-hint">${s.scanned ? "Every place your Seestar has been is a site already." : "Once your Seestar's folder is set and scanned, the places it has been show up here to name."}</p>` : ""}
           <p class="pc-hint">Time zone: <b>${esc(s.timezone)}</b> (this computer's).</p></section>
-        <section class="pc-sec"><h4>4 · Your Instagram name <small>optional</small></h4>
+        <section class="pc-sec"><h4>4 · Your telescopes</h4>
+          <p class="pc-hint">The telescopes your files name, and the optics PhotonLog uses for each: for plate solving, the stars' scale and the cards' lens size. The Seestars and the Dwarfs are built in; a telescope PhotonLog doesn't know can be given its profile here (its files' <code>FOCALLEN</code> and <code>XPIXSZ</code> say the focal length and pixel). Profiles are kept in <code>config/telescopes.yaml</code>, which you can also edit.</p>
+          ${s.scopes.length ? `<div class="su-scopes">${s.scopes.map(scopeRow).join("")}</div>`
+            : `<p class="pc-hint">${s.scanned ? "The last scan found no telescope named in your files." : "Once your folder is set and scanned, the telescopes your files name show up here."}</p>`}</section>
+        <section class="pc-sec"><h4>5 · Your Instagram name <small>optional</small></h4>
           <label class="pc-field"><span class="pc-k">Printed faintly on your videos; leave it empty for none.</span>
             <input type="text" data-su-handle value="${esc(s.handle)}" placeholder="@yourname" spellcheck="false"></label></section>
       </div>
@@ -4164,6 +4189,10 @@ ${p.terms}`;            // what a card or a post would have to carry
       await api("api/setup", {
         raw_dir: s.raw.text, processed_dirs: s.processed.map((p) => p.text), handle: s.handle, timezone: s.timezone,
         sites: s.sites.map(({ key, name, region, bortle, lat, lon, remove }) => ({ key, name, region, bortle, lat, lon, remove })),
+        telescopes: s.scopes.filter((t) => !t.known).map((t) => ({
+          model: t.model, name: t.name, aperture_mm: t.aperture_mm, focal_mm: t.focal_mm, pixel_um: t.pixel_um,
+          sensor_px: t.sensor_w === "" && t.sensor_h === "" ? null : [t.sensor_w, t.sensor_h],
+        })),
       });
     } catch (err) {
       if (su !== s) return;
@@ -4209,6 +4238,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (el.matches("[data-su-raw]")) su.raw.text = el.value;
     else if (el.matches("[data-su-proc]")) su.processed[+el.dataset.suProc].text = el.value;
     else if (el.matches("[data-su-handle]")) su.handle = el.value;
+    else if (el.matches("[data-su-scope]")) su.scopes[+el.dataset.suScope][el.dataset.k] = el.value;
     else if (el.matches("[data-su-site]")) {
       const r = su.sites[+el.dataset.suSite];
       r[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value;
