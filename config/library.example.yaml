@@ -47,6 +47,8 @@ telescope_names:
 filter_names:
   IRCUT: IR-cut filter
   LP: LP filter (dual-band Hα/OIII)
+  Astro: Astro filter
+  HO: Duo-band filter (Hα/OIII)
 # Your main telescope (Settings > Your telescopes): named above the title, and used for photos whose files name
 # no telescope (Moon / Sun photos, which carry no FITS header).
 default_telescope: Seestar S50 Pro

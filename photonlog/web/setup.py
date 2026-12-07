@@ -59,8 +59,11 @@ def _raw_check(path: Path) -> str:
     if not path.is_dir():
         return ""
     subs = [p for p in path.iterdir() if p.is_dir() and p.name.lower().endswith("_sub")]
-    return (f"{len(subs)} target folders with subs" if subs
-            else "No Seestar target folders here (the scope's folders end in _sub, such as M 31_sub)")
+    runs = [p for p in path.iterdir() if p.is_dir() and p.name.upper().startswith("DWARF_RAW_")]
+    found = [f"{len(subs)} Seestar target folders with subs"] * bool(subs) + [f"{len(runs)} Dwarf runs"] * bool(runs)
+    return (" and ".join(found) if found
+            else "No telescope folders here (a Seestar's end in _sub, such as M 31_sub; "
+                 "a Dwarf's Astronomy folder has DWARF_RAW_… folders)")
 
 
 def sites_state(cfg: dict | None = None) -> list[dict]:

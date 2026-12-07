@@ -320,7 +320,7 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     media = MediaCache(CACHE_DIR / "media")
     raw = scan_raw(raw_dir) if raw_dir.is_dir() else {}
     if not raw:
-        log(f"no Seestar files found in {raw_dir}")
+        log(f"no Seestar or Dwarf files found in {raw_dir}")
 
     infos = {k: describe(t, catalog, cfg["targets"]) for k, t in raw.items()}
     nights = {k: nights_for(t, int(cfg["night_cutoff_hour"])) for k, t in raw.items()}
