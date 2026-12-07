@@ -4084,6 +4084,7 @@ ${p.terms}`;            // what a card or a post would have to carry
       sites: st.sites.map((s) => ({ ...s, bortle: s.bortle ?? "", remove: false })),
       // the telescopes the last scan found; an unknown one gets empty fields to give it a profile
       scopes: (st.telescopes || []).map((t) => (t.known ? { ...t } : { ...t, aperture_mm: "", focal_mm: "", pixel_um: "", sensor_w: "", sensor_h: "" })),
+      builtin: st.builtin_telescopes || [],
       // the PC's own time zone, which the altitude charts and the nights' dates use
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || st.timezone,
     };
@@ -4118,7 +4119,11 @@ ${p.terms}`;            // what a card or a post would have to carry
         <span class="su-scope-optics">${esc(optics)}</span></div>`;
     }
     const field = (k, label, ph, step = "any") => `<label class="su-num"><span>${label}</span><input type="number" min="0" step="${step}" data-su-scope="${i}" data-k="${k}" value="${esc(t[k])}" placeholder="${ph}"></label>`;
-    return `<div class="su-scope new"><span class="su-scope-name">${esc(t.model)}<small>no profile yet · ${esc(nights)}</small></span>
+    const head = t.added
+      ? `<div class="su-scope-head"><input type="text" data-su-scope="${i}" data-k="model" value="${esc(t.model)}" placeholder="Model, as its files' TELESCOP says it (e.g. RedCat51)" aria-label="Telescope model" spellcheck="false">
+          <button class="ghost-btn" type="button" data-su-unscope="${i}" title="Leave this telescope out">Remove</button></div>`
+      : `<span class="su-scope-name">${esc(t.model)}<small>no profile yet · ${esc(nights)}</small></span>`;
+    return `<div class="su-scope new">${head}
         <div class="su-scope-form">
           <input type="text" data-su-scope="${i}" data-k="name" value="${esc(t.name)}" placeholder="Name on pages and cards" aria-label="Telescope name">
           ${field("aperture_mm", "Lens / mirror mm", "80")}${field("focal_mm", "Focal length mm", "480")}${field("pixel_um", "Pixel µm", "3.76")}
@@ -4163,9 +4168,10 @@ ${p.terms}`;            // what a card or a post would have to carry
           ${!s.sites.some((r) => !r.key) ? `<p class="pc-hint">${s.scanned ? "Every place your Seestar has been is a site already." : "Once your Seestar's folder is set and scanned, the places it has been show up here to name."}</p>` : ""}
           <p class="pc-hint">Time zone: <b>${esc(s.timezone)}</b> (this computer's).</p></section>
         <section class="pc-sec"><h4>4 · Your telescopes</h4>
-          <p class="pc-hint">The telescopes your files name, and the optics PhotonLog uses for each: for plate solving, the stars' scale and the cards' lens size. The Seestars and the Dwarfs are built in; a telescope PhotonLog doesn't know can be given its profile here (its files' <code>FOCALLEN</code> and <code>XPIXSZ</code> say the focal length and pixel). Profiles are kept in <code>config/telescopes.yaml</code>, which you can also edit.</p>
-          ${s.scopes.length ? `<div class="su-scopes">${s.scopes.map(scopeRow).join("")}</div>`
-            : `<p class="pc-hint">${s.scanned ? "The last scan found no telescope named in your files." : "Once your folder is set and scanned, the telescopes your files name show up here."}</p>`}</section>
+          <p class="pc-hint">The telescopes your files name, and the optics PhotonLog uses for each: for plate solving, the stars' scale and the cards' lens size. Built in: ${esc(s.builtin.join(", "))}. Any other telescope can be added here, before or after a scan (its files' <code>FOCALLEN</code> and <code>XPIXSZ</code> say the focal length and pixel). Profiles are kept in <code>config/telescopes.yaml</code>, which you can also edit.</p>
+          ${s.scopes.length ? `<div class="su-scopes">${s.scopes.map(scopeRow).join("")}</div>` : ""}
+          ${!s.scopes.some((t) => !t.added) ? `<p class="pc-hint">${s.scanned ? "The last scan found no telescope named in your files." : "Once your folder is set and scanned, the telescopes your files name show up here."}</p>` : ""}
+          <div><button class="ghost-btn" type="button" data-su-addscope>+ Add a telescope</button></div></section>
         <section class="pc-sec"><h4>5 · Your Instagram name <small>optional</small></h4>
           <label class="pc-field"><span class="pc-k">Printed faintly on your videos; leave it empty for none.</span>
             <input type="text" data-su-handle value="${esc(s.handle)}" placeholder="@yourname" spellcheck="false"></label></section>
@@ -4227,6 +4233,13 @@ ${p.terms}`;            // what a card or a post would have to carry
       return;
     }
     if (e.target.closest("[data-su-addproc]")) { su.processed.push({ text: "", path: "", found: false }); renderSetup(); return; }
+    if (e.target.closest("[data-su-addscope]")) {
+      su.scopes.push({ model: "", name: "", known: false, added: true, nights: 0, wide_nights: 0, aperture_mm: "", focal_mm: "", pixel_um: "", sensor_w: "", sensor_h: "" });
+      renderSetup();
+      return;
+    }
+    const unscope = e.target.closest("[data-su-unscope]");
+    if (unscope) { su.scopes.splice(+unscope.dataset.suUnscope, 1); renderSetup(); return; }
     const un = e.target.closest("[data-su-unproc]");
     if (un) { su.processed.splice(+un.dataset.suUnproc, 1); renderSetup(); return; }
     if (e.target.closest("[data-su-save]") && !su.busy) saveSetup();

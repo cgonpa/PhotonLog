@@ -1141,6 +1141,10 @@ h1.page-title { font-family: var(--font-display); font-weight: 400; font-size: 2
 .su-scopes { display: flex; flex-direction: column; gap: 0.6rem; }
 .su-scope { display: grid; grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr); gap: 0.7rem; align-items: center; }
 .su-scope.new { grid-template-columns: 1fr; gap: 0.4rem; }
+.su-scope-head { display: flex; gap: 0.5rem; }
+.su-scope-head input { flex: 1; background: var(--night); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0.45rem 0.6rem;
+  color: var(--star); font: inherit; font-size: 0.82rem; min-width: 0; }
+.su-scope-head input:focus { border-color: var(--warm); outline: none; }
 .su-scope-name { display: flex; flex-direction: column; font-size: 0.85rem; }
 .su-scope-name small, .su-scope-optics { font-family: var(--font-mono); font-size: 0.68rem; letter-spacing: 0.03em; color: var(--fog); }
 .su-scope-form { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; }

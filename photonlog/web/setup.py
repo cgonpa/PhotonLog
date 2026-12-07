@@ -142,8 +142,12 @@ def _telescopes_text(rows: list, cfg: dict) -> str | None:
     for row in rows or []:
         model = str(row.get("model") or "").strip()
         given = {k: row.get(k) for k in ("name", *_PROFILE_KEYS)}
-        if not model or all(v in (None, "", []) for k, v in given.items() if k != "name"):
+        if all(v in (None, "", []) for v in given.values()) or (model and all(
+                v in (None, "", []) for k, v in given.items() if k != "name")):
             continue                    # left empty: no profile yet
+        if not model:
+            raise ValueError(f"{given['name'] or 'A telescope you added'}: give its model as its files' TELESCOP "
+                             "says it (e.g. RedCat51), so PhotonLog knows which files are its.")
         missing = [k for k in _PROFILE_KEYS if given[k] in (None, "", [])]
         if missing or len(given["sensor_px"]) != 2:
             raise ValueError(f"{given['name'] or model}: a telescope's profile needs its lens or mirror across (mm), "
@@ -186,6 +190,7 @@ def state() -> dict:
         "timezone": _raw_locations().get("timezone") or "",
         "sites": sites_state(cfg),
         "telescopes": telescopes_state(cfg),
+        "builtin_telescopes": [t.name for t in telescopes.profiles(cfg).values() if t.model in telescopes.BUILTIN],
         "site_radius_km": cfg["site_radius_km"],
         "scanned": bool(_sessions()),
         "trash": TRASH,
