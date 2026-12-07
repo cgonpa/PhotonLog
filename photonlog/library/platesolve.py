@@ -82,7 +82,11 @@ def siril_catalogue_dir(siril: Path) -> Path | None:
 
 def _user_settings() -> Path | None:
     """The Siril window's own settings file, copied for each run so the solver uses the same catalogue."""
-    base = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".config") / "siril"
+    from ..core.platform import siril_settings_dir
+    from .build import _resolve, load_config
+
+    configured = load_config().get("siril_settings")
+    base = siril_settings_dir(_resolve(configured) if configured else None)
     found = sorted(base.glob("config*.ini")) if base.is_dir() else []
     return found[-1] if found else None
 

@@ -1240,6 +1240,7 @@ ${p.terms}`;            // what a card or a post would have to carry
   const cardSize = () => pc.st.sizes[cardAspect()];
   const minWords = (m) => (m < 60 ? `${Math.max(1, Math.round(m))} min` : `${Math.floor(m / 60)} h${Math.round(m % 60) ? ` ${Math.round(m % 60)} min` : ""}`);
   let pc = null;      // the open cards panel
+  let trash = "Recycle Bin";   // where a delete goes on the PC: the Trash on macOS and Linux (api/setup)
 
   /** The cards panel of an image; `video` opens it on its Video tab (true), or on that story or tour ("time", "hr"…). */
   async function openPost(t, v, video = null) {
@@ -1993,7 +1994,7 @@ ${p.terms}`;            // what a card or a post would have to carry
           ${ig ? igOverlay(fm) : ""}</div></div>
         ${v && v.info ? `<div class="pv-info" title="What the file really is (read from the MP4): size, frame rate, length, bitrate (Instagram takes up to 25 Mbps), file size, speed, encoder, when it was made">${esc(v.info)}</div>` : ""}
         ${videoStrip(v, byKey)}
-        ${v ? `<div class="pc-hint"><a href="${esc(v.url)}" download="${esc(v.name)}">Download</a> · <button type="button" class="link-btn" data-pc="folder">Open folder</button> · <button type="button" class="link-btn" data-pv-delete="${esc(v.name)}" title="Move this video to the Recycle Bin">Delete</button></div>` : ""}</div>`;
+        ${v ? `<div class="pc-hint"><a href="${esc(v.url)}" download="${esc(v.name)}">Download</a> · <button type="button" class="link-btn" data-pc="folder">Open folder</button> · <button type="button" class="link-btn" data-pv-delete="${esc(v.name)}" title="Move this video to the ${trash}">Delete</button></div>` : ""}</div>`;
     return `${map}${player}`;
   }
 
@@ -2335,10 +2336,10 @@ ${p.terms}`;            // what a card or a post would have to carry
   }
 
   /** The panel's image's video is done: the new videos in the list, the first one picked. */
-  /** The shown video to the Recycle Bin, after a yes; the next one along is shown instead. */
+  /** The shown video to the Recycle Bin (the Trash on macOS and Linux), after a yes; the next one along is shown instead. */
   async function deleteVideo(name) {
     const vid = pc.vid;
-    if (!confirm(`Move ${name} to the Recycle Bin?`)) return;
+    if (!confirm(`Move ${name} to the ${trash}?`)) return;
     const el = $("#pvVideo");     // let go of the file first: Windows won't move one that's still being read
     if (el) { el.pause(); el.removeAttribute("src"); el.load(); el.dataset.src = ""; }
     try {
@@ -2346,7 +2347,7 @@ ${p.terms}`;            // what a card or a post would have to carry
       if (pc?.vid !== vid) return;
       vid.st.videos = j.videos;
       vid.sel = null;            // the first video in the shown language
-      vid.msg = `${name} is in the Recycle Bin.`;
+      vid.msg = `${name} is in the ${trash}.`;
     } catch (err) {
       if (pc?.vid !== vid) return;
       vid.msg = err.message;
@@ -4226,12 +4227,12 @@ ${p.terms}`;            // what a card or a post would have to carry
 
   drawStarfield();
   load().then(() => {
-    api("api/setup").then((st) => st.needs_setup && openSetup(true)).catch(() => {});    // a first start
+    api("api/setup").then((st) => { trash = st.trash || trash; if (st.needs_setup) openSetup(true); }).catch(() => {});    // a first start
     watchJobs();                      // a render still going from before the page was opened
     const m = location.hash.match(/^#t=(.+)$/);
     if (m) openTarget(decodeURIComponent(m[1]));
   }).catch((err) => {
     $("#view-targets").innerHTML = `<div class="empty-state">Could not load the data (${esc(err.message)}).<br>Start the page with <code>python -m photonlog</code>.</div>`;
-    api("api/setup").then((st) => st.needs_setup && openSetup(true)).catch(() => {});
+    api("api/setup").then((st) => { trash = st.trash || trash; if (st.needs_setup) openSetup(true); }).catch(() => {});
   });
 })();

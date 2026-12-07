@@ -112,7 +112,8 @@ def rendered(stem: str) -> list[dict]:
         ffmpeg = find_ffmpeg(_ffmpeg_config())
     except VideoError:
         ffmpeg = None
-    for p, kind in sorted((p, k) for k in KINDS for p in (folder.glob(f"{stem}_{k}_*.mp4") if folder.is_dir() else [])):
+    # the kind is upper case in the name (video_name): Windows finds it either way, macOS and Linux only so
+    for p, kind in sorted((p, k) for k in KINDS for p in (folder.glob(f"{stem}_{k.upper()}_*.mp4") if folder.is_dir() else [])):
         rest = p.stem[len(stem) + len(kind) + 1:]
         if rest.endswith(".part"):
             continue
@@ -133,7 +134,7 @@ def rendered(stem: str) -> list[dict]:
 
 
 def delete_video(key: str, file: str, name: str) -> list[dict]:
-    """Move one of an image's videos (and its _cover.png) to the Recycle Bin (a slip can be undone there); the videos
+    """Move one of an image's videos (and its _cover.png) to the Recycle Bin, or the Trash on macOS and Linux (a slip can be undone there); the videos
     left."""
     stem = post.facts(key, file)["stem"]
     if name not in {v["name"] for v in rendered(stem)}:    # only a video the page lists, never another path
@@ -147,10 +148,10 @@ def delete_video(key: str, file: str, name: str) -> list[dict]:
 
 
 def _to_recycle_bin(path: Path) -> None:
-    """Windows' own delete with undo, as Explorer does it, without its dialogs (core/recycle.py)."""
-    from ..core.recycle import to_recycle_bin
+    """The system's own delete with undo: Windows' Recycle Bin, the Trash elsewhere (core/platform.py)."""
+    from ..core.platform import move_to_trash
     try:
-        to_recycle_bin(path)
+        move_to_trash(path)
     except OSError as e:
         raise VideoError(str(e)) from e
 

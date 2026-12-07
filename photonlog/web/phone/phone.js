@@ -568,7 +568,7 @@
   });
 
   // ---------- Delete (live only) ----------
-  // The card or video shown full screen to the PC's Recycle Bin (it can be restored there), after a yes: a card in
+  // The card or video shown full screen to the PC's Recycle Bin or Trash (D.trash; it can be restored there), after a yes: a card in
   // every language it was made in, a video's tile in each of its languages and sizes (web/share.py _delete).
   const delHtml = (d) => (d ? `<div><button type="button" class="vw-del" data-del>Delete</button><span class="vw-msg" id="vwMsg"></span></div>` : "");
   async function deleteShown() {
@@ -577,7 +577,7 @@
     const many = video ? clip.x.langs.length > 1 : d.v.cards.filter((c) => c.card === d.card).length > 1;
     if (!confirm(`Delete this ${video ? "video" : "card"}${many ? " in every language" : ""}?
 
-It goes to the Recycle Bin on the PC, where it can be restored.`)) return;
+It goes to the ${D.trash || "Recycle Bin"} on the PC, where it can be restored.`)) return;
     const msg = (s) => { const el = $("#vwMsg"); if (el) el.textContent = s; };
     msg("Deleting…");
     if (video) {                                 // let go of the file first, or Windows won't move it
