@@ -82,6 +82,11 @@ TYPE_ES: dict[str, str] = {
     "Wide field": "Campo amplio",
     "Molecular cloud": "Nube molecular",
     "Stellar association": "Asociación estelar",
+    "Barred spiral galaxy": "Galaxia espiral barrada",
+    "Elliptical galaxy": "Galaxia elíptica",
+    "Irregular galaxy": "Galaxia irregular",
+    "Dark nebula": "Nebulosa oscura",
+    "Star cluster": "Cúmulo estelar",
 }
 
 CONST_ES: dict[str, str] = {

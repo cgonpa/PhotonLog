@@ -72,15 +72,51 @@ _STAR_ID_RE = re.compile(r"^V?\*+\s*")                # SIMBAD's star ids: "* 17
 
 
 def _tidy(obj: dict, name: str) -> None:
-    """SIMBAD's answer, as a target is shown: a star keeps the number you named it by (HD 17709, not "* 17 Per"),
-    and an object with several proper names gets its shortest (Polaris over Lodestar and North Star)."""
+    """SIMBAD's answer, as a target is shown: a star keeps the number you named it by as its id (HD 17709, not
+    "* 17 Per") and is called by its proper name, the shortest of several (Polaris over Lodestar and North Star),
+    or else its Bayer or Flamsteed name spelled out (17 Persei)."""
     old = obj["id"]
+    spelled = next((n for n in map(star_name, (old, *obj.get("aliases", []))) if n), None)
     if _STAR_ID_RE.match(old) or (not re.search(r"\d", old) and re.search(r"\d", name)):
         obj["id"] = name
     aliases = [_STAR_ID_RE.sub("", a) for a in (old, *obj.get("aliases", []))]
     names = [a for a in (obj.get("common_name", ""), *aliases) if _NAME_RE.fullmatch(a)]
-    obj["common_name"] = min(names, key=len) if names else obj["id"]
+    obj["common_name"] = min(names, key=len) if names else spelled or obj["id"]     # Polaris; else 17 Persei
     obj["aliases"] = [a for a in dict.fromkeys(aliases) if _norm(a) not in (_norm(obj["id"]), _norm(obj["common_name"]))]
+
+
+# Bayer and Flamsteed names, as SIMBAD writes them ("* 17 Per", "* alf UMi", "* tet01 Ori"), spelled out
+_GENITIVE = dict(x.replace("_", " ").split(":") for x in (
+    "And:Andromedae Ant:Antliae Aps:Apodis Aqr:Aquarii Aql:Aquilae Ara:Arae Ari:Arietis Aur:Aurigae Boo:Bootis "
+    "Cae:Caeli Cam:Camelopardalis Cnc:Cancri CVn:Canum_Venaticorum CMa:Canis_Majoris CMi:Canis_Minoris "
+    "Cap:Capricorni Car:Carinae Cas:Cassiopeiae Cen:Centauri Cep:Cephei Cet:Ceti Cha:Chamaeleontis Cir:Circini "
+    "Col:Columbae Com:Comae_Berenices CrA:Coronae_Australis CrB:Coronae_Borealis Crv:Corvi Crt:Crateris "
+    "Cru:Crucis Cyg:Cygni Del:Delphini Dor:Doradus Dra:Draconis Equ:Equulei Eri:Eridani For:Fornacis "
+    "Gem:Geminorum Gru:Gruis Her:Herculis Hor:Horologii Hya:Hydrae Hyi:Hydri Ind:Indi Lac:Lacertae Leo:Leonis "
+    "LMi:Leonis_Minoris Lep:Leporis Lib:Librae Lup:Lupi Lyn:Lyncis Lyr:Lyrae Men:Mensae Mic:Microscopii "
+    "Mon:Monocerotis Mus:Muscae Nor:Normae Oct:Octantis Oph:Ophiuchi Ori:Orionis Pav:Pavonis Peg:Pegasi "
+    "Per:Persei Phe:Phoenicis Pic:Pictoris Psc:Piscium PsA:Piscis_Austrini Pup:Puppis Pyx:Pyxidis "
+    "Ret:Reticuli Sge:Sagittae Sgr:Sagittarii Sco:Scorpii Scl:Sculptoris Sct:Scuti Ser:Serpentis "
+    "Sex:Sextantis Tau:Tauri Tel:Telescopii Tri:Trianguli TrA:Trianguli_Australis Tuc:Tucanae "
+    "UMa:Ursae_Majoris UMi:Ursae_Minoris Vel:Velorum Vir:Virginis Vol:Volantis Vul:Vulpeculae"
+).split())
+_GREEK = dict(x.split(":") for x in (
+    "alf:Alpha bet:Beta gam:Gamma del:Delta eps:Epsilon zet:Zeta eta:Eta tet:Theta iot:Iota kap:Kappa "
+    "lam:Lambda mu.:Mu nu.:Nu ksi:Xi omi:Omicron pi.:Pi rho:Rho sig:Sigma tau:Tau ups:Upsilon phi:Phi "
+    "chi:Chi psi:Psi ome:Omega").split())
+_BAYER_RE = re.compile(r"^\*\s+(?:(\d+)\s+)?([a-z]{2,3}\.?)?(\d{2})?\s*([A-Z][A-Za-z]{2})$")
+
+
+def star_name(ident: str) -> str | None:
+    """"* 17 Per" -> "17 Persei", "* alf UMi" -> "Alpha Ursae Minoris", "* tet01 Ori" -> "Theta1 Orionis"."""
+    m = _BAYER_RE.match(re.sub(r"\s+", " ", str(ident or "").strip()))
+    if not m or m[4] not in _GENITIVE or not (m[1] or m[2]):
+        return None
+    greek = _GREEK.get(m[2] or "")
+    if m[2] and not greek:
+        return None
+    first = f"{greek}{int(m[3]) if m[3] else ''}" if greek else m[1]
+    return f"{first} {_GENITIVE[m[4]]}"
 
 
 _lock = threading.Lock()
