@@ -298,15 +298,41 @@ def nights_for(t: RawTarget, cutoff_hour: int) -> list[Night]:
 
         header_from = [i.files["fit"] for i in subs if "fit" in i.files] or \
             [s.files["fit"] for s in sorted(stacks, key=lambda s: s.ts) if "fit" in s.files]
+        header = night_header(header_from)
+        if not header or header.get("SITELAT") is None or header.get("SITELONG") is None:
+            # a Dwarf writes no position into its FITS files, only into its stacked.jpg (when Location is on in
+            # the DWARFLAB app): the night's latest stack that has one
+            for s in sorted(shown, key=lambda s: s.ts, reverse=True):
+                if (where := jpg_position(s.files["jpg"])):
+                    header = {**(header or dict.fromkeys(HEADER_KEYS)), "SITELAT": where[0], "SITELONG": where[1]}
+                    break
         nights.append(Night(
             target=t.key, night=night, groups=groups, start=start, end=end,
             photos=sum(1 for i in media if i.kind == "photo"),
             videos=sum(1 for i in media if i.kind == "video"),
             best_image=best_image, best_frames=best_frames, best_seconds=best_seconds,
-            header=night_header(header_from),
+            header=header,
             sub_files=sorted(sub_files[night]),
         ))
     return nights
+
+
+def jpg_position(path: Path) -> tuple[float, float] | None:
+    """(lat, lon) from a JPEG's EXIF GPS block, or None (no GPS, damaged, or 0, 0)."""
+    from PIL import Image
+
+    try:
+        with Image.open(path) as im:
+            gps = im.getexif().get_ifd(0x8825)
+        def deg(v, ref) -> float:
+            d = float(v[0]) + float(v[1]) / 60 + float(v[2]) / 3600
+            return -d if str(ref).upper() in ("S", "W") else d
+        lat, lon = deg(gps[2], gps.get(1, "N")), deg(gps[4], gps.get(3, "E"))
+    except Exception:  # noqa: BLE001 - no GPS block, or one that doesn't read: no position
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180) or (lat == 0 and lon == 0):
+        return None
+    return round(lat, 5), round(lon, 5)
 
 
 def night_header(paths: list[Path], samples: int = 7) -> dict | None:

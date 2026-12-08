@@ -4089,6 +4089,8 @@ ${p.terms}`;            // what a card or a post would have to carry
         sensor_w: t.sensor_px?.[0] ?? "", sensor_h: t.sensor_px?.[1] ?? "", remove: false })),
       builtin: st.builtin_telescopes || [],
       choices: st.telescope_choices || [], main: st.main_telescope || "",
+      // nights with no position: default_site, else the one site there was before a second is named
+      defaultSite: st.default_site || (st.sites.filter((r) => r.key).length === 1 ? st.sites.find((r) => r.key).key : ""),
       // the PC's own time zone, which the altitude charts and the nights' dates use
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || st.timezone,
     };
@@ -4150,6 +4152,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     s.many = used.length > 1;
     if (used.length === 1) s.main = used[0].name;
     if (!s.choices.includes(s.main)) s.choices = [...s.choices, s.main];
+    const named = s.sites.filter((r) => !r.remove && String(r.name || "").trim());   // sites a night with no position can go to
     const folder = (f, attrs, browseTitle, removable) => `<div class="su-folder">
         <input type="text" ${attrs} value="${esc(f.text)}" spellcheck="false" placeholder="C:\\…">
         <button class="ghost-btn" type="button" data-su-browse="${esc(browseTitle)}" ${attrs}>Browse…</button>
@@ -4183,8 +4186,10 @@ ${p.terms}`;            // what a card or a post would have to carry
           <div><button class="ghost-btn" type="button" data-su-addproc>+ Add a folder</button></div></section>
         <section class="pc-sec"><h4>3 · Where you observe</h4>
           <p class="pc-hint">A Seestar writes its GPS position into every file, so the places it has been are listed here: name each one to make it a site. The name is only for you; the cards print the <b>region</b> (a broad place such as "Bavaria, Germany", never the name or the position) and the <b>Bortle</b> number, how dark the sky is, from 1 (darkest) to 9 (inner city). A night counts for a site within ${esc(String(s.radius))} km of it.</p>
-          <p class="pc-hint">No GPS in your files (a Dwarf)? Add the site by hand, with its latitude and longitude.</p>
+          <p class="pc-hint">A Dwarf puts its position only in each run's <code>stacked.jpg</code>, and only when Location is on in the DWARFLAB app (Settings → Location). Nights with no position go to your only site, or to the one you pick below. You can also add a site by hand, with its latitude and longitude.</p>
           ${s.sites.length ? `<div class="su-sites">${s.sites.map(site).join("")}</div>` : ""}
+          ${named.length > 1 ? `<label class="pc-field su-main"><span class="pc-k">Nights with no position go to</span>
+            <select data-su-defsite><option value="">No site</option>${named.map((r) => `<option value="${esc(r.key || r.name)}"${(r.key || r.name) === s.defaultSite ? " selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>` : ""}
           ${!s.sites.some((r) => !r.key) ? `<p class="pc-hint">${s.scanned ? "Every place your telescope's files give is a site already." : "Once your folder is set and scanned, the places a Seestar has been show up here to name."}</p>` : ""}
           <div><button class="ghost-btn" type="button" data-su-addsite>+ Add a site</button></div>
           <p class="pc-hint">Time zone: <b>${esc(s.timezone)}</b> (this computer's).</p></section>
@@ -4218,7 +4223,7 @@ ${p.terms}`;            // what a card or a post would have to carry
       await api("api/setup", {
         raw_dir: s.raw.text, processed_dirs: s.processed.map((p) => p.text), handle: s.handle, timezone: s.timezone,
         sites: s.sites.map(({ key, name, region, bortle, lat, lon, remove }) => ({ key, name, region, bortle, lat, lon, remove })),
-        main_telescope: s.main,
+        main_telescope: s.main, default_site: s.defaultSite,
         telescopes: s.scopes.filter((t) => !t.known && !t.file_error).map((t) => ({
           model: t.model, remove: t.remove, name: t.name, aperture_mm: t.aperture_mm, focal_mm: t.focal_mm, pixel_um: t.pixel_um,
           sensor_px: t.sensor_w === "" && t.sensor_h === "" ? null : [t.sensor_w, t.sensor_h],
@@ -4279,6 +4284,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (un) { su.processed.splice(+un.dataset.suUnproc, 1); renderSetup(); return; }
     if (e.target.closest("[data-su-save]") && !su.busy) saveSetup();
   });
+  // a site named or renamed: the "Nights with no position go to" list follows once the field is left
+  $("#setup").addEventListener("change", (e) => { if (su && e.target.matches('[data-su-site][data-k="name"]')) renderSetup(); });
   // typing only updates what Save sends; a folder is checked when its field is left
   $("#setup").addEventListener("input", (e) => {
     if (!su) return;
@@ -4287,6 +4294,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     else if (el.matches("[data-su-proc]")) su.processed[+el.dataset.suProc].text = el.value;
     else if (el.matches("[data-su-handle]")) su.handle = el.value;
     else if (el.matches("[data-su-main]")) su.main = el.value;
+    else if (el.matches("[data-su-defsite]")) su.defaultSite = el.value;
     else if (el.matches("[data-su-scope]")) su.scopes[+el.dataset.suScope][el.dataset.k] = el.value;
     else if (el.matches("[data-su-site]")) {
       const r = su.sites[+el.dataset.suSite];

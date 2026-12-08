@@ -42,6 +42,7 @@ DEFAULTS = {
     "telescope_names": {},
     "filter_names": {},
     "default_telescope": None,
+    "default_site": None,
     "targets": {},
     "siril_cli": None,
     "siril_settings": None,
@@ -147,6 +148,14 @@ def telescope_name(header: dict | None, cfg: dict) -> str | None:
     return telescopes.display_name(header, cfg)
 
 
+def fallback_site(sites: dict, cfg: dict) -> str | None:
+    """Where a night with no position was (a Dwarf with Location off): the only site when there is just one,
+    else default_site in config/library.yaml, picked in Settings."""
+    if len(sites) == 1:
+        return next(iter(sites))
+    return cfg.get("default_site") if cfg.get("default_site") in sites else None
+
+
 def session_json(n: Night, cfg: dict, sites: dict, media: MediaCache) -> dict:
     h = n.header or {}
     site, gps = None, None
@@ -154,6 +163,8 @@ def session_json(n: Night, cfg: dict, sites: dict, media: MediaCache) -> dict:
         lat, lon = float(h["SITELAT"]), float(h["SITELONG"])
         gps = [round(lat, 3), round(lon, 3)]
         site = nearest_site(lat, lon, sites, float(cfg["site_radius_km"]))
+    else:
+        site = fallback_site(sites, cfg)
     filters: dict[str, dict] = {}
     for g in n.groups:
         if g.filt:

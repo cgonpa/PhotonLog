@@ -77,7 +77,10 @@ def sites_state(cfg: dict | None = None) -> list[dict]:
             for key, s in (_raw_locations().get("sites") or {}).items()]
     found: list[dict] = []
     for s in _sessions():
-        if not s.get("gps"):
+        if not s.get("gps"):        # a night with no position: the site it was given (only site, or default_site)
+            r = next((r for r in rows if r["key"] == s.get("site")), None)
+            if r:
+                r["nights"].add(s["date"])
             continue
         lat, lon = s["gps"]
         near = [r for r in rows + found if distance_km(lat, lon, r["lat"], r["lon"]) <= radius]
@@ -224,6 +227,7 @@ def state() -> dict:
         "telescope_choices": [t.name for t in telescopes.profiles(cfg).values()],
         "main_telescope": telescopes.default(cfg).name,
         "site_radius_km": cfg["site_radius_km"],
+        "default_site": cfg.get("default_site") or "",
         "scanned": bool(_sessions()),
         "trash": TRASH,
     }
@@ -316,12 +320,17 @@ def save(body: dict) -> dict:
         sites[key] = {"name": site.pop("name"), "label": site.pop("label"), **site}
     if not sites:
         raise ValueError("Keep or name at least one observing site.")
+    # nights with no position: picked by the site's key, or its name for a site added just now
+    pick = str(body.get("default_site") or "").strip()
+    default_site = pick if pick in sites else next(
+        (k for k, v in sites.items() if pick and v["name"].casefold() == pick.casefold()), None)
 
     lib = CONFIG_PATH.read_text(encoding="utf-8") if CONFIG_PATH.exists() else ""
     lib = _set_key(lib, "raw_dir", f"raw_dir: {_yaml_str(raw_dir)}\n")
     lib = _set_key(lib, "processed_dirs", "processed_dirs:\n" + "".join(f"  - {_yaml_str(p)}\n" for p in processed)
                    if processed else "processed_dirs: []\n")
     lib = _set_key(lib, "handle", f"handle: {_yaml_str(handle) if handle else 'null'}\n")
+    lib = _set_key(lib, "default_site", f"default_site: {_yaml_str(default_site) if default_site and len(sites) > 1 else 'null'}\n")
 
     loc_text = LOCATIONS_PATH.read_text(encoding="utf-8") if LOCATIONS_PATH.exists() else ""
     header = []
