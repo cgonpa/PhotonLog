@@ -86,6 +86,7 @@ TYPE_ES: dict[str, str] = {
     "Elliptical galaxy": "Galaxia elíptica",
     "Irregular galaxy": "Galaxia irregular",
     "Dark nebula": "Nebulosa oscura",
+    "Interacting galaxy": "Galaxia en interacción",
     "Star cluster": "Cúmulo estelar",
 }
 
