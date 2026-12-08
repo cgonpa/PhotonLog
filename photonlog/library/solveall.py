@@ -50,7 +50,8 @@ def pending(data: dict | None = None) -> list[dict]:
             path = v.get("path") or v.get("image")
             if v["kind"] in KINDS and path and v.get("solved") is False and failed.get(path) != _modified(path):
                 out.append({"key": t["key"], "file": v["file"], "path": path, "kind": v["kind"], "ra": t["ra"],
-                            "dec": t["dec"], "target": t.get("catalog_id") or t["id"]})
+                            "dec": t["dec"], "target": t.get("catalog_id") or t["id"],
+                            "telescope": platesolve.target_telescope(data, t["key"])})
     return out
 
 
@@ -91,7 +92,8 @@ def _run(items: list[dict], finish) -> None:
                 if it["kind"] == "final":
                     crops.solve_frame(it["key"], it["path"], log=print)
                 else:
-                    sol = platesolve.solve(crops._frame_path(it["path"]), it["ra"], it["dec"], siril, log=print)
+                    sol = platesolve.solve(crops._frame_path(it["path"]), it["ra"], it["dec"], siril, log=print,
+                                           telescope=it.get("telescope"))
                     sol["target"] = it["target"]
                     platesolve.save(sol)
             except Exception as e:  # noqa: BLE001 - one image that won't solve doesn't stop the rest
