@@ -4083,7 +4083,10 @@ ${p.terms}`;            // what a card or a post would have to carry
       raw: { ...st.raw_dir }, processed: st.processed_dirs.map((p) => ({ ...p })), handle: st.handle,
       sites: st.sites.map((s) => ({ ...s, bortle: s.bortle ?? "", remove: false })),
       // the telescopes the last scan found; an unknown one gets empty fields to give it a profile
-      scopes: (st.telescopes || []).map((t) => (t.known ? { ...t } : { ...t, aperture_mm: "", focal_mm: "", pixel_um: "", sensor_w: "", sensor_h: "" })),
+      // (one telescopes.yaml gives but PhotonLog can't use keeps what was readable, and says what is wrong)
+      scopes: (st.telescopes || []).map((t) => (t.known ? { ...t } : {
+        ...t, aperture_mm: t.aperture_mm ?? "", focal_mm: t.focal_mm ?? "", pixel_um: t.pixel_um ?? "",
+        sensor_w: t.sensor_px?.[0] ?? "", sensor_h: t.sensor_px?.[1] ?? "", remove: false })),
       builtin: st.builtin_telescopes || [],
       choices: st.telescope_choices || [], main: st.main_telescope || "",
       // the PC's own time zone, which the altitude charts and the nights' dates use
@@ -4119,12 +4122,17 @@ ${p.terms}`;            // what a card or a post would have to carry
       return `<div class="su-scope"><span class="su-scope-name">${esc(t.name)}<small>${esc(t.source)} · ${esc(nights)}</small></span>
         <span class="su-scope-optics">${esc(optics)}</span></div>`;
     }
+    const problem = t.error ? `<p class="su-note bad">✗ ${esc(t.error)}</p>` : "";
+    if (t.file_error) return `<div class="su-scope new">${problem}</div>`;
+    if (t.remove) return `<div class="su-scope new off"><span class="su-scope-name">${esc(t.model)}<small>taken out of telescopes.yaml when you save</small></span></div>`;
     const field = (k, label, ph, step = "any") => `<label class="su-num"><span>${label}</span><input type="number" min="0" step="${step}" data-su-scope="${i}" data-k="${k}" value="${esc(t[k])}" placeholder="${ph}"></label>`;
     const head = t.added
       ? `<div class="su-scope-head"><input type="text" data-su-scope="${i}" data-k="model" value="${esc(t.model)}" placeholder="Model, as its files' TELESCOP says it (e.g. RedCat51)" aria-label="Telescope model" spellcheck="false">
           <button class="ghost-btn" type="button" data-su-unscope="${i}" title="Leave this telescope out">Remove</button></div>`
+      : t.error ? `<div class="su-scope-head"><span class="su-scope-name">${esc(t.model)}<small>in telescopes.yaml, left out · ${esc(nights)}</small></span>
+          <button class="ghost-btn" type="button" data-su-dropscope="${i}" title="Take it out of telescopes.yaml">Remove</button></div>`
       : `<span class="su-scope-name">${esc(t.model)}<small>no profile yet · ${esc(nights)}</small></span>`;
-    return `<div class="su-scope new">${head}
+    return `<div class="su-scope new">${head}${problem}
         <div class="su-scope-form">
           <input type="text" data-su-scope="${i}" data-k="name" value="${esc(t.name)}" placeholder="Name on pages and cards" aria-label="Telescope name">
           ${field("aperture_mm", "Lens / mirror mm", "80")}${field("focal_mm", "Focal length mm", "480")}${field("pixel_um", "Pixel µm", "3.76")}
@@ -4199,8 +4207,8 @@ ${p.terms}`;            // what a card or a post would have to carry
         raw_dir: s.raw.text, processed_dirs: s.processed.map((p) => p.text), handle: s.handle, timezone: s.timezone,
         sites: s.sites.map(({ key, name, region, bortle, lat, lon, remove }) => ({ key, name, region, bortle, lat, lon, remove })),
         main_telescope: s.main,
-        telescopes: s.scopes.filter((t) => !t.known).map((t) => ({
-          model: t.model, name: t.name, aperture_mm: t.aperture_mm, focal_mm: t.focal_mm, pixel_um: t.pixel_um,
+        telescopes: s.scopes.filter((t) => !t.known && !t.file_error).map((t) => ({
+          model: t.model, remove: t.remove, name: t.name, aperture_mm: t.aperture_mm, focal_mm: t.focal_mm, pixel_um: t.pixel_um,
           sensor_px: t.sensor_w === "" && t.sensor_h === "" ? null : [t.sensor_w, t.sensor_h],
         })),
       });
@@ -4242,6 +4250,8 @@ ${p.terms}`;            // what a card or a post would have to carry
       renderSetup();
       return;
     }
+    const drop = e.target.closest("[data-su-dropscope]");
+    if (drop) { su.scopes[+drop.dataset.suDropscope].remove = true; renderSetup(); return; }
     const unscope = e.target.closest("[data-su-unscope]");
     if (unscope) { su.scopes.splice(+unscope.dataset.suUnscope, 1); renderSetup(); return; }
     const un = e.target.closest("[data-su-unproc]");

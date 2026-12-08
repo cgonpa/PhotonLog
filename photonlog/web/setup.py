@@ -132,15 +132,31 @@ def telescopes_state(cfg: dict | None = None) -> list[dict]:
         t = telescopes.lookup(str(model), every)
         if t is not None and telescopes._key(t.model) not in named:
             out.append({**_profile_row(t, mine), "nights": 0, "wide_nights": 0})
+    for model, message in telescopes.problems(cfg).items():   # the file, or an entry it can't use: shown to fix or remove
+        given = mine.get(model) or next((v for m, v in mine.items() if telescopes._key(m) == telescopes._key(model)), {})
+        given = given if isinstance(given, dict) else {}
+        row = next((r for r in out if r["model"] == model and not r["known"]), None)
+        if row is None:
+            row = {"model": model, "name": model, "known": False, "source": "", "wide": False, "nights": 0, "wide_nights": 0}
+            out.insert(0, row)
+        sensor = given.get("sensor_px")
+        num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else None   # noqa: E731
+        row.update(error=message, file_error=not model, name=str(given.get("name") or row["name"]),
+                   aperture_mm=num(given.get("aperture_mm")), focal_mm=num(given.get("focal_mm")),
+                   pixel_um=num(given.get("pixel_um")),
+                   sensor_px=[num(v) for v in sensor] if isinstance(sensor, list) and len(sensor) == 2 else None)
     return out
 
 
 def _telescopes_text(rows: list, cfg: dict) -> str | None:
     """telescopes.yaml's new text with the profiles the screen gives for unknown telescopes; None if it gives none."""
     mine = telescopes.read_mine()
-    added = {}
+    added, dropped = {}, set()
     for row in rows or []:
         model = str(row.get("model") or "").strip()
+        if row.get("remove"):           # an entry of telescopes.yaml that can't be used, taken out
+            dropped |= {m for m in mine if telescopes._key(m) == telescopes._key(model)}
+            continue
         given = {k: row.get(k) for k in ("name", *_PROFILE_KEYS)}
         if all(v in (None, "", []) for v in given.values()) or (model and all(
                 v in (None, "", []) for k, v in given.items() if k != "name")):
@@ -163,10 +179,20 @@ def _telescopes_text(rows: list, cfg: dict) -> str | None:
         for k in ("aperture_mm", "focal_mm", "pixel_um"):
             prof[k] = int(prof[k]) if prof[k].is_integer() else prof[k]       # 51, not 51.0
         added[model] = prof
-    if not added:
+    if not added and not dropped:
         return None
+    unread = telescopes.problems(cfg).get("")
+    if unread:                          # never write over a file that didn't read: what's in it would be lost
+        raise ValueError(f"{unread}. Fix it in a text editor first; until then only the built-in telescopes are used.")
+    for m in dropped:
+        mine.pop(m, None)
+    for model in added:                 # the screen's spelling replaces the file's ("Dwarf 3" for "DWARF 3")
+        for m in [m for m in mine if telescopes._key(m) == telescopes._key(model)]:
+            mine.pop(m)
     mine.update(added)
-    telescopes.profiles(cfg, mine)          # raises ValueError for a profile it couldn't use
+    bad = telescopes.problems(cfg, {m: mine[m] for m in added})
+    if bad:
+        raise ValueError(next(iter(bad.values())))
     text = telescopes.TELESCOPES_PATH.read_text(encoding="utf-8") if telescopes.TELESCOPES_PATH.exists() else ""
     header = []
     for line in text.splitlines():

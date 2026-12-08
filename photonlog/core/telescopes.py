@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import math
 import re
+import sys
 from dataclasses import dataclass, replace
 
 import yaml
@@ -139,53 +140,109 @@ def _read_config() -> dict:
     return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
 
 
-_mine_cache: tuple[float, dict] | None = None
+_mine_cache: tuple[float, dict, str] | None = None
+_warned: set[str] = set()
 
 
-def read_mine() -> dict:
-    """telescopes.yaml's profiles, by model as written there ({} without the file); read again when it changes."""
+def _warn(message: str) -> None:
+    """Say a telescopes.yaml problem once (on the console the page runs from); Settings lists it too."""
+    if message not in _warned:
+        _warned.add(message)
+        print(f"PhotonLog: {message} (left out until it's fixed)", file=sys.stderr)
+
+
+def _read_mine() -> tuple[dict, str]:
+    """telescopes.yaml's profiles by model as written there, and why the file couldn't be read ("" if it could)."""
     global _mine_cache
     try:
         mtime = TELESCOPES_PATH.stat().st_mtime
     except OSError:
-        return {}
+        return {}, ""
     if _mine_cache is None or _mine_cache[0] != mtime:
-        data = yaml.safe_load(TELESCOPES_PATH.read_text(encoding="utf-8")) or {}
-        _mine_cache = (mtime, dict(data.get("telescopes") or {}))
-    return dict(_mine_cache[1])
+        try:
+            data = yaml.safe_load(TELESCOPES_PATH.read_text(encoding="utf-8")) or {}
+            got = data.get("telescopes") if isinstance(data, dict) else None
+            if got is not None and not isinstance(got, dict):
+                raise ValueError("telescopes: should list each scope by its model")
+            _mine_cache = (mtime, dict(got or {}), "")
+        except (yaml.YAMLError, ValueError, OSError) as err:
+            _mine_cache = (mtime, {}, f"config/telescopes.yaml can't be read: {str(err).splitlines()[0]}")
+    return dict(_mine_cache[1]), _mine_cache[2]
 
 
-def profiles(cfg: dict | None = None, mine: dict | None = None) -> dict[str, Telescope]:
-    """Every profile by model: the built-in ones with telescopes.yaml's (`mine`) and library.yaml's telescope_names
-    over them."""
-    cfg = _read_config() if cfg is None else cfg
-    mine = read_mine() if mine is None else mine
-    names = cfg.get("telescope_names") or {}
-    out = {m: replace(t, name=str(names.get(m, t.name))) for m, t in BUILTIN.items()}
-    for model, given in mine.items():
-        model, given = str(model), given or {}
-        model = next((m for m in out if _key(m) == _key(model)), model)    # "Dwarf 3:" changes DWARF 3
-        unknown = set(given) - set(_FIELDS)
-        if unknown:
-            raise ValueError(f"{model} in config/telescopes.yaml has {', '.join(sorted(unknown))}; "
-                             f"a profile has {', '.join(_FIELDS)}")
-        base = out.get(model)
-        if base is not None:
-            base = replace(base, maker="") if base.maker and set(given) & {"focal_mm", "pixel_um", "sensor_px"} else base
-        if base is None:
-            missing = [f for f in _NEEDED if f not in given]
-            if missing:
-                raise ValueError(f"{model} in config/telescopes.yaml needs {', '.join(missing)}")
-            base = Telescope(model, str(names.get(model, model)), 0, 0, 0, (0, 0))
-        fields = {k: v for k, v in given.items() if v is not None}
+def read_mine() -> dict:
+    """telescopes.yaml's profiles, by model as written there ({} without the file, or if it can't be read);
+    read again when it changes."""
+    return _read_mine()[0]
+
+
+def _profile(model: str, given, base: Telescope | None, names: dict) -> Telescope:
+    """One telescopes.yaml entry over its built-in profile (`base`, if any); ValueError says what is wrong with it."""
+    if given is None:
+        given = {}
+    if not isinstance(given, dict):
+        raise ValueError(f"{model} in config/telescopes.yaml should give its fields, such as {{focal_mm: 480}}")
+    unknown = set(given) - set(_FIELDS)
+    if unknown:
+        raise ValueError(f"{model} in config/telescopes.yaml has {', '.join(sorted(map(str, unknown)))}; "
+                         f"a profile has {', '.join(_FIELDS)}")
+    if base is not None:
+        base = replace(base, maker="") if base.maker and set(given) & {"focal_mm", "pixel_um", "sensor_px"} else base
+    else:
+        missing = [f for f in _NEEDED if given.get(f) is None]
+        if missing:
+            raise ValueError(f"{model} in config/telescopes.yaml needs {', '.join(missing)}")
+        base = Telescope(model, str(names.get(model, model)), 0, 0, 0, (0, 0))
+    fields = {k: v for k, v in given.items() if v is not None}
+    try:
         for k in ("sensor_px", "wide_sensor_px"):
             if k in fields:
+                if not isinstance(fields[k], (list, tuple)) or len(fields[k]) != 2:
+                    raise ValueError
                 fields[k] = tuple(sorted(int(v) for v in fields[k]))
         for k in ("aperture_mm", "focal_mm", "pixel_um", "wide_focal_mm", "wide_pixel_um"):
             if k in fields:
                 fields[k] = float(fields[k])
-        out[model] = replace(base, **fields)
-    return out
+    except (TypeError, ValueError):
+        raise ValueError(f"{model} in config/telescopes.yaml: its sizes must be numbers, and a sensor two of them "
+                         "([1080, 1920])") from None
+    if "name" in fields:
+        fields["name"] = str(fields["name"])
+    t = replace(base, **fields)
+    if min(t.focal_mm, t.pixel_um) <= 0:
+        raise ValueError(f"{model} in config/telescopes.yaml: its focal_mm and pixel_um must be more than 0")
+    return t
+
+
+def _build(cfg: dict | None, mine: dict | None) -> tuple[dict[str, Telescope], dict[str, str]]:
+    cfg = _read_config() if cfg is None else cfg
+    unread = ""
+    if mine is None:
+        mine, unread = _read_mine()
+    names = cfg.get("telescope_names") or {}
+    out = {m: replace(t, name=str(names.get(m, t.name))) for m, t in BUILTIN.items()}
+    bad = {"": unread} if unread else {}
+    for model, given in mine.items():
+        model = next((m for m in out if _key(m) == _key(str(model))), str(model))    # "Dwarf 3:" changes DWARF 3
+        try:
+            out[model] = _profile(model, given, out.get(model), names)
+        except ValueError as err:
+            bad[model] = str(err)
+    for message in bad.values():
+        _warn(message)
+    return out, bad
+
+
+def profiles(cfg: dict | None = None, mine: dict | None = None) -> dict[str, Telescope]:
+    """Every profile by model: the built-in ones with telescopes.yaml's (`mine`) and library.yaml's telescope_names
+    over them. A telescopes.yaml entry that can't be used (a misspelled field, a missing size) is left out, with a
+    warning, so one typo doesn't stop the library; problems() says what is wrong, for Settings."""
+    return _build(cfg, mine)[0]
+
+
+def problems(cfg: dict | None = None, mine: dict | None = None) -> dict[str, str]:
+    """The telescopes.yaml entries profiles() leaves out, by model, with what is wrong ("" for the whole file)."""
+    return _build(cfg, mine)[1]
 
 
 def find(name_or_model: str | None, cfg: dict | None = None) -> Telescope | None:

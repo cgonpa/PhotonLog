@@ -45,8 +45,8 @@ SIRIL_PLACES = (
     "/usr/bin/siril-cli",
     "/usr/local/bin/siril-cli",
 )
-# The focal lengths and pixels tried come from the telescope profiles (core/telescopes.py, telescopes: in
-# config/library.yaml): the default telescope's first, then each other's (the S30 Pro's 160 mm after the S50 Pro's 260).
+# The focal lengths and pixels tried come from the telescope profiles (core/telescopes.py, with your own in
+# config/telescopes.yaml): the default telescope's first, then each other's (the S30 Pro's 160 mm after the S50 Pro's 260).
 DRIZZLE = {"native": 1, "drizzle 2×": 2, "drizzle 3×": 3}
 
 # Siril's annotation catalogues (share/siril/catalogue/*.csv), in the order an object is named by
