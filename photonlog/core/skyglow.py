@@ -2,8 +2,12 @@
 
 A Bortle number typed for a site in config/locations.yaml always wins. A site without one gets Clear Outside's
 best guess (https://clearoutside.com, First Light Optics: an estimate from satellite light-pollution data, with its
-sky quality in mag/arcsec²), fetched once and kept in cache/skyglow.json. `bortle_lookup: false` in
-config/library.yaml turns the lookup off (sites without a number then have none).
+sky quality in mag/arcsec²), fetched once and kept in cache/skyglow.json.
+
+Looking a spot up sends its position to clearoutside.com, so it happens only when asked: Settings' "Look up online"
+button, or `bortle_lookup: true` in config/library.yaml (off by default), which then looks up the sites you have
+named, never places the scan found that are no site yet. A lookup that fails is remembered and not tried again for
+RETRY_FAILED_DAYS, unless you press the button.
 """
 
 from __future__ import annotations
@@ -11,13 +15,16 @@ from __future__ import annotations
 import html
 import json
 import re
+import time
 import urllib.request
 
-from .paths import CACHE_DIR
+from .paths import CACHE_DIR, CONFIG_DIR
 
 SOURCE = "Clear Outside"
 CACHE_PATH = CACHE_DIR / "skyglow.json"
 _URL = "https://clearoutside.com/forecast/{lat:.2f}/{lon:.2f}"
+TIMEOUT = 6                     # seconds; a slow or captive network must not hold up Settings or a scan
+RETRY_FAILED_DAYS = 7
 _SKY_RE = re.compile(r"Est\. Sky Quality:.*?([\d.]+)\D*?Magnitude.*?Class\s*(\d)\D*?Bortle", re.S)
 
 
@@ -32,22 +39,28 @@ def _load() -> dict:
         return {}
 
 
+def _save(data: dict) -> None:
+    CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    CACHE_PATH.write_text(json.dumps(data, indent=1), encoding="utf-8")
+
+
 def enabled(cfg: dict | None = None) -> bool:
-    """bortle_lookup in config/library.yaml (on unless it says false)."""
+    """bortle_lookup in config/library.yaml (off unless it says true)."""
     if cfg is None:
         import yaml
 
-        path = CACHE_DIR.parent / "config" / "library.yaml"
+        path = CONFIG_DIR / "library.yaml"
         try:
             cfg = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
         except (OSError, ValueError):
             cfg = {}
-    return bool(cfg.get("bortle_lookup", True))
+    return bool(cfg.get("bortle_lookup", False))
 
 
 def cached(lat: float, lon: float) -> dict | None:
-    """The estimate already looked up for this spot, without going online."""
-    return _load().get(_key(lat, lon))
+    """The estimate already looked up for this spot, without going online (None if it never was, or failed)."""
+    hit = _load().get(_key(lat, lon))
+    return hit if hit and "bortle" in hit else None
 
 
 def parse(page: str) -> dict | None:
@@ -59,34 +72,40 @@ def parse(page: str) -> dict | None:
     return {"bortle": bortle, "sqm": float(m[1])} if 1 <= bortle <= 9 else None
 
 
-def lookup(lat: float, lon: float, timeout: float = 20) -> dict | None:
+def lookup(lat: float, lon: float, timeout: float = TIMEOUT, retry: bool = False) -> dict | None:
     """Clear Outside's estimate for a spot: {"bortle", "sqm", "source", "url"}, from the cache when it has it.
-    None when the site can't be reached or its page has no estimate (the site is then left without one)."""
+    None when the site can't be reached or its page has no estimate. A failure is kept ({"failed": time}) and
+    not tried again for RETRY_FAILED_DAYS, unless `retry` (the user pressed "Look up online")."""
     if (hit := cached(lat, lon)) is not None:
         return hit
+    data = _load()
+    failed = (data.get(_key(lat, lon)) or {}).get("failed")
+    if failed and not retry and time.time() - failed < RETRY_FAILED_DAYS * 86400:
+        return None
     url = _URL.format(lat=float(lat), lon=float(lon))
     try:
         req = urllib.request.Request(url, headers={"User-Agent": "photonlog"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             found = parse(r.read().decode("utf-8", "replace"))
     except Exception:  # noqa: BLE001 - offline, or the page changed: no guess, never a failed scan
-        return None
+        found = None
+    data = _load()
     if found is None:
+        data[_key(lat, lon)] = {"failed": time.time()}
+        _save(data)
         return None
     found.update(source=SOURCE, url=url)
-    data = _load()
     data[_key(lat, lon)] = found
-    CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    CACHE_PATH.write_text(json.dumps(data, indent=1), encoding="utf-8")
+    _save(data)
     return found
 
 
 def bortle_for(site: dict, cfg: dict | None = None, online: bool = True) -> tuple[int | None, str]:
     """A site's Bortle number and where it came from: ("6", "typed") as config/locations.yaml says it, else
-    Clear Outside's estimate (looked up when `online`, else only if already cached), else (None, "")."""
+    Clear Outside's estimate (from the cache; looked up only when `online` and bortle_lookup is on), else (None, "")."""
     if site.get("bortle") not in (None, ""):
         return int(site["bortle"]), "typed"
-    if not enabled(cfg) or site.get("lat") is None or site.get("lon") is None:
+    if site.get("lat") is None or site.get("lon") is None:
         return None, ""
-    est = lookup(site["lat"], site["lon"]) if online else cached(site["lat"], site["lon"])
+    est = lookup(site["lat"], site["lon"]) if online and enabled(cfg) else cached(site["lat"], site["lon"])
     return (est["bortle"], f"{SOURCE} estimate, SQM {est['sqm']:.2f}") if est else (None, "")

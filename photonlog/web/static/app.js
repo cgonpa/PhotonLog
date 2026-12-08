@@ -4151,7 +4151,7 @@ ${p.terms}`;            // what a card or a post would have to carry
       ? `${page} estimates Bortle ${e.bortle} here (sky quality ${e.sqm} mag/arcsec²); type your own to change it.`
       : `Your own number; ${page} estimates ${e.bortle} here.`;
     const btn = r.looking ? `<span>Looking up…</span>`
-      : `<button class="link-btn" type="button" data-su-bortle="${i}">${e ? "Use Clear Outside's estimate" : "Look up online"}</button>`;
+      : `<button class="link-btn" type="button" data-su-bortle="${i}"${e ? "" : ` title="Sends this site's position to clearoutside.com"`}>${e ? "Use Clear Outside's estimate" : "Look up online"}</button>`;
     const showBtn = !e || String(r.bortle) !== String(e.bortle);
     return `<p class="su-bortle-note">${said || "Type the Bortle number, or look it up on Clear Outside."} ${showBtn ? btn : ""}${r.bortleErr ? ` <span class="bad">${esc(r.bortleErr)}</span>` : ""}</p>`;
   }
@@ -4194,7 +4194,7 @@ ${p.terms}`;            // what a card or a post would have to carry
           ${s.processed.map((p, i) => folder(p, `data-su-proc="${i}"`, "Pick a folder of processed images", i + 1) + folderNote(p, false)).join("")}
           <div><button class="ghost-btn" type="button" data-su-addproc>+ Add a folder</button></div></section>
         <section class="pc-sec"><h4>3 · Where you observe</h4>
-          <p class="pc-hint">Your Seestar writes its GPS position into every file, so the places it has been are listed here: name each one to make it a site. The name is only for you; the cards print the <b>region</b> (a broad place such as "Bavaria, Germany", never the name or the position) and the <b>Bortle</b> number, how dark the sky is, from 1 (darkest) to 9 (inner city); a site without one is filled in with Clear Outside's estimate for the spot, which you can change. A night counts for a site within ${esc(String(s.radius))} km of it.</p>
+          <p class="pc-hint">Your Seestar writes its GPS position into every file, so the places it has been are listed here: name each one to make it a site. The name is only for you; the cards print the <b>region</b> (a broad place such as "Bavaria, Germany", never the name or the position) and the <b>Bortle</b> number, how dark the sky is, from 1 (darkest) to 9 (inner city). Don't know it? <b>Look up online</b> under a site asks Clear Outside for its estimate; this sends that site's position to clearoutside.com, and only when you press it. A night counts for a site within ${esc(String(s.radius))} km of it.</p>
           ${s.sites.length ? `<div class="su-sites">${s.sites.map(site).join("")}</div>` : ""}
           ${!s.sites.some((r) => !r.key) ? `<p class="pc-hint">${s.scanned ? "Every place your Seestar has been is a site already." : "Once your Seestar's folder is set and scanned, the places it has been show up here to name."}</p>` : ""}
           <p class="pc-hint">Time zone: <b>${esc(s.timezone)}</b> (this computer's).</p></section>

@@ -40,7 +40,7 @@ DEFAULTS = {
     "night_cutoff_hour": 9,
     "site_radius_km": 10,
     "telescope_names": {},
-    "bortle_lookup": True,
+    "bortle_lookup": False,
     "filter_names": {},
     "default_telescope": None,
     "targets": {},

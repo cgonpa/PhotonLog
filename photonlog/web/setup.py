@@ -87,8 +87,10 @@ def sites_state(cfg: dict | None = None) -> list[dict]:
     for r in found:     # a new place sits where its nights were, not where the first one was
         pts = r.pop("points")
         r["lat"], r["lon"] = (round(sum(p[i] for p in pts) / len(pts), 3) for i in (0, 1))
-    for r in rows + found:      # a site without a Bortle number shows Clear Outside's best guess, to keep or change
-        r["bortle"], r["bortle_source"] = skyglow.bortle_for(r, cfg)
+    # a site without a Bortle number shows Clear Outside's estimate if it was looked up before; opening Settings
+    # never goes online (the places in `found` may be ones the user never wants to name)
+    for r in rows + found:
+        r["bortle"], r["bortle_source"] = skyglow.bortle_for(r, cfg, online=False)
         r["estimate"] = skyglow.cached(r["lat"], r["lon"])      # what Clear Outside says, beside your own number
     return [{**r, "nights": len(r["nights"])} for r in rows + found]
 
@@ -274,7 +276,7 @@ def bortle(lat: str, lon: str) -> dict:
         lat_f, lon_f = float(lat), float(lon)
     except ValueError:
         raise ValueError("Give the site its latitude and longitude first.") from None
-    est = skyglow.lookup(lat_f, lon_f)
+    est = skyglow.lookup(lat_f, lon_f, retry=True)       # the user asked: try again even after a failure
     if est is None:
         raise ValueError("Clear Outside couldn't be reached or has no estimate for this spot: type the number.")
     return {"ok": True, "estimate": est}
@@ -300,8 +302,8 @@ def save(body: dict) -> dict:
         if bortle in (None, "") and row.get("lat") not in (None, "") and row.get("lon") not in (None, ""):
             bortle = skyglow.bortle_for({"lat": row["lat"], "lon": row["lon"]})[0]
         if bortle in (None, ""):
-            raise ValueError(f"Give {name} its Bortle number (1 = darkest sky, 9 = inner city): "
-                             "Clear Outside's estimate could not be looked up.")
+            raise ValueError(f"Give {name} its Bortle number (1 = darkest sky, 9 = inner city), "
+                             "or press “Look up online” for Clear Outside's estimate.")
         bortle = int(bortle)
         if not 1 <= bortle <= 9:
             raise ValueError(f"{name}: the Bortle number goes from 1 to 9.")
