@@ -51,6 +51,14 @@
     set(k, v) { try { localStorage.setItem("explorer." + k, v); } catch { /* private window */ } },
   };
   state.view = VIEWS.includes(store.get("view")) ? store.get("view") : "targets";
+  // the sidebar's Year, Object type, Location and Filter lists fold to their heading (and the choice made in it)
+  const folded = new Set((store.get("folded") || "").split(",").filter(Boolean));
+  const applyFolds = () => document.querySelectorAll("[data-fold-section]").forEach((sec) => {
+    const on = folded.has(sec.dataset.foldSection);
+    sec.classList.toggle("folded", on);
+    sec.querySelector("[data-fold]").setAttribute("aria-expanded", String(!on));
+  });
+  applyFolds();
   const shownCrop = (t) => t.crop?.visibility === "show";
   const listed = (t) => !t.crop || shownCrop(t);     // hidden crops only live in the Universe view
   state.sort = store.get("sort") || "hours";
@@ -3888,6 +3896,14 @@ ${p.terms}`;            // what a card or a post would have to carry
     const shot = e.target.closest("[data-pc-shot]");
     if (shot && pc) { e.preventDefault(); openRendered(shot); return; }
     if (e.target.closest("#poster")) return;
+    const fold = e.target.closest("[data-fold]");
+    if (fold) {
+      const k = fold.dataset.fold;
+      if (!folded.delete(k)) folded.add(k);
+      store.set("folded", [...folded].join(","));
+      applyFolds();
+      return;
+    }
     const facet = e.target.closest("[data-facet]");
     if (facet) { state[facet.dataset.facet] = facet.dataset.value; render(); return; }
     const tab = e.target.closest(".view-tab");
