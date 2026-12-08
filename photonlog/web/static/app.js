@@ -4174,7 +4174,7 @@ ${p.terms}`;            // what a card or a post would have to carry
       <div class="su-body">
         ${s.msg ? `<p class="su-msg">${esc(s.msg)}</p>` : ""}
         <section class="pc-sec"><h4>1 · Your telescope's folder</h4>
-          <p class="pc-hint">The folder you copy off the scope, as it is. A Seestar's has <code>M 31</code>, <code>M 31_sub</code> and so on inside; a Dwarf's is its <code>Astronomy</code> folder, with <code>DWARF_RAW_…</code> folders inside.</p>
+          <p class="pc-hint">The folder you copy off the scope, as it is: a Seestar's (with <code>M 31</code>, <code>M 31_sub</code> and so on inside) or a Dwarf's <code>Astronomy</code> folder.</p>
           ${folder(s.raw, 'data-su-raw', "Pick the folder you copy off your telescope")}
           ${folderNote(s.raw, true)}</section>
         <section class="pc-sec"><h4>2 · Your processed images</h4>
@@ -4182,7 +4182,8 @@ ${p.terms}`;            // what a card or a post would have to carry
           ${s.processed.map((p, i) => folder(p, `data-su-proc="${i}"`, "Pick a folder of processed images", i + 1) + folderNote(p, false)).join("")}
           <div><button class="ghost-btn" type="button" data-su-addproc>+ Add a folder</button></div></section>
         <section class="pc-sec"><h4>3 · Where you observe</h4>
-          <p class="pc-hint">A Seestar writes its GPS position into every file, so the places it has been are listed here: name each one to make it a site. A Dwarf doesn't, so add the places you observe from by hand, with their latitude and longitude (a map app shows them for a spot). The name is only for you; the cards print the <b>region</b> (a broad place such as "Bavaria, Germany", never the name or the position) and the <b>Bortle</b> number, how dark the sky is, from 1 (darkest) to 9 (inner city). A night counts for a site within ${esc(String(s.radius))} km of it.</p>
+          <p class="pc-hint">A Seestar writes its GPS position into every file, so the places it has been are listed here: name each one to make it a site. The name is only for you; the cards print the <b>region</b> (a broad place such as "Bavaria, Germany", never the name or the position) and the <b>Bortle</b> number, how dark the sky is, from 1 (darkest) to 9 (inner city). A night counts for a site within ${esc(String(s.radius))} km of it.</p>
+          <p class="pc-hint">No GPS in your files (a Dwarf)? Add the site by hand, with its latitude and longitude.</p>
           ${s.sites.length ? `<div class="su-sites">${s.sites.map(site).join("")}</div>` : ""}
           ${!s.sites.some((r) => !r.key) ? `<p class="pc-hint">${s.scanned ? "Every place your telescope's files give is a site already." : "Once your folder is set and scanned, the places a Seestar has been show up here to name."}</p>` : ""}
           <div><button class="ghost-btn" type="button" data-su-addsite>+ Add a site</button></div>
