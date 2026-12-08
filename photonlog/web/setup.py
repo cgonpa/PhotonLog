@@ -89,6 +89,7 @@ def sites_state(cfg: dict | None = None) -> list[dict]:
         r["lat"], r["lon"] = (round(sum(p[i] for p in pts) / len(pts), 3) for i in (0, 1))
     for r in rows + found:      # a site without a Bortle number shows Clear Outside's best guess, to keep or change
         r["bortle"], r["bortle_source"] = skyglow.bortle_for(r, cfg)
+        r["estimate"] = skyglow.cached(r["lat"], r["lon"])      # what Clear Outside says, beside your own number
     return [{**r, "nights": len(r["nights"])} for r in rows + found]
 
 
@@ -265,6 +266,18 @@ def _slug(name: str, taken: set[str]) -> str:
     while key in taken:
         key, i = f"{base}_{i}", i + 1
     return key
+
+
+def bortle(lat: str, lon: str) -> dict:
+    """Clear Outside's Bortle estimate for a spot, looked up when Settings' "Look up online" asks for it."""
+    try:
+        lat_f, lon_f = float(lat), float(lon)
+    except ValueError:
+        raise ValueError("Give the site its latitude and longitude first.") from None
+    est = skyglow.lookup(lat_f, lon_f)
+    if est is None:
+        raise ValueError("Clear Outside couldn't be reached or has no estimate for this spot: type the number.")
+    return {"ok": True, "estimate": est}
 
 
 def save(body: dict) -> dict:
