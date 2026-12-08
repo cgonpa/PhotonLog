@@ -75,10 +75,10 @@ card_designs: [classic]
 # Targets that are not in data/objects.json, or that you want to name differently.
 # Keys are matched like folder names (case, spaces and punctuation ignored).
 # category is one of: Galaxy, Emission Nebula, Reflection Nebula, Planetary Nebula, Dark Nebula,
-# Supernova Remnant, Star Cluster, Star, Solar System, Other.
+# Supernova Remnant, Star Cluster, Star, Solar System, Satellite, Wide Field, Other.
 targets:
   Alkaid:   {name: Alkaid, category: Star, detail: Star}
-  MilkyWay: {name: Milky Way, category: Other, detail: Wide-angle camera}
+  MilkyWay: {name: Milky Way, category: Wide Field, detail: Wide field}
   NGC 2419: {name: Intergalactic Wanderer, category: Star Cluster, detail: Globular cluster}
   NGC 457:  {name: Owl Cluster, category: Star Cluster, detail: Open cluster}
   Lunar:    {name: Moon, category: Solar System, detail: Moon}
