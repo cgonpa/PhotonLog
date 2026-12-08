@@ -4070,8 +4070,8 @@ ${p.terms}`;            // what a card or a post would have to carry
   });
 
   // ---------- Settings (web/setup.py) ----------
-  // Where the files are, the observing sites, the Instagram name: what config/library.yaml and locations.yaml
-  // say, changed here and written only by Save, which scans again. Opens by itself when the Seestar folder
+  // Where the files are, the observing sites, the telescopes, the Instagram name: what config/library.yaml,
+  // locations.yaml and telescopes.yaml say, changed here and written only by Save, which scans again. Opens by itself when the Seestar folder
   // isn't found (a first start); the sites to name come from the GPS positions the last scan found.
   let su = null;      // the open settings screen
 
@@ -4082,6 +4082,13 @@ ${p.terms}`;            // what a card or a post would have to carry
       first, msg, busy: "", scanned: st.scanned, radius: st.site_radius_km,
       raw: { ...st.raw_dir }, processed: st.processed_dirs.map((p) => ({ ...p })), handle: st.handle,
       sites: st.sites.map((s) => ({ ...s, bortle: s.bortle ?? "", remove: false })),
+      // the telescopes the last scan found; an unknown one gets empty fields to give it a profile
+      // (one telescopes.yaml gives but PhotonLog can't use keeps what was readable, and says what is wrong)
+      scopes: (st.telescopes || []).map((t) => (t.known ? { ...t } : {
+        ...t, aperture_mm: t.aperture_mm ?? "", focal_mm: t.focal_mm ?? "", pixel_um: t.pixel_um ?? "",
+        sensor_w: t.sensor_px?.[0] ?? "", sensor_h: t.sensor_px?.[1] ?? "", remove: false })),
+      builtin: st.builtin_telescopes || [],
+      choices: st.telescope_choices || [], main: st.main_telescope || "",
       // the PC's own time zone, which the altitude charts and the nights' dates use
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || st.timezone,
     };
@@ -4105,9 +4112,44 @@ ${p.terms}`;            // what a card or a post would have to carry
     return `<p class="su-note ${raw && f.check.startsWith("No ") ? "bad" : "good"}">${raw && f.check.startsWith("No ") ? "!" : "✓"} ${esc(f.path)}${raw && f.check ? ` · ${esc(f.check)}` : ""}</p>`;
   }
 
+  const num = (v) => (v === null || v === undefined || v === "" ? "" : String(+(+v).toFixed(2)));
+  function scopeRow(t, i, s) {
+    const nights = [t.nights && `${t.nights} night${t.nights === 1 ? "" : "s"}`,
+      t.wide_nights && `${t.wide_nights} wide-angle`].filter(Boolean).join(", ") || "no nights yet";
+    if (t.known) {
+      const main = s.many && t.name === s.main ? `<span class="su-tag">main</span>` : "";
+      const optics = `${num(t.aperture_mm)} mm · ${num(t.focal_mm)} mm focal · ${num(t.pixel_um)} µm · ${t.sensor_px.join(" × ")} px`
+        + (t.wide ? ` · wide ${num(t.wide.focal_mm)} mm` : "");
+      return `<details class="su-scope"><summary>${main}<b>${esc(t.name)}</b><span class="su-scope-meta">${esc(t.source)} · ${esc(nights)}</span><span class="su-more">optics</span></summary>
+        <div class="su-scope-optics">${esc(optics)}</div></details>`;
+    }
+    const problem = t.error ? `<p class="su-note bad">✗ ${esc(t.error)}</p>` : "";
+    if (t.file_error) return `<div class="su-scope new">${problem}</div>`;
+    if (t.remove) return `<div class="su-scope new off"><div class="su-scope-line"><b>${esc(t.model)}</b><span class="su-scope-meta">taken out of telescopes.yaml when you save</span></div></div>`;
+    const field = (k, label, ph, step = "any") => `<label class="su-num"><span>${label}</span><input type="number" min="0" step="${step}" data-su-scope="${i}" data-k="${k}" value="${esc(t[k])}" placeholder="${ph}"></label>`;
+    const head = t.added
+      ? `<div class="su-scope-line"><input type="text" data-su-scope="${i}" data-k="model" value="${esc(t.model)}" placeholder="Model, as its files name it (e.g. RedCat51)" aria-label="Telescope model" spellcheck="false">
+          <button class="ghost-btn" type="button" data-su-unscope="${i}">Remove</button></div>`
+      : t.error ? `<div class="su-scope-line"><b>${esc(t.model)}</b><span class="su-scope-meta">in telescopes.yaml, left out · ${esc(nights)}</span>
+          <button class="ghost-btn" type="button" data-su-dropscope="${i}">Remove</button></div>`
+      : `<div class="su-scope-line"><b>${esc(t.model)}</b><span class="su-scope-meta">no optics yet · ${esc(nights)}</span>
+          ${t.open ? "" : `<button class="ghost-btn" type="button" data-su-openscope="${i}">Add its optics</button>`}</div>`;
+    const form = t.added || t.error || t.open ? `<div class="su-scope-form">
+          <input type="text" data-su-scope="${i}" data-k="name" value="${esc(t.name)}" placeholder="Name on pages and cards" aria-label="Telescope name">
+          ${field("aperture_mm", "Lens mm", "80")}${field("focal_mm", "Focal mm", "480")}${field("pixel_um", "Pixel µm", "3.76")}
+          ${field("sensor_w", "Sensor px", "6248", "1")}<span class="su-x">×</span>${field("sensor_h", "", "4176", "1")}
+        </div>` : "";
+    return `<div class="su-scope new">${head}${problem}${form}</div>`;
+  }
+
   function renderSetup() {
     if (!su) return;
     const s = su;
+    // with more than one telescope in your files you pick the main one; with one, it is the main one
+    const used = s.scopes.filter((t) => t.known && t.nights + t.wide_nights > 0);
+    s.many = used.length > 1;
+    if (used.length === 1) s.main = used[0].name;
+    if (!s.choices.includes(s.main)) s.choices = [...s.choices, s.main];
     const folder = (f, attrs, browseTitle, removable) => `<div class="su-folder">
         <input type="text" ${attrs} value="${esc(f.text)}" spellcheck="false" placeholder="C:\\…">
         <button class="ghost-btn" type="button" data-su-browse="${esc(browseTitle)}" ${attrs}>Browse…</button>
@@ -4141,7 +4183,14 @@ ${p.terms}`;            // what a card or a post would have to carry
           ${s.sites.length ? `<div class="su-sites">${s.sites.map(site).join("")}</div>` : ""}
           ${!s.sites.some((r) => !r.key) ? `<p class="pc-hint">${s.scanned ? "Every place your Seestar has been is a site already." : "Once your Seestar's folder is set and scanned, the places it has been show up here to name."}</p>` : ""}
           <p class="pc-hint">Time zone: <b>${esc(s.timezone)}</b> (this computer's).</p></section>
-        <section class="pc-sec"><h4>4 · Your Instagram name <small>optional</small></h4>
+        <section class="pc-sec"><h4>4 · Your telescopes</h4>
+          <p class="pc-hint">The telescopes your files name, and the optics used for plate solving and the cards. Click one to see them.</p>
+          ${s.scopes.length ? `<div class="su-scopes">${s.scopes.map((t, i) => scopeRow(t, i, s)).join("")}</div>`
+            : `<p class="pc-hint">${s.scanned ? "The last scan found no telescope named in your files." : "Once your folder is scanned, the telescopes your files name show up here."}</p>`}
+          ${s.many ? `<label class="pc-field su-main"><span class="pc-k">Main telescope, named at the top of the page</span>
+            <select data-su-main>${s.choices.map((n) => `<option${n === s.main ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
+          <div><button class="link-btn su-addscope" type="button" data-su-addscope>+ Add a telescope by hand</button></div></section>
+        <section class="pc-sec"><h4>5 · Your Instagram name <small>optional</small></h4>
           <label class="pc-field"><span class="pc-k">Printed faintly on your videos; leave it empty for none.</span>
             <input type="text" data-su-handle value="${esc(s.handle)}" placeholder="@yourname" spellcheck="false"></label></section>
       </div>
@@ -4164,6 +4213,11 @@ ${p.terms}`;            // what a card or a post would have to carry
       await api("api/setup", {
         raw_dir: s.raw.text, processed_dirs: s.processed.map((p) => p.text), handle: s.handle, timezone: s.timezone,
         sites: s.sites.map(({ key, name, region, bortle, lat, lon, remove }) => ({ key, name, region, bortle, lat, lon, remove })),
+        main_telescope: s.main,
+        telescopes: s.scopes.filter((t) => !t.known && !t.file_error).map((t) => ({
+          model: t.model, remove: t.remove, name: t.name, aperture_mm: t.aperture_mm, focal_mm: t.focal_mm, pixel_um: t.pixel_um,
+          sensor_px: t.sensor_w === "" && t.sensor_h === "" ? null : [t.sensor_w, t.sensor_h],
+        })),
       });
     } catch (err) {
       if (su !== s) return;
@@ -4198,6 +4252,17 @@ ${p.terms}`;            // what a card or a post would have to carry
       return;
     }
     if (e.target.closest("[data-su-addproc]")) { su.processed.push({ text: "", path: "", found: false }); renderSetup(); return; }
+    if (e.target.closest("[data-su-addscope]")) {
+      su.scopes.push({ model: "", name: "", known: false, added: true, nights: 0, wide_nights: 0, aperture_mm: "", focal_mm: "", pixel_um: "", sensor_w: "", sensor_h: "" });
+      renderSetup();
+      return;
+    }
+    const drop = e.target.closest("[data-su-dropscope]");
+    if (drop) { su.scopes[+drop.dataset.suDropscope].remove = true; renderSetup(); return; }
+    const opn = e.target.closest("[data-su-openscope]");
+    if (opn) { su.scopes[+opn.dataset.suOpenscope].open = true; renderSetup(); return; }
+    const unscope = e.target.closest("[data-su-unscope]");
+    if (unscope) { su.scopes.splice(+unscope.dataset.suUnscope, 1); renderSetup(); return; }
     const un = e.target.closest("[data-su-unproc]");
     if (un) { su.processed.splice(+un.dataset.suUnproc, 1); renderSetup(); return; }
     if (e.target.closest("[data-su-save]") && !su.busy) saveSetup();
@@ -4209,6 +4274,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (el.matches("[data-su-raw]")) su.raw.text = el.value;
     else if (el.matches("[data-su-proc]")) su.processed[+el.dataset.suProc].text = el.value;
     else if (el.matches("[data-su-handle]")) su.handle = el.value;
+    else if (el.matches("[data-su-main]")) su.main = el.value;
+    else if (el.matches("[data-su-scope]")) su.scopes[+el.dataset.suScope][el.dataset.k] = el.value;
     else if (el.matches("[data-su-site]")) {
       const r = su.sites[+el.dataset.suSite];
       r[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value;

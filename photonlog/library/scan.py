@@ -33,7 +33,7 @@ SUNMOON_RE = re.compile(r"^(?P<d>\d{4}-\d{2}-\d{2})-(?P<t>\d{6})-[A-Za-z]+[^.]*\
 # "M 31_sub", "Lunar_photo"; anything after the suffix is a note added by hand ("NGC 7331_sub_secondnight")
 FOLDER_SUFFIX_RE = re.compile(r"_(sub|photo|video)(?:_.*)?$", re.I)
 
-HEADER_KEYS = ("SITELAT", "SITELONG", "TELESCOP", "FOCALLEN", "EXPTIME", "STACKCNT", "FILTER", "RA", "DEC")
+HEADER_KEYS = ("SITELAT", "SITELONG", "TELESCOP", "CREATOR", "CAMERA", "WIDECAM", "FOCALLEN", "EXPTIME", "STACKCNT", "FILTER", "RA", "DEC")
 
 
 def norm(s: str) -> str:

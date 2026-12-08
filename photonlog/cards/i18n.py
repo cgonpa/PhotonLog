@@ -509,7 +509,7 @@ def date_range_short(first: date, last: date, lang: str = "en") -> str:
 GLASS: dict[str, dict[str, str]] = {
     "en": {
         # every card
-        "footer": "{site} · {date}", "scope_name": "Seestar S50 Pro",
+        "footer": "{site} · {date}",
         "wide_camera": "{scope} · wide-angle camera",
         # cover
         "cover_line": "{kind}, {dist} away.",
@@ -557,10 +557,10 @@ GLASS: dict[str, dict[str, str]] = {
         "frame_named": "{k} stars with a name", "frame_named_one": "1 star with a name",
         "frame_named_of": "{stars}, {k} of them with a name", "frame_named_of_one": "{stars}, one of them with a name",
         "frame_near": "{head}, the nearest {dist} away.",
-        # Seestar against Hubble or Webb
-        "compare_kicker": "Seestar vs {scope}",
+        # your telescope against Hubble or Webb
+        "compare_kicker": "{mine} vs {scope}",
         "compare_line": "The same patch of sky, star for star. {scope}'s mirror is {m} m across, {x} times the "
-                        "Seestar's {mm} mm lens.",
+                        "{mine}'s {mm} mm lens.",
         "compare_line_wide": "The same patch of sky, star for star. {scope}'s mirror is {m} m across.",
         "compare_mine": "{mine} · {mm} mm", "compare_theirs": "{scope} · {m} m mirror",
         "compare_credit": "{scope} image: {credit}",
@@ -651,7 +651,7 @@ GLASS: dict[str, dict[str, str]] = {
         "hrv_super_red": "Red supergiant", "hrv_wd": "White dwarf", "hrv_temp": "about {k} K",
     },
     "es": {
-        "footer": "{site} · {date}", "scope_name": "Seestar S50 Pro",
+        "footer": "{site} · {date}",
         "wide_camera": "{scope} · cámara gran angular",
         "cover_line": "{kind}, a {dist}.",
         "fact_size": "Años luz de ancho", "fact_size_1": "Año luz de ancho",
@@ -691,9 +691,9 @@ GLASS: dict[str, dict[str, str]] = {
         "frame_named": "{k} estrellas con nombre", "frame_named_one": "1 estrella con nombre",
         "frame_named_of": "{stars}, {k} de ellas con nombre", "frame_named_of_one": "{stars}, una de ellas con nombre",
         "frame_near": "{head}; la más cercana, a {dist}.",
-        "compare_kicker": "Seestar vs {scope}",
+        "compare_kicker": "{mine} vs {scope}",
         "compare_line": "El mismo trozo de cielo, estrella por estrella. El espejo de {scope} mide {m} m, {x} veces "
-                        "la lente de {mm} mm del Seestar.",
+                        "la lente de {mm} mm del {mine}.",
         "compare_line_wide": "El mismo trozo de cielo, estrella por estrella. El espejo de {scope} mide {m} m.",
         "compare_mine": "{mine} · {mm} mm", "compare_theirs": "{scope} · espejo de {m} m",
         "compare_credit": "Imagen de {scope}: {credit}",

@@ -31,6 +31,7 @@ from pathlib import Path
 
 import numpy as np
 
+from ..core import telescopes
 from ..core.paths import ROOT, remap
 from .scan import CATALOG_RE, norm
 
@@ -44,10 +45,9 @@ SIRIL_PLACES = (
     "/usr/bin/siril-cli",
     "/usr/local/bin/siril-cli",
 )
-SEESTAR_FOCAL_MM = 260.0            # the S50 Pro's, as its subs' FOCALLEN says (solves measure ~266)
-S30_FOCAL_MM = 160.0                # the S30 Pro's (FOCALLEN 160, solves measure ~163), tried when the S50's fails
-SEESTAR_SHORT_SIDE = 2160           # px, the S50 Pro sensor's short side before drizzle
-PIXEL_SIZES_UM = {"drizzle 2×": 1.45, "native": 2.9, "drizzle 3×": 2.9 / 3}
+# The focal lengths and pixels tried come from the telescope profiles (core/telescopes.py, with your own in
+# config/telescopes.yaml): the default telescope's first, then each other's (the S30 Pro's 160 mm after the S50 Pro's 260).
+DRIZZLE = {"native": 1, "drizzle 2×": 2, "drizzle 3×": 3}
 
 # Siril's annotation catalogues (share/siril/catalogue/*.csv), in the order an object is named by
 SIRIL_CATALOGUES = ("messier", "ngc", "ic", "sh2", "ldn")
@@ -109,12 +109,16 @@ def _siril_run(siril: Path, work: Path, script: str, timeout: float) -> tuple[bo
     return p.returncode == 0, lines
 
 
-def _scale_order(width: int, height: int, pixel_size: float | None) -> list[float]:
+def _scale_order(width: int, height: int, pixel_size: float | None,
+                 scope: telescopes.Telescope | None = None) -> list[float]:
+    """The pixel sizes to try on a picture this size from this telescope: its sensor's, drizzled 2× and 3×, the
+    likeliest first (a picture well over the sensor's short side was drizzled)."""
     if pixel_size:
         return [pixel_size]
-    drizzled = min(width, height) > 1.4 * SEESTAR_SHORT_SIDE
+    scope = scope or telescopes.default()
+    drizzled = min(width, height) > 1.4 * scope.short_side
     first = ("drizzle 2×", "native") if drizzled else ("native", "drizzle 2×")
-    return [PIXEL_SIZES_UM[k] for k in (*first, "drizzle 3×")]
+    return [scope.pixel_um / DRIZZLE[k] for k in (*first, "drizzle 3×")]
 
 
 def _siril_path(p: Path) -> str:
@@ -134,9 +138,10 @@ def solve(image: Path, ra: float | None, dec: float | None, siril: Path, pixel_s
     tried = []
     with tempfile.TemporaryDirectory(prefix="photonlog-solve-") as tmp:
         work = Path(tmp)
-        for focal, px in ((f, px) for f in (SEESTAR_FOCAL_MM, S30_FOCAL_MM)
-                          for px in _scale_order(width, height, pixel_size)):
-            scope = "" if focal == SEESTAR_FOCAL_MM else f", {focal:g} mm (S30)"
+        order = telescopes.solve_order()
+        for t, px in ((t, px) for t in order for px in _scale_order(width, height, pixel_size, t)):
+            focal = t.focal_mm
+            scope = "" if t is order[0] else f", {focal:g} mm ({t.name})"
             log(f"  solving {image.name} at {px:.3g} µm pixels{scope} …")
             script = "\n".join([
                 "requires 1.4.0",

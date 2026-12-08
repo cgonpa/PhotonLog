@@ -7,7 +7,6 @@ file only provides one row per target, per night and per version.
 from __future__ import annotations
 
 import json
-import re
 import time
 from collections import defaultdict
 from datetime import datetime
@@ -16,6 +15,7 @@ from pathlib import Path
 import yaml
 
 from ..core.paths import CACHE_DIR, CONFIG_DIR, ROOT, remap
+from ..core import telescopes
 from ..core.sky import galactic
 from .media import MediaCache
 from . import heroes, lineage
@@ -132,16 +132,19 @@ def sky_position(info: dict, nights: list[Night]) -> dict:
 WIDE_CAMERA = " · wide-angle camera"     # after the telescope's name for the Seestar's 6 mm camera (cards/render.py)
 
 
+def eyebrow(cfg: dict) -> str:
+    """The line above the title: library.yaml's eyebrow, unless it's left empty or is a telescope's name (as the
+    example's "Seestar S50 Pro" was): then the main telescope, default_telescope, as its profile names it."""
+    own = str(cfg.get("eyebrow") or "").strip()
+    if own and telescopes.find(own, cfg) is None:
+        return own
+    main = telescopes.find(cfg.get("default_telescope"), cfg)
+    return main.name if main else str(cfg.get("default_telescope") or own)
+
+
 def telescope_name(header: dict | None, cfg: dict) -> str | None:
-    raw = str((header or {}).get("TELESCOP") or "").strip()
-    if not raw:
-        return cfg.get("default_telescope")
-    model = re.sub(r"_[0-9a-fA-F]{6,}$", "", raw)       # "S50 Pro_8a9c47f8" -> "S50 Pro"
-    name = cfg["telescope_names"].get(model, model)
-    focal = (header or {}).get("FOCALLEN")
-    if focal and float(focal) < 50:                      # the Seestar's 6 mm wide-angle camera
-        name += WIDE_CAMERA
-    return name
+    """The telescope as pages and cards name it (its profile's name; telescopes.display_name)."""
+    return telescopes.display_name(header, cfg)
 
 
 def session_json(n: Night, cfg: dict, sites: dict, media: MediaCache) -> dict:
@@ -376,7 +379,7 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     data = {
         "meta": {
             "title": cfg["title"],
-            "eyebrow": cfg["eyebrow"],
+            "eyebrow": eyebrow(cfg),
             "tagline": cfg["tagline"],
             "subtitle": cfg["subtitle"] or _subtitle(sessions, sites),
             "generated": datetime.now().isoformat(timespec="seconds"),

@@ -1,0 +1,22 @@
+# Telescope profiles: each scope's optics, for plate solving, the subs' scale and the cards (lens size, the
+# wide-angle camera). This file is about your equipment, not your library: keep it when you move a library, and
+# share it in an issue to have a scope built in (it holds no paths).
+#
+# Built in: the Seestar S50 Pro, S50, S30 Pro and S30, and the Dwarf 3, Dwarf mini and Dwarf II. Add another scope
+# here, keyed by its model as the files' TELESCOP says it (serial number stripped: "S50 Pro_8a9c47f8" is
+# "S50 Pro"; case, spaces and underscores don't matter), or change any field of a built-in one: fields left out
+# keep their built-in values. A new scope needs aperture_mm, focal_mm, pixel_um and sensor_px.
+#
+#   name             as pages and cards show it (else telescope_names in library.yaml, else the model)
+#   aperture_mm      the lens or mirror across (the files' APERTURE isn't used: the Seestars' isn't in mm)
+#   focal_mm         focal length, as the files' FOCALLEN says it
+#   pixel_um         the sensor's pixel (XPIXSZ)
+#   sensor_px        the sensor in pixels, either order
+#   wide_focal_mm, wide_pixel_um, wide_sensor_px    its wide-angle camera, if it has one
+#
+# Settings shows the telescopes your files name and can add a profile for one PhotonLog doesn't know.
+#
+# Examples:
+#   S50 Pro: {focal_mm: 266}             # the focal length your plate solves measure
+#   RedCat51: {name: RedCat 51 + ASI2600MC, aperture_mm: 51, focal_mm: 250, pixel_um: 3.76, sensor_px: [6248, 4176]}
+telescopes: {}

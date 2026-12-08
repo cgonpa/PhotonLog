@@ -1,4 +1,4 @@
-"""The setup screen: where the folders are, what the observing sites are called, the Instagram name.
+"""The setup screen: where the folders are, what the observing sites are called, the telescopes, the Instagram name.
 
 It shows what config/library.yaml and config/locations.yaml say, checks the folders, and lists the places the
 Seestar was at (the GPS position it writes into its files, as the last scan found it): those within
@@ -6,6 +6,10 @@ site_radius_km of a site are that site's nights, the rest are offered as new sit
 until the page's Save: then raw_dir, processed_dirs and handle are replaced in library.yaml (its comments and
 other settings kept) and locations.yaml is written again from the sites kept (fields the screen doesn't show,
 such as min_alt or region, kept as they were).
+
+The telescopes are the ones the last scan's sessions name, each with the profile PhotonLog uses for it
+(core/telescopes.py: built in, or config/telescopes.yaml's). One it has no profile for can be given one here:
+Save adds it to telescopes.yaml, written whole (its header comment kept), as locations.yaml is.
 """
 from __future__ import annotations
 
@@ -17,8 +21,9 @@ from pathlib import Path
 
 import yaml
 
+from ..core import telescopes
 from ..core.platform import TRASH
-from ..library.build import CONFIG_PATH, DATA_PATH, LOCATIONS_PATH, _resolve, load_config
+from ..library.build import CONFIG_PATH, DATA_PATH, LOCATIONS_PATH, WIDE_CAMERA, _resolve, load_config
 from ..library.scan import distance_km
 
 PICK_FOLDER = """
@@ -85,6 +90,119 @@ def sites_state(cfg: dict | None = None) -> list[dict]:
     return [{**r, "nights": len(r["nights"])} for r in rows + found]
 
 
+_PROFILE_KEYS = ("aperture_mm", "focal_mm", "pixel_um", "sensor_px")
+
+
+def _profile_row(t: telescopes.Telescope, mine: dict) -> dict:
+    yours = any(telescopes._key(m) == telescopes._key(t.model) for m in mine)
+    return {"model": t.model, "name": t.name, "known": True,
+            "source": ("yours" if t.model not in telescopes.BUILTIN else "built in, changed in telescopes.yaml")
+            if yours else "built in",
+            "aperture_mm": t.aperture_mm, "focal_mm": t.focal_mm, "pixel_um": t.pixel_um, "sensor_px": list(t.sensor_px),
+            "wide": t.has_wide and {"focal_mm": t.wide_focal_mm, "pixel_um": t.wide_pixel_um}}
+
+
+def telescopes_state(cfg: dict | None = None) -> list[dict]:
+    """The telescopes the last scan's sessions name, with their nights and the profile each one gets; one with no
+    profile is `known: False` (its model as the files name it, to give one); then telescopes.yaml's own profiles
+    that no session names yet."""
+    cfg = cfg or load_config()
+    mine = telescopes.read_mine()
+    every = telescopes.profiles(cfg, mine)
+    by_name = {str(v): str(k) for k, v in (cfg.get("telescope_names") or {}).items()}   # a name back to its model
+    rows: dict[str, dict] = {}
+    for s in _sessions():
+        seen = str(s.get("telescope") or "").strip()
+        if not seen:
+            continue
+        wide = seen.endswith(WIDE_CAMERA)
+        base = seen[:-len(WIDE_CAMERA)] if wide else seen
+        t = telescopes.find(base, cfg)
+        key = t.model if t else base
+        if key not in rows:
+            rows[key] = (_profile_row(every.get(t.model, t), mine) if t else
+                         {"model": by_name.get(base, base), "name": base, "known": False, "source": "",
+                          "aperture_mm": None, "focal_mm": None, "pixel_um": None, "sensor_px": None, "wide": False})
+            rows[key].update(nights=set(), wide_nights=set())
+        rows[key]["wide_nights" if wide else "nights"].add(s.get("date"))
+    out = [{**r, "nights": len(r["nights"]), "wide_nights": len(r["wide_nights"])}
+           for r in sorted(rows.values(), key=lambda r: (r["known"], -len(r["nights"]) - len(r["wide_nights"])))]
+    named = {telescopes._key(r["model"]) for r in out}
+    for model in mine:
+        t = telescopes.lookup(str(model), every)
+        if t is not None and telescopes._key(t.model) not in named:
+            out.append({**_profile_row(t, mine), "nights": 0, "wide_nights": 0})
+    for model, message in telescopes.problems(cfg).items():   # the file, or an entry it can't use: shown to fix or remove
+        given = mine.get(model) or next((v for m, v in mine.items() if telescopes._key(m) == telescopes._key(model)), {})
+        given = given if isinstance(given, dict) else {}
+        row = next((r for r in out if r["model"] == model and not r["known"]), None)
+        if row is None:
+            row = {"model": model, "name": model, "known": False, "source": "", "wide": False, "nights": 0, "wide_nights": 0}
+            out.insert(0, row)
+        sensor = given.get("sensor_px")
+        num = lambda v: v if isinstance(v, (int, float)) and not isinstance(v, bool) else None   # noqa: E731
+        row.update(error=message, file_error=not model, name=str(given.get("name") or row["name"]),
+                   aperture_mm=num(given.get("aperture_mm")), focal_mm=num(given.get("focal_mm")),
+                   pixel_um=num(given.get("pixel_um")),
+                   sensor_px=[num(v) for v in sensor] if isinstance(sensor, list) and len(sensor) == 2 else None)
+    return out
+
+
+def _telescopes_text(rows: list, cfg: dict) -> str | None:
+    """telescopes.yaml's new text with the profiles the screen gives for unknown telescopes; None if it gives none."""
+    mine = telescopes.read_mine()
+    added, dropped = {}, set()
+    for row in rows or []:
+        model = str(row.get("model") or "").strip()
+        if row.get("remove"):           # an entry of telescopes.yaml that can't be used, taken out
+            dropped |= {m for m in mine if telescopes._key(m) == telescopes._key(model)}
+            continue
+        given = {k: row.get(k) for k in ("name", *_PROFILE_KEYS)}
+        if all(v in (None, "", []) for v in given.values()) or (model and all(
+                v in (None, "", []) for k, v in given.items() if k != "name")):
+            continue                    # left empty: no profile yet
+        if not model:
+            raise ValueError(f"{given['name'] or 'A telescope you added'}: give its model as its files' TELESCOP "
+                             "says it (e.g. RedCat51), so PhotonLog knows which files are its.")
+        missing = [k for k in _PROFILE_KEYS if given[k] in (None, "", [])]
+        if missing or len(given["sensor_px"]) != 2:
+            raise ValueError(f"{given['name'] or model}: a telescope's profile needs its lens or mirror across (mm), "
+                             "focal length (mm), pixel size (µm) and sensor (width × height in pixels).")
+        try:
+            prof = {"name": str(given["name"] or model).strip(), "aperture_mm": float(given["aperture_mm"]),
+                    "focal_mm": float(given["focal_mm"]), "pixel_um": float(given["pixel_um"]),
+                    "sensor_px": [int(v) for v in given["sensor_px"]]}
+        except (TypeError, ValueError):
+            raise ValueError(f"{given['name'] or model}: the profile's sizes must be numbers.") from None
+        if min(prof["aperture_mm"], prof["focal_mm"], prof["pixel_um"], *prof["sensor_px"]) <= 0:
+            raise ValueError(f"{prof['name']}: the profile's sizes must be more than 0.")
+        for k in ("aperture_mm", "focal_mm", "pixel_um"):
+            prof[k] = int(prof[k]) if prof[k].is_integer() else prof[k]       # 51, not 51.0
+        added[model] = prof
+    if not added and not dropped:
+        return None
+    unread = telescopes.problems(cfg).get("")
+    if unread:                          # never write over a file that didn't read: what's in it would be lost
+        raise ValueError(f"{unread}. Fix it in a text editor first; until then only the built-in telescopes are used.")
+    for m in dropped:
+        mine.pop(m, None)
+    for model in added:                 # the screen's spelling replaces the file's ("Dwarf 3" for "DWARF 3")
+        for m in [m for m in mine if telescopes._key(m) == telescopes._key(model)]:
+            mine.pop(m)
+    mine.update(added)
+    bad = telescopes.problems(cfg, {m: mine[m] for m in added})
+    if bad:
+        raise ValueError(next(iter(bad.values())))
+    text = telescopes.TELESCOPES_PATH.read_text(encoding="utf-8") if telescopes.TELESCOPES_PATH.exists() else ""
+    header = []
+    for line in text.splitlines():
+        if line.strip() and not line.startswith("#"):
+            break
+        header.append(line)
+    return ("\n".join(header).rstrip() + "\n" if header else "") \
+        + yaml.safe_dump({"telescopes": mine}, sort_keys=False, allow_unicode=True, default_flow_style=None, width=200)
+
+
 def state() -> dict:
     cfg = load_config()
     raw = _folder(str(cfg["raw_dir"] or ""))
@@ -97,6 +215,10 @@ def state() -> dict:
         "handle": cfg.get("handle") or "",
         "timezone": _raw_locations().get("timezone") or "",
         "sites": sites_state(cfg),
+        "telescopes": telescopes_state(cfg),
+        "builtin_telescopes": [t.name for t in telescopes.profiles(cfg).values() if t.model in telescopes.BUILTIN],
+        "telescope_choices": [t.name for t in telescopes.profiles(cfg).values()],
+        "main_telescope": telescopes.default(cfg).name,
         "site_radius_km": cfg["site_radius_km"],
         "scanned": bool(_sessions()),
         "trash": TRASH,
@@ -201,7 +323,22 @@ def save(body: dict) -> dict:
     loc = ("\n".join(header).rstrip() + "\n" if header else "") + f"timezone: {timezone}\n\n" \
         + yaml.safe_dump({"sites": sites}, sort_keys=False, allow_unicode=True, default_flow_style=False)
 
+    cfg = load_config()
+    scopes = _telescopes_text(body.get("telescopes") or [], cfg)
+    main = str(body.get("main_telescope") or "").strip()
+    if main:
+        mine = telescopes.read_mine()
+        if scopes is not None:
+            mine = (yaml.safe_load(scopes) or {}).get("telescopes") or {}
+        t = telescopes.find(main, cfg) or telescopes.lookup(main, telescopes.profiles(cfg, mine)) or next(
+            (t for t in telescopes.profiles(cfg, mine).values() if t.name.casefold() == main.casefold()), None)
+        if t is None:
+            raise ValueError(f"{main} isn't a telescope PhotonLog knows: add it under Your telescopes first.")
+        lib = _set_key(lib, "default_telescope", f"default_telescope: {_yaml_str(t.name)}\n")
+
     yaml.safe_load(lib), yaml.safe_load(loc)        # both must still read before either is written
     CONFIG_PATH.write_text(lib, encoding="utf-8")
     LOCATIONS_PATH.write_text(loc, encoding="utf-8")
+    if scopes is not None:
+        telescopes.TELESCOPES_PATH.write_text(scopes, encoding="utf-8")
     return {"ok": True}
