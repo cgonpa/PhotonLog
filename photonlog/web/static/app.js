@@ -4113,36 +4113,43 @@ ${p.terms}`;            // what a card or a post would have to carry
   }
 
   const num = (v) => (v === null || v === undefined || v === "" ? "" : String(+(+v).toFixed(2)));
-  function scopeRow(t, i) {
+  function scopeRow(t, i, s) {
     const nights = [t.nights && `${t.nights} night${t.nights === 1 ? "" : "s"}`,
-      t.wide_nights && `${t.wide_nights} with the wide-angle camera`].filter(Boolean).join(" · ") || "no nights yet";
+      t.wide_nights && `${t.wide_nights} wide-angle`].filter(Boolean).join(", ") || "no nights yet";
     if (t.known) {
-      const optics = `${num(t.aperture_mm)} mm across · ${num(t.focal_mm)} mm focal length · ${num(t.pixel_um)} µm pixels · ${t.sensor_px.join(" × ")} px`
-        + (t.wide ? ` · wide-angle camera ${num(t.wide.focal_mm)} mm, ${num(t.wide.pixel_um)} µm` : "");
-      return `<div class="su-scope"><span class="su-scope-name">${esc(t.name)}<small>${esc(t.source)} · ${esc(nights)}</small></span>
-        <span class="su-scope-optics">${esc(optics)}</span></div>`;
+      const main = s.many && t.name === s.main ? `<span class="su-tag">main</span>` : "";
+      const optics = `${num(t.aperture_mm)} mm · ${num(t.focal_mm)} mm focal · ${num(t.pixel_um)} µm · ${t.sensor_px.join(" × ")} px`
+        + (t.wide ? ` · wide ${num(t.wide.focal_mm)} mm` : "");
+      return `<details class="su-scope"><summary>${main}<b>${esc(t.name)}</b><span class="su-scope-meta">${esc(t.source)} · ${esc(nights)}</span><span class="su-more">optics</span></summary>
+        <div class="su-scope-optics">${esc(optics)}</div></details>`;
     }
     const problem = t.error ? `<p class="su-note bad">✗ ${esc(t.error)}</p>` : "";
     if (t.file_error) return `<div class="su-scope new">${problem}</div>`;
-    if (t.remove) return `<div class="su-scope new off"><span class="su-scope-name">${esc(t.model)}<small>taken out of telescopes.yaml when you save</small></span></div>`;
+    if (t.remove) return `<div class="su-scope new off"><div class="su-scope-line"><b>${esc(t.model)}</b><span class="su-scope-meta">taken out of telescopes.yaml when you save</span></div></div>`;
     const field = (k, label, ph, step = "any") => `<label class="su-num"><span>${label}</span><input type="number" min="0" step="${step}" data-su-scope="${i}" data-k="${k}" value="${esc(t[k])}" placeholder="${ph}"></label>`;
     const head = t.added
-      ? `<div class="su-scope-head"><input type="text" data-su-scope="${i}" data-k="model" value="${esc(t.model)}" placeholder="Model, as its files' TELESCOP says it (e.g. RedCat51)" aria-label="Telescope model" spellcheck="false">
-          <button class="ghost-btn" type="button" data-su-unscope="${i}" title="Leave this telescope out">Remove</button></div>`
-      : t.error ? `<div class="su-scope-head"><span class="su-scope-name">${esc(t.model)}<small>in telescopes.yaml, left out · ${esc(nights)}</small></span>
-          <button class="ghost-btn" type="button" data-su-dropscope="${i}" title="Take it out of telescopes.yaml">Remove</button></div>`
-      : `<span class="su-scope-name">${esc(t.model)}<small>no profile yet · ${esc(nights)}</small></span>`;
-    return `<div class="su-scope new">${head}${problem}
-        <div class="su-scope-form">
+      ? `<div class="su-scope-line"><input type="text" data-su-scope="${i}" data-k="model" value="${esc(t.model)}" placeholder="Model, as its files name it (e.g. RedCat51)" aria-label="Telescope model" spellcheck="false">
+          <button class="ghost-btn" type="button" data-su-unscope="${i}">Remove</button></div>`
+      : t.error ? `<div class="su-scope-line"><b>${esc(t.model)}</b><span class="su-scope-meta">in telescopes.yaml, left out · ${esc(nights)}</span>
+          <button class="ghost-btn" type="button" data-su-dropscope="${i}">Remove</button></div>`
+      : `<div class="su-scope-line"><b>${esc(t.model)}</b><span class="su-scope-meta">no optics yet · ${esc(nights)}</span>
+          ${t.open ? "" : `<button class="ghost-btn" type="button" data-su-openscope="${i}">Add its optics</button>`}</div>`;
+    const form = t.added || t.error || t.open ? `<div class="su-scope-form">
           <input type="text" data-su-scope="${i}" data-k="name" value="${esc(t.name)}" placeholder="Name on pages and cards" aria-label="Telescope name">
-          ${field("aperture_mm", "Lens / mirror mm", "80")}${field("focal_mm", "Focal length mm", "480")}${field("pixel_um", "Pixel µm", "3.76")}
+          ${field("aperture_mm", "Lens mm", "80")}${field("focal_mm", "Focal mm", "480")}${field("pixel_um", "Pixel µm", "3.76")}
           ${field("sensor_w", "Sensor px", "6248", "1")}<span class="su-x">×</span>${field("sensor_h", "", "4176", "1")}
-        </div></div>`;
+        </div>` : "";
+    return `<div class="su-scope new">${head}${problem}${form}</div>`;
   }
 
   function renderSetup() {
     if (!su) return;
     const s = su;
+    // with more than one telescope in your files you pick the main one; with one, it is the main one
+    const used = s.scopes.filter((t) => t.known && t.nights + t.wide_nights > 0);
+    s.many = used.length > 1;
+    if (used.length === 1) s.main = used[0].name;
+    if (!s.choices.includes(s.main)) s.choices = [...s.choices, s.main];
     const folder = (f, attrs, browseTitle, removable) => `<div class="su-folder">
         <input type="text" ${attrs} value="${esc(f.text)}" spellcheck="false" placeholder="C:\\…">
         <button class="ghost-btn" type="button" data-su-browse="${esc(browseTitle)}" ${attrs}>Browse…</button>
@@ -4177,12 +4184,12 @@ ${p.terms}`;            // what a card or a post would have to carry
           ${!s.sites.some((r) => !r.key) ? `<p class="pc-hint">${s.scanned ? "Every place your Seestar has been is a site already." : "Once your Seestar's folder is set and scanned, the places it has been show up here to name."}</p>` : ""}
           <p class="pc-hint">Time zone: <b>${esc(s.timezone)}</b> (this computer's).</p></section>
         <section class="pc-sec"><h4>4 · Your telescopes</h4>
-          <p class="pc-hint">The telescopes your files name, and the optics PhotonLog uses for each: for plate solving, the stars' scale and the cards' lens size. Built in: ${esc(s.builtin.join(", "))}. Any other telescope can be added here, before or after a scan (its files' <code>FOCALLEN</code> and <code>XPIXSZ</code> say the focal length and pixel). Profiles are kept in <code>config/telescopes.yaml</code>, which you can also edit.</p>
-          <label class="pc-field su-main"><span class="pc-k">Your main telescope: named at the top of the page, and used for photos whose files name no telescope (the Moon, the Sun).</span>
-            <select data-su-main>${[...new Set([...s.choices, ...(s.choices.includes(s.main) ? [] : [s.main])])].map((n) => `<option${n === s.main ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>
-          ${s.scopes.length ? `<div class="su-scopes">${s.scopes.map(scopeRow).join("")}</div>` : ""}
-          ${!s.scopes.some((t) => !t.added) ? `<p class="pc-hint">${s.scanned ? "The last scan found no telescope named in your files." : "Once your folder is set and scanned, the telescopes your files name show up here."}</p>` : ""}
-          <div><button class="ghost-btn" type="button" data-su-addscope>+ Add a telescope</button></div></section>
+          <p class="pc-hint">The telescopes your files name, and the optics used for plate solving and the cards. Click one to see them.</p>
+          ${s.scopes.length ? `<div class="su-scopes">${s.scopes.map((t, i) => scopeRow(t, i, s)).join("")}</div>`
+            : `<p class="pc-hint">${s.scanned ? "The last scan found no telescope named in your files." : "Once your folder is scanned, the telescopes your files name show up here."}</p>`}
+          ${s.many ? `<label class="pc-field su-main"><span class="pc-k">Main telescope, named at the top of the page</span>
+            <select data-su-main>${s.choices.map((n) => `<option${n === s.main ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
+          <div><button class="link-btn su-addscope" type="button" data-su-addscope>+ Add a telescope by hand</button></div></section>
         <section class="pc-sec"><h4>5 · Your Instagram name <small>optional</small></h4>
           <label class="pc-field"><span class="pc-k">Printed faintly on your videos; leave it empty for none.</span>
             <input type="text" data-su-handle value="${esc(s.handle)}" placeholder="@yourname" spellcheck="false"></label></section>
@@ -4252,6 +4259,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     }
     const drop = e.target.closest("[data-su-dropscope]");
     if (drop) { su.scopes[+drop.dataset.suDropscope].remove = true; renderSetup(); return; }
+    const opn = e.target.closest("[data-su-openscope]");
+    if (opn) { su.scopes[+opn.dataset.suOpenscope].open = true; renderSetup(); return; }
     const unscope = e.target.closest("[data-su-unscope]");
     if (unscope) { su.scopes.splice(+unscope.dataset.suUnscope, 1); renderSetup(); return; }
     const un = e.target.closest("[data-su-unproc]");
