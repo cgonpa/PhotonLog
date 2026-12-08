@@ -29,11 +29,12 @@
   };
 
   const CATEGORIES = ["Galaxy", "Emission Nebula", "Reflection Nebula", "Planetary Nebula", "Dark Nebula",
-    "Supernova Remnant", "Star Cluster", "Star", "Solar System", "Other"];
+    "Supernova Remnant", "Star Cluster", "Star", "Solar System", "Satellite", "Wide Field", "Other"];
   const CAT_VAR = {
     "Galaxy": "--type-galaxy", "Emission Nebula": "--type-emission", "Reflection Nebula": "--type-reflection",
     "Planetary Nebula": "--type-planetary", "Dark Nebula": "--type-dark", "Supernova Remnant": "--type-snr",
-    "Star Cluster": "--type-cluster", "Star": "--type-star", "Solar System": "--type-solar", "Other": "--type-other",
+    "Star Cluster": "--type-cluster", "Star": "--type-star", "Solar System": "--type-solar", "Satellite": "--type-satellite",
+    "Wide Field": "--type-wide", "Other": "--type-other",
   };
   const catColor = (c) => `var(${CAT_VAR[c] || "--type-other"})`;
   const FILTER_SHORT = { IRCUT: "IR-cut", LP: "LP", none: "No filter" };

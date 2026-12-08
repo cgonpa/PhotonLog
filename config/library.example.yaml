@@ -47,6 +47,9 @@ telescope_names:
 filter_names:
   IRCUT: IR-cut filter
   LP: LP filter (dual-band Hα/OIII)
+# A target data/objects.json doesn't know is looked up on SIMBAD by its name, once (kept in cache/objects_found.json),
+# for its kind, position and distance; false: only its name decides (Sun, Moon, planets, comets, ISS, HD 8890 …).
+object_lookup: true
 # Your main telescope (Settings > Your telescopes): named above the title, and used for photos whose files name
 # no telescope (Moon / Sun photos, which carry no FITS header).
 default_telescope: Seestar S50 Pro
