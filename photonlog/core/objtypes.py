@@ -67,6 +67,22 @@ def worth_looking_up(name: str) -> bool:
     return len(k) >= 2 and k not in _NOTHING
 
 
+_NAME_RE = re.compile(r"[A-Z][a-z][A-Za-z' -]*")     # Polaris, North Star; not "alf UMi" or "HD 8890"
+_STAR_ID_RE = re.compile(r"^V?\*+\s*")                # SIMBAD's star ids: "* 17 Per", "V* RR Lyr"
+
+
+def _tidy(obj: dict, name: str) -> None:
+    """SIMBAD's answer, as a target is shown: a star keeps the number you named it by (HD 17709, not "* 17 Per"),
+    and an object with several proper names gets its shortest (Polaris over Lodestar and North Star)."""
+    old = obj["id"]
+    if _STAR_ID_RE.match(old) or (not re.search(r"\d", old) and re.search(r"\d", name)):
+        obj["id"] = name
+    aliases = [_STAR_ID_RE.sub("", a) for a in (old, *obj.get("aliases", []))]
+    names = [a for a in (obj.get("common_name", ""), *aliases) if _NAME_RE.fullmatch(a)]
+    obj["common_name"] = min(names, key=len) if names else obj["id"]
+    obj["aliases"] = [a for a in dict.fromkeys(aliases) if _norm(a) not in (_norm(obj["id"]), _norm(obj["common_name"]))]
+
+
 _lock = threading.Lock()
 
 
@@ -104,6 +120,8 @@ def look_up(names: list[str], known, log=print, timeout_s: float = 60) -> int:
         except Exception as e:  # noqa: BLE001 - offline or SIMBAD down: try again next scan
             log(f"  object lookup: SIMBAD couldn't be reached ({str(e).splitlines()[0][:80]})")
             break
+        if obj:
+            _tidy(obj, n)
         if obj and _norm(n) not in {_norm(a) for a in (obj["id"], obj.get("common_name", ""), *obj.get("aliases", []))}:
             obj["aliases"] = [*obj.get("aliases", []), n]       # so the folder's own spelling finds it
         have[n] = obj if obj else {"unknown": now}
