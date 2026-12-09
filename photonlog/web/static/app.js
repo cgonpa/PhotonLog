@@ -4107,6 +4107,7 @@ ${p.terms}`;            // what a card or a post would have to carry
       builtin: st.builtin_telescopes || [],
       choices: st.telescope_choices || [], main: st.main_telescope || "",
       // nights with no position: default_site, else the one site there was before a second is named
+      ignoredPlaces: st.ignored_places || 0,
       defaultSite: st.default_site || (st.sites.filter((r) => r.key).length === 1 ? st.sites.find((r) => r.key).key : ""),
       // the PC's own time zone, which the altitude charts and the nights' dates use
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || st.timezone,
@@ -4162,6 +4163,13 @@ ${p.terms}`;            // what a card or a post would have to carry
   }
 
   // under a site: where its Bortle number comes from, typed by you or Clear Outside's estimate, and a way to ask again
+  /** When a found place's nights were: "June 2026", or "June – December 2026". */
+  function foundWhen(r) {
+    const m = (d) => parseDay(d).toLocaleDateString("en", { month: "long", year: "numeric" });
+    const a = m(r.first), b = m(r.last);
+    return a === b ? a : `${a} – ${b}`;
+  }
+
   // under a site being added or moved: a town or address, looked up on OpenStreetMap only when Find is pressed
   function findRow(r, i) {
     const pick = r.places?.length > 1 ? `<select data-su-place="${i}" aria-label="Places OpenStreetMap found">${r.places.map((p, j) =>
@@ -4210,7 +4218,7 @@ ${p.terms}`;            // what a card or a post would have to carry
         <button class="ghost-btn" type="button" data-su-browse="${esc(browseTitle)}" ${attrs}>Browse…</button>
         ${removable ? `<button class="ghost-btn" type="button" data-su-unproc="${removable - 1}" title="Leave this folder out">Remove</button>` : ""}
       </div>`;
-    const site = (r, i) => `<div class="su-site${r.remove ? " off" : ""}">
+    const site = (r, i) => `<div class="su-site${r.remove || r.ignore ? " off" : ""}">
         <input type="text" data-su-site="${i}" data-k="name" value="${esc(r.name)}" placeholder="${r.key ? "" : "Name this place"}" aria-label="Site name">
         <input type="text" data-su-site="${i}" data-k="region" value="${esc(r.region)}" placeholder="Region, e.g. Bavaria, Germany" aria-label="Region printed on the cards">
         ${r.manual || r.moving ? `<span class="su-where su-latlon">
@@ -4218,9 +4226,12 @@ ${p.terms}`;            // what a card or a post would have to carry
             <input type="number" step="any" min="-180" max="180" data-su-site="${i}" data-k="lon" value="${esc(r.lon)}" placeholder="Lon, e.g. -117.2" aria-label="Longitude (east positive, west negative)">
           </span>` : `<span class="su-where">${coord(r.lat, r.lon)}<small>${r.nights ? `${r.nights} night${r.nights === 1 ? "" : "s"}` : "no nights yet"}${r.key ? "" : " · new"}</small>${r.key ? `<button class="link-btn su-move" type="button" data-su-move="${i}">Change position</button>` : ""}</span>`}
         <label class="su-bortle"><span>Bortle</span><input type="number" min="1" max="9" step="1" data-su-site="${i}" data-k="bortle" value="${esc(r.bortle)}"></label>
-        ${r.manual ? `<button class="ghost-btn" type="button" data-su-unsite="${i}">Remove</button>` : r.key ? `<label class="su-remove"><input type="checkbox" data-su-site="${i}" data-k="remove"${r.remove ? " checked" : ""}> Remove</label>` : "<span></span>"}
+        ${r.manual ? `<button class="ghost-btn" type="button" data-su-unsite="${i}">Remove</button>` : r.key ? `<label class="su-remove"><input type="checkbox" data-su-site="${i}" data-k="remove"${r.remove ? " checked" : ""}> Remove</label>`
+          : `<button class="ghost-btn" type="button" data-su-ignore="${i}" title="Leave this place out of the list for good">${r.ignore ? "Undo" : "Not a site"}</button>`}
+        ${!r.key && !r.manual ? `<p class="su-bortle-note">${r.ignore ? "Left out of this list when you save."
+          : `Found in your photos (${r.nights} night${r.nights === 1 ? "" : "s"}${r.first ? `, ${foundWhen(r)}` : ""}). Name it to keep it as a site, or leave it blank.`}</p>` : ""}
         ${r.manual || r.moving ? findRow(r, i) : ""}
-        ${bortleNote(r, i)}
+        ${r.ignore ? "" : bortleNote(r, i)}
       </div>`;
     $("#setupBox").innerHTML = `
       <div class="modal-head">
@@ -4246,6 +4257,8 @@ ${p.terms}`;            // what a card or a post would have to carry
             <select data-su-defsite><option value="">No site</option>${named.map((r) => `<option value="${esc(r.key || r.name)}"${(r.key || r.name) === s.defaultSite ? " selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>` : ""}
           ${!s.sites.some((r) => !r.key) ? `<p class="pc-hint">${s.scanned ? "Every place your telescope's files give is a site already." : "Once your folder is set and scanned, the places a Seestar has been show up here to name."}</p>` : ""}
           <div><button class="ghost-btn" type="button" data-su-addsite>+ Add a site</button></div>
+          ${s.ignoredPlaces ? `<p class="pc-hint">${s.showIgnored ? `The ${s.ignoredPlaces} place${s.ignoredPlaces === 1 ? "" : "s"} you marked "Not a site" come back when you save.`
+            : `${s.ignoredPlaces} place${s.ignoredPlaces === 1 ? "" : "s"} marked "Not a site". <button class="link-btn" type="button" data-su-showignored>Show again</button>`}</p>` : ""}
           <p class="pc-hint">Time zone: <b>${esc(s.timezone)}</b> (this computer's).</p></section>
         <section class="pc-sec"><h4>4 · Your telescopes</h4>
           <p class="pc-hint">The telescopes your files name, and the optics used for plate solving and the cards. Click one to see them.</p>
@@ -4285,7 +4298,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     try {
       await api("api/setup", {
         raw_dir: s.raw.text, processed_dirs: s.processed.map((p) => p.text), handle: s.handle, timezone: s.timezone,
-        sites: s.sites.map(({ key, name, region, bortle, lat, lon, remove, moved }) => ({ key, name, region, bortle, lat, lon, remove, moved: !!moved })),
+        sites: s.sites.map(({ key, name, region, bortle, lat, lon, remove, moved, ignore }) => ({ key, name, region, bortle, lat, lon, remove, moved: !!moved, ignore: !!ignore })),
+        show_ignored: !!s.showIgnored,
         main_telescope: s.main, default_site: s.defaultSite,
         telescopes: s.scopes.filter((t) => !t.known && !t.file_error).map((t) => ({
           model: t.model, remove: t.remove, name: t.name, aperture_mm: t.aperture_mm, focal_mm: t.focal_mm, pixel_um: t.pixel_um,
@@ -4324,6 +4338,9 @@ ${p.terms}`;            // what a card or a post would have to carry
       renderSetup();
       return;
     }
+    const ign = e.target.closest("[data-su-ignore]");
+    if (ign) { const r = su.sites[+ign.dataset.suIgnore]; r.ignore = !r.ignore; renderSetup(); return; }
+    if (e.target.closest("[data-su-showignored]")) { su.showIgnored = true; renderSetup(); return; }
     const move = e.target.closest("[data-su-move]");
     if (move) { su.sites[+move.dataset.suMove].moving = true; renderSetup(); return; }
     const find = e.target.closest("[data-su-find]");

@@ -45,6 +45,7 @@ DEFAULTS = {
     "filter_names": {},
     "default_telescope": None,
     "default_site": None,
+    "ignored_places": [],
     "object_lookup": True,
     "targets": {},
     "siril_cli": None,

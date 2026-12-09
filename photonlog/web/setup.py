@@ -94,6 +94,10 @@ def sites_state(cfg: dict | None = None) -> list[dict]:
     for r in found:     # a new place sits where its nights were, not where the first one was
         pts = r.pop("points")
         r["lat"], r["lon"] = (round(sum(p[i] for p in pts) / len(pts), 3) for i in (0, 1))
+        r["first"], r["last"] = min(r["nights"]), max(r["nights"])
+    # places marked "Not a site" in Settings stay out of the list
+    ignored = [(float(p[0]), float(p[1])) for p in cfg.get("ignored_places") or [] if isinstance(p, (list, tuple)) and len(p) == 2]
+    found = [r for r in found if not any(distance_km(r["lat"], r["lon"], a, b) <= radius for a, b in ignored)]
     # a site without a Bortle number shows Clear Outside's estimate if it was looked up before; opening Settings
     # never goes online (the places in `found` may be ones the user never wants to name)
     for r in rows + found:
@@ -233,6 +237,7 @@ def state() -> dict:
         "main_telescope": telescopes.default(cfg).name,
         "site_radius_km": cfg["site_radius_km"],
         "default_site": cfg.get("default_site") or "",
+        "ignored_places": len(cfg.get("ignored_places") or []),
         "scanned": bool(_sessions()),
         "trash": TRASH,
     }
@@ -318,7 +323,7 @@ def save(body: dict) -> dict:
     sites: dict[str, dict] = {}
     for row in body.get("sites") or []:
         name = str(row.get("name") or "").strip()
-        if row.get("remove") or not name:
+        if row.get("remove") or row.get("ignore") or not name:
             continue
         bortle = row.get("bortle")
         if bortle in (None, "") and row.get("lat") not in (None, "") and row.get("lon") not in (None, ""):
@@ -361,11 +366,17 @@ def save(body: dict) -> dict:
     default_site = pick if pick in sites else next(
         (k for k, v in sites.items() if pick and v["name"].casefold() == pick.casefold()), None)
 
+    cfg_before = load_config()
     lib = CONFIG_PATH.read_text(encoding="utf-8") if CONFIG_PATH.exists() else ""
     lib = _set_key(lib, "raw_dir", f"raw_dir: {_yaml_str(raw_dir)}\n")
     lib = _set_key(lib, "processed_dirs", "processed_dirs:\n" + "".join(f"  - {_yaml_str(p)}\n" for p in processed)
                    if processed else "processed_dirs: []\n")
     lib = _set_key(lib, "handle", f"handle: {_yaml_str(handle) if handle else 'null'}\n")
+    # found places marked "Not a site" (or all of them shown again)
+    ignored = [] if body.get("show_ignored") else [list(p) for p in cfg_before.get("ignored_places") or []]
+    ignored += [[round(float(r["lat"]), 2), round(float(r["lon"]), 2)] for r in body.get("sites") or []
+                if r.get("ignore") and not r.get("key") and r.get("lat") not in (None, "") and r.get("lon") not in (None, "")]
+    lib = _set_key(lib, "ignored_places", "ignored_places: " + (json.dumps(ignored) if ignored else "[]") + "\n")
     lib = _set_key(lib, "default_site", f"default_site: {_yaml_str(default_site) if default_site and len(sites) > 1 else 'null'}\n")
 
     loc_text = LOCATIONS_PATH.read_text(encoding="utf-8") if LOCATIONS_PATH.exists() else ""
