@@ -58,6 +58,7 @@ install() {
   "$VENV_PY" -m playwright install chromium || return 1
   echo "[4/4] Downloading the fonts..."
   "$VENV_PY" scripts/fetch_fonts.py || return 1
+  cp requirements.txt .venv/requirements.txt
   echo "Installed." > .venv/installed.txt
   echo
   # Not needed to run, so only said: the folder picker of the setup screen, and Chromium's system libraries
@@ -85,6 +86,18 @@ if [ ! -f .venv/installed.txt ]; then
     echo "it carries on from where it stopped."
     exit 1
   fi
+fi
+
+# After an update adds a library to requirements.txt, install what's new. A normal start skips this: the copy
+# kept in .venv from the last install still matches.
+if ! cmp -s requirements.txt .venv/requirements.txt; then
+  echo "PhotonLog's libraries have changed since the last start: installing what's new..."
+  if "$VENV_PY" -m pip install --disable-pip-version-check -q -r requirements.txt; then
+    cp requirements.txt .venv/requirements.txt
+  else
+    echo "Couldn't install them now, maybe this computer is offline. PhotonLog starts anyway and tries again next time."
+  fi
+  echo
 fi
 
 # The cards are rendered by Playwright's own Chromium build; this is a no-op once it is present,

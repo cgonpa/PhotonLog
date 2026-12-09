@@ -14,6 +14,10 @@ if not exist ".venv\installed.txt" (
   if errorlevel 1 goto failed
 )
 
+rem After an update adds a library to requirements.txt, install what's new. A normal start skips this: the copy
+rem kept in .venv from the last install still matches.
+fc /b requirements.txt ".venv\requirements.txt" >nul 2>nul || call :update
+
 rem The cards are rendered by Playwright's own Chromium build; this is a no-op once it is present,
 rem but re-downloads it after a Playwright upgrade bumps the browser revision.
 ".venv\Scripts\python.exe" -m playwright install chromium
@@ -43,12 +47,26 @@ echo [3/4] Installing the browser that draws the cards and videos...
 ".venv\Scripts\python.exe" -m playwright install chromium || exit /b 1
 echo [4/4] Downloading the fonts...
 ".venv\Scripts\python.exe" scripts\fetch_fonts.py || exit /b 1
+copy /y requirements.txt ".venv\requirements.txt" >nul
 echo Installed.> ".venv\installed.txt"
 echo.
 echo Installed. Starting PhotonLog...
 echo.
 exit /b 0
 
+
+
+:update
+echo PhotonLog's libraries have changed since the last start: installing what's new...
+".venv\Scripts\python.exe" -m pip install --disable-pip-version-check -q -r requirements.txt || goto update_failed
+copy /y requirements.txt ".venv\requirements.txt" >nul
+echo.
+exit /b 0
+
+:update_failed
+echo Couldn't install them now, maybe this computer is offline. PhotonLog starts anyway and tries again next time.
+echo.
+exit /b 0
 
 :failed
 echo.
