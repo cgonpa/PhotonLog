@@ -216,6 +216,29 @@ _ID_PREFS = [
 ]
 
 
+# a cluster SIMBAD also lists as one of these is shown as the nebula people photograph (NGC 1333, the Rosette)
+_NEBULA_OTYPES = ("RNe", "HII", "DNe", "PN", "SNR", "GNe", "ISM")
+_CLUSTER_OTYPES = {"OpC", "Cl*", "As*"}
+
+
+def _galaxy_shape(morph: str) -> str:
+    """SIMBAD's morphology (de Vaucouleurs/Hubble) as a kind: SAB(s)d -> Barred spiral galaxy, E2 -> Elliptical."""
+    m = re.sub(r"[\s?:]", "", morph or "")
+    if not m:
+        return "Galaxy"
+    if re.match(r"^(S[AB]?B?0|S0|L)", m):
+        return "Lenticular galaxy"
+    if re.match(r"^(SB|SAB)", m):
+        return "Barred spiral galaxy"
+    if re.match(r"^(SA|S[a-d]|Sm|S\(|S$)", m):
+        return "Spiral galaxy"
+    if re.match(r"^(c?D?E|cE|dE)", m):
+        return "Elliptical galaxy"
+    if re.match(r"^(I|dIrr|Irr|IAB|IB|Im)", m):
+        return "Irregular galaxy"
+    return "Galaxy"
+
+
 def _designations(idents: list[str]) -> list[str]:
     out = []
     for pattern, fmt in _ID_PREFS:
@@ -256,27 +279,33 @@ def lookup(name: str) -> dict | None:
         return None
     oid = int(m[1])
     queries = {
-        "basic": f"SELECT main_id, ra, dec, otype, rvz_redshift, galdim_majaxis, galdim_minaxis, plx_value "
+        "basic": f"SELECT main_id, ra, dec, otype, rvz_redshift, galdim_majaxis, galdim_minaxis, plx_value, morph_type "
                  f"FROM basic WHERE oid = {oid}",
         "dist": f"SELECT dist, unit FROM mesDistance WHERE oidref = {oid}",
         "ids": f"SELECT id FROM ident WHERE oidref = {oid}",
         "flux": f"SELECT flux FROM flux WHERE oidref = {oid} AND filter = 'V'",
+        "otypes": f"SELECT otype FROM otypes WHERE oidref = {oid}",
     }
-    with ThreadPoolExecutor(4) as ex:
+    with ThreadPoolExecutor(5) as ex:
         res = dict(zip(queries, ex.map(_tap, queries.values())))
     if not res["basic"]:
         return None
-    cols = ("main_id", "ra", "dec", "otype", "rvz_redshift", "galdim_majaxis", "galdim_minaxis", "plx_value")
+    cols = ("main_id", "ra", "dec", "otype", "rvz_redshift", "galdim_majaxis", "galdim_minaxis", "plx_value",
+            "morph_type")
     basic = dict(zip(cols, res["basic"][0]))
     idents = [r[0] for r in res["ids"]]
     names = [_clean(i) for i in idents if i.startswith("NAME ") and "*" not in i]
     designations = _designations(idents)
     oid_id = designations[0] if designations else (names[0] if names else _clean(basic["main_id"]))
     otype = basic["otype"] or ""
-    if otype in _OTYPES:
+    others = {str(r[0]).strip() for r in res.get("otypes") or []}
+    nebula = next((t for t in _NEBULA_OTYPES if t in others), None) if otype in _CLUSTER_OTYPES else None
+    if nebula:
+        kind = _OTYPES.get(nebula, "Nebula")
+    elif otype in _OTYPES:
         kind = _OTYPES[otype]
     elif otype in _GALAXY_OTYPES:
-        kind = "Galaxy"
+        kind = _galaxy_shape(basic.get("morph_type"))
     elif "*" in otype:
         kind = "Star"
     else:

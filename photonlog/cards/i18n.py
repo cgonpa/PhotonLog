@@ -73,6 +73,21 @@ TYPE_ES: dict[str, str] = {
     "Starburst spiral galaxy": "Galaxia espiral con brote de formación estelar",
     "Star": "Estrella",
     "Supernova remnant": "Remanente de supernova",
+    "Sun": "Sol",
+    "Moon": "Luna",
+    "Planet": "Planeta",
+    "Comet": "Cometa",
+    "Space station": "Estación espacial",
+    "Satellite": "Satélite",
+    "Wide field": "Campo amplio",
+    "Molecular cloud": "Nube molecular",
+    "Stellar association": "Asociación estelar",
+    "Barred spiral galaxy": "Galaxia espiral barrada",
+    "Elliptical galaxy": "Galaxia elíptica",
+    "Irregular galaxy": "Galaxia irregular",
+    "Dark nebula": "Nebulosa oscura",
+    "Interacting galaxy": "Galaxia en interacción",
+    "Star cluster": "Cúmulo estelar",
 }
 
 CONST_ES: dict[str, str] = {
