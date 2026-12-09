@@ -48,7 +48,8 @@
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const MONTH = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
   const CAT_COLOR = { "Galaxy": "#a484b4", "Emission Nebula": "#c47b74", "Reflection Nebula": "#72968a", "Planetary Nebula": "#6f9fc4",
-    "Dark Nebula": "#8e9698", "Supernova Remnant": "#d98f5a", "Star Cluster": "#B2914F", "Star": "#e8d9a8", "Solar System": "#d4a843" };
+    "Dark Nebula": "#8e9698", "Supernova Remnant": "#d98f5a", "Star Cluster": "#B2914F", "Star": "#e8d9a8", "Solar System": "#d4a843",
+    "Satellite": "#9fb4cc", "Wide Field": "#7f8fb8", "Other": "#97a1a1" };
   const hrs = (sec) => nf1.format(sec / 3600);
   const fmtLy = (ly) => (ly >= 1e9 ? `${nf1.format(ly / 1e9)} Gly` : ly >= 1e6 ? `${nf0.format(ly / 1e6)} Mly` : ly >= 1e4 ? `${nf0.format(ly / 1e3)} kly` : `${nf0.format(ly)} ly`);
   const lightAge = (ly) => (ly >= 1e9 ? `${nf1.format(ly / 1e9)} billion years` : ly >= 1e6 ? `${nf0.format(ly / 1e6)} million years` : `${nf0.format(ly)} years`);

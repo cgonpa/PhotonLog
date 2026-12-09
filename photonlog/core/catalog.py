@@ -108,6 +108,10 @@ class Catalog:
     def __init__(self, path: Path | None = None):
         self.path = path or DATA_DIR / "objects.json"
         raw = json.loads(self.path.read_text(encoding="utf-8"))
+        if path is None:            # and what SIMBAD told a scan about targets it didn't have (core/objtypes.py)
+            from .objtypes import found_objects
+            ids = {_norm(o["id"]) for o in raw["objects"]}
+            raw["objects"] = [*raw["objects"], *(o for o in found_objects() if _norm(o["id"]) not in ids)]
         self.objects: list[ObjectInfo] = [
             ObjectInfo(
                 id=o["id"],
