@@ -4159,6 +4159,20 @@ ${p.terms}`;            // what a card or a post would have to carry
     return `<div class="su-scope new">${head}${problem}${form}</div>`;
   }
 
+  // under a site: where its Bortle number comes from, typed by you or Clear Outside's estimate, and a way to ask again
+  function bortleNote(r, i) {
+    const e = r.estimate;
+    const page = e ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Clear Outside</a>` : "Clear Outside";
+    const said = r.bortle === "" || r.bortle === null ? (e ? `No number yet; ${page} estimates ${e.bortle} here.` : "")
+      : !e ? "" : String(r.bortle) === String(e.bortle)
+      ? `${page} estimates Bortle ${e.bortle} here (sky quality ${e.sqm} mag/arcsec²); type your own to change it.`
+      : `Your own number; ${page} estimates ${e.bortle} here.`;
+    const btn = r.looking ? `<span>Looking up…</span>`
+      : `<button class="link-btn" type="button" data-su-bortle="${i}"${e ? "" : ` title="Sends this site's position to clearoutside.com"`}>${e ? "Use Clear Outside's estimate" : "Look up online"}</button>`;
+    const showBtn = !e || String(r.bortle) !== String(e.bortle);
+    return `<p class="su-bortle-note">${said || "Type the Bortle number, or look it up on Clear Outside."} ${showBtn ? btn : ""}${r.bortleErr ? ` <span class="bad">${esc(r.bortleErr)}</span>` : ""}</p>`;
+  }
+
   function renderSetup() {
     if (!su) return;
     const s = su;
@@ -4178,6 +4192,7 @@ ${p.terms}`;            // what a card or a post would have to carry
         <span class="su-where">${coord(r.lat, r.lon)}<small>${r.nights ? `${r.nights} night${r.nights === 1 ? "" : "s"}` : "no nights yet"}${r.key ? "" : " · new"}</small></span>
         <label class="su-bortle"><span>Bortle</span><input type="number" min="1" max="9" step="1" data-su-site="${i}" data-k="bortle" value="${esc(r.bortle)}"></label>
         ${r.key ? `<label class="su-remove"><input type="checkbox" data-su-site="${i}" data-k="remove"${r.remove ? " checked" : ""}> Remove</label>` : "<span></span>"}
+        ${bortleNote(r, i)}
       </div>`;
     $("#setupBox").innerHTML = `
       <div class="modal-head">
@@ -4196,7 +4211,7 @@ ${p.terms}`;            // what a card or a post would have to carry
           ${s.processed.map((p, i) => folder(p, `data-su-proc="${i}"`, "Pick a folder of processed images", i + 1) + folderNote(p, false)).join("")}
           <div><button class="ghost-btn" type="button" data-su-addproc>+ Add a folder</button></div></section>
         <section class="pc-sec"><h4>3 · Where you observe</h4>
-          <p class="pc-hint">Your Seestar writes its GPS position into every file, so the places it has been are listed here: name each one to make it a site. The name is only for you; the cards print the <b>region</b> (a broad place such as "Bavaria, Germany", never the name or the position) and the <b>Bortle</b> number, how dark the sky is, from 1 (darkest) to 9 (inner city). A night counts for a site within ${esc(String(s.radius))} km of it.</p>
+          <p class="pc-hint">Your Seestar writes its GPS position into every file, so the places it has been are listed here: name each one to make it a site. The name is only for you; the cards print the <b>region</b> (a broad place such as "Bavaria, Germany", never the name or the position) and the <b>Bortle</b> number, how dark the sky is, from 1 (darkest) to 9 (inner city). Don't know it? <b>Look up online</b> under a site asks Clear Outside for its estimate; this sends that site's position to clearoutside.com, and only when you press it. A night counts for a site within ${esc(String(s.radius))} km of it.</p>
           ${s.sites.length ? `<div class="su-sites">${s.sites.map(site).join("")}</div>` : ""}
           ${!s.sites.some((r) => !r.key) ? `<p class="pc-hint">${s.scanned ? "Every place your Seestar has been is a site already." : "Once your Seestar's folder is set and scanned, the places it has been show up here to name."}</p>` : ""}
           <p class="pc-hint">Time zone: <b>${esc(s.timezone)}</b> (this computer's).</p></section>
@@ -4268,6 +4283,18 @@ ${p.terms}`;            // what a card or a post would have to carry
       renderSetup();
       return;
     }
+    const look = e.target.closest("[data-su-bortle]");
+    if (look) {
+      const r = su.sites[+look.dataset.suBortle];
+      if (r.estimate) { r.bortle = r.estimate.bortle; renderSetup(); return; }
+      r.looking = true; r.bortleErr = ""; renderSetup();
+      try {
+        const j = await api(`api/setup/bortle?${new URLSearchParams({ lat: r.lat, lon: r.lon })}`);
+        r.estimate = j.estimate; r.bortle = j.estimate.bortle;
+      } catch (err) { r.bortleErr = err.message; }
+      r.looking = false; renderSetup();
+      return;
+    }
     if (e.target.closest("[data-su-addproc]")) { su.processed.push({ text: "", path: "", found: false }); renderSetup(); return; }
     if (e.target.closest("[data-su-addscope]")) {
       su.scopes.push({ model: "", name: "", known: false, added: true, nights: 0, wide_nights: 0, aperture_mm: "", focal_mm: "", pixel_um: "", sensor_w: "", sensor_h: "" });
@@ -4285,6 +4312,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (e.target.closest("[data-su-save]") && !su.busy) saveSetup();
   });
   // typing only updates what Save sends; a folder is checked when its field is left
+  // a Bortle number typed in: the note under it says whose it is once the field is left
+  $("#setup").addEventListener("change", (e) => { if (su && e.target.matches('[data-su-site][data-k="bortle"]')) renderSetup(); });
   $("#setup").addEventListener("input", (e) => {
     if (!su) return;
     const el = e.target;

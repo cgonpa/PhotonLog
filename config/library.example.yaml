@@ -47,6 +47,10 @@ telescope_names:
 filter_names:
   IRCUT: IR-cut filter
   LP: LP filter (dual-band Hα/OIII)
+# true: a site in locations.yaml without a bortle: number gets Clear Outside's estimate for its position, looked
+# up when you save it or scan (this sends the site's position to clearoutside.com; kept in cache/skyglow.json).
+# false: only when you press "Look up online" under a site in Settings. A number you type always wins.
+bortle_lookup: false
 # A target data/objects.json doesn't know is looked up on SIMBAD by its name, once (kept in cache/objects_found.json),
 # for its kind, position and distance; false: only its name decides (Sun, Moon, planets, comets, ISS, HD 8890 …).
 object_lookup: true

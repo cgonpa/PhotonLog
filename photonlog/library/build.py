@@ -41,6 +41,7 @@ DEFAULTS = {
     "night_cutoff_hour": 9,
     "site_radius_km": 10,
     "telescope_names": {},
+    "bortle_lookup": False,
     "filter_names": {},
     "default_telescope": None,
     "object_lookup": True,
@@ -91,9 +92,16 @@ def _resolve(p: str) -> Path:
 
 
 def _load_sites() -> dict[str, dict]:
+    """locations.yaml's sites; one without a Bortle number gets Clear Outside's estimate (core/skyglow.py)."""
+    from ..core import skyglow
+
     if not LOCATIONS_PATH.exists():
         return {}
-    return (yaml.safe_load(LOCATIONS_PATH.read_text(encoding="utf-8")) or {}).get("sites", {}) or {}
+    sites = (yaml.safe_load(LOCATIONS_PATH.read_text(encoding="utf-8")) or {}).get("sites", {}) or {}
+    cfg = load_config()
+    for s in sites.values():
+        s["bortle"], s["bortle_source"] = skyglow.bortle_for(s, cfg)
+    return sites
 
 
 def describe(t: RawTarget, catalog, overrides: dict) -> dict:
@@ -401,7 +409,7 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
             "image_errors": errors,
         },
         "sites": {k: {"name": v.get("name", k), "label": v.get("label"), "bortle": v.get("bortle"),
-                      "note": v.get("note")} for k, v in sites.items() if k in used_sites},
+                      "bortle_source": v.get("bortle_source"), "note": v.get("note")} for k, v in sites.items() if k in used_sites},
         "targets": targets,
         "sessions": sorted(sessions, key=lambda s: (s["date"], s["target"])),
     }
