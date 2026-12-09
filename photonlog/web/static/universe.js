@@ -166,16 +166,21 @@ Object.assign(layers, savedLayers);
 const CAT_VAR = {
   "Galaxy": "--type-galaxy", "Emission Nebula": "--type-emission", "Reflection Nebula": "--type-reflection",
   "Planetary Nebula": "--type-planetary", "Dark Nebula": "--type-dark", "Supernova Remnant": "--type-snr",
-  "Star Cluster": "--type-cluster", "Star": "--type-star", "Solar System": "--type-solar", "Other": "--type-other",
+  "Star Cluster": "--type-cluster", "Star": "--type-star", "Solar System": "--type-solar", "Satellite": "--type-satellite",
+  "Wide Field": "--type-wide", "Other": "--type-other",
 };
 /** The broad group for a catalog type, as photonlog/library/build.py's category_of() decides it. */
 function categoryOf(type) {
   const d = String(type || "").toLowerCase();
   for (const [p, c] of [["emission", "Emission Nebula"], ["reflection", "Reflection Nebula"], ["dark", "Dark Nebula"],
-    ["planetary", "Planetary Nebula"], ["supernova", "Supernova Remnant"]]) if (d.startsWith(p)) return c;
+    ["molecular cloud", "Dark Nebula"], ["planetary", "Planetary Nebula"], ["supernova", "Supernova Remnant"],
+    ["sun", "Solar System"], ["moon", "Solar System"], ["planet", "Solar System"], ["comet", "Solar System"],
+    ["asteroid", "Solar System"], ["space station", "Satellite"], ["satellite", "Satellite"],
+    ["wide field", "Wide Field"]]) if (d.startsWith(p)) return c;
   if (d.includes("galaxy")) return "Galaxy";
-  if (d.includes("cluster")) return "Star Cluster";
-  if (d === "star" || d.endsWith(" star")) return "Star";
+  if (d.includes("cluster") || d.includes("association")) return "Star Cluster";
+  if (d === "star" || d.endsWith(" star") || d.includes("*")) return "Star";
+  if (d.includes("nebula")) return "Emission Nebula";
   return "Other";
 }
 const rootCss = getComputedStyle(document.documentElement);

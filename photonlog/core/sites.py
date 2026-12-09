@@ -7,6 +7,7 @@ from pathlib import Path
 
 import yaml
 
+from . import skyglow
 from .paths import CONFIG_DIR
 
 
@@ -54,7 +55,7 @@ def load_locations(path: Path | None = None) -> Locations:
             lat=float(s["lat"]),
             lon=float(s["lon"]),
             elevation=float(s.get("elevation", 0)),
-            bortle=int(s.get("bortle", 0)),
+            bortle=skyglow.bortle_for(s, online=False)[0] or 0,     # typed, else Clear Outside's cached guess
             note=s.get("note", ""),
             region=s.get("region", ""),
             region_es=s.get("region_es", ""),

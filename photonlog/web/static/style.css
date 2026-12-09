@@ -27,6 +27,8 @@
   --type-dark: #8e9698;
   --type-star: #e8d9a8;
   --type-solar: #d4a843;
+  --type-satellite: #9fb4cc;
+  --type-wide: #7f8fb8;
   --type-other: #97a1a1;
 
   --r-sm: 12px;
@@ -134,6 +136,13 @@ h1.page-title { font-family: var(--font-display); font-weight: 400; font-size: 2
 }
 .sidebar-label { font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.2em; color: var(--fog); text-transform: uppercase; margin-bottom: 0.8rem; display: block; }
 .sidebar-section { margin-bottom: 2rem; }
+.sidebar-fold { display: flex; justify-content: space-between; align-items: center; width: 100%; background: none; border: 0;
+  padding: 0; cursor: pointer; text-align: left; }
+.sidebar-fold::after { content: "−"; font-size: 0.8rem; letter-spacing: 0; }
+.sidebar-fold:hover { color: var(--star); }
+.folded .sidebar-fold::after { content: "+"; }
+.folded .filter-btn:not(.active) { display: none; }
+.folded { margin-bottom: 1.4rem; }
 .search-input {
   width: 100%; background: var(--night); border: 1px solid var(--line); border-radius: var(--r-sm);
   padding: 0.7rem 0.9rem; color: var(--star); font-size: 0.9rem; min-height: 44px;
@@ -1141,6 +1150,10 @@ h1.page-title { font-family: var(--font-display); font-weight: 400; font-size: 2
 .su-where small { font-size: 0.66rem; opacity: 0.85; }
 .su-bortle { display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: var(--fog); }
 .su-bortle input { width: 3.6rem; padding: 0.4rem 0.5rem; }
+.su-bortle-note { grid-column: 1 / -1; margin: -0.25rem 0 0.2rem; font-size: 0.72rem; color: var(--fog); }
+.su-bortle-note a { color: inherit; }
+.su-bortle-note .link-btn { font-size: inherit; }
+.su-bortle-note .bad { color: #e0b070; }
 .su-remove { font-size: 0.75rem; color: var(--fog); display: flex; align-items: center; gap: 0.3rem; cursor: pointer; }
 .su-main select { background: var(--night); border: 1px solid var(--line); border-radius: var(--r-sm); padding: 0.45rem 0.6rem;
   color: var(--star); font: inherit; font-size: 0.85rem; max-width: 20rem; }

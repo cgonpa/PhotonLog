@@ -14,6 +14,7 @@ from pathlib import Path
 
 import yaml
 
+from ..core import objtypes
 from ..core.paths import CACHE_DIR, CONFIG_DIR, ROOT, remap
 from ..core import telescopes
 from ..core.sky import galactic
@@ -40,9 +41,11 @@ DEFAULTS = {
     "night_cutoff_hour": 9,
     "site_radius_km": 10,
     "telescope_names": {},
+    "bortle_lookup": False,
     "filter_names": {},
     "default_telescope": None,
     "default_site": None,
+    "object_lookup": True,
     "targets": {},
     "siril_cli": None,
     "siril_settings": None,
@@ -52,7 +55,10 @@ DEFAULTS = {
 # Broad groups for the sidebar and the card colour, from the catalog's detailed type.
 _PREFIX_CATEGORY = (
     ("emission", "Emission Nebula"), ("reflection", "Reflection Nebula"), ("dark", "Dark Nebula"),
-    ("planetary", "Planetary Nebula"), ("supernova", "Supernova Remnant"),
+    ("molecular cloud", "Dark Nebula"), ("planetary", "Planetary Nebula"), ("supernova", "Supernova Remnant"),
+    ("sun", "Solar System"), ("moon", "Solar System"), ("planet", "Solar System"), ("comet", "Solar System"),
+    ("asteroid", "Solar System"), ("space station", "Satellite"), ("satellite", "Satellite"),
+    ("wide field", "Wide Field"),
 )
 
 
@@ -63,10 +69,12 @@ def category_of(detail: str) -> str:
             return cat
     if "galaxy" in d:
         return "Galaxy"
-    if "cluster" in d:
+    if "cluster" in d or "association" in d:
         return "Star Cluster"
-    if d == "star" or d.endswith(" star"):
+    if d == "star" or d.endswith(" star") or "*" in d:
         return "Star"
+    if "nebula" in d:               # SIMBAD's plain "Nebula" (ISM, cloud, bubble): most are glowing gas
+        return "Emission Nebula"
     return "Other"
 
 
@@ -85,9 +93,16 @@ def _resolve(p: str) -> Path:
 
 
 def _load_sites() -> dict[str, dict]:
+    """locations.yaml's sites; one without a Bortle number gets Clear Outside's estimate (core/skyglow.py)."""
+    from ..core import skyglow
+
     if not LOCATIONS_PATH.exists():
         return {}
-    return (yaml.safe_load(LOCATIONS_PATH.read_text(encoding="utf-8")) or {}).get("sites", {}) or {}
+    sites = (yaml.safe_load(LOCATIONS_PATH.read_text(encoding="utf-8")) or {}).get("sites", {}) or {}
+    cfg = load_config()
+    for s in sites.values():
+        s["bortle"], s["bortle_source"] = skyglow.bortle_for(s, cfg)
+    return sites
 
 
 def describe(t: RawTarget, catalog, overrides: dict) -> dict:
@@ -99,7 +114,7 @@ def describe(t: RawTarget, catalog, overrides: dict) -> dict:
         # a folder like "NGC 457" is an id even off-catalog; "MilkyWay" or "Lunar" is not
         "id": ov.get("id") or (obj.id if obj else t.folder if CATALOG_RE.search(t.folder) else ov.get("name") or t.folder),
         "name": ov.get("name") or (obj.common_name if obj else t.folder),
-        "detail": ov.get("detail") or (obj.type if obj else ""),
+        "detail": ov.get("detail") or (obj.type if obj else (objtypes.by_name(t.folder) or ("", ""))[1]),
         "constellation": obj.constellation if obj else None,
         "distance": obj.distance_label if obj and obj.distance_ly else None,
         "magnitude": obj.magnitude_label if obj and obj.magnitude is not None else None,
@@ -113,7 +128,8 @@ def describe(t: RawTarget, catalog, overrides: dict) -> dict:
         "dec": obj.dec_deg if obj else None,
         "distance_ly": obj.distance_ly if obj else None,
     }
-    info["category"] = ov.get("category") or category_of(info["detail"])
+    info["category"] = ov.get("category") or category_of(info["detail"]) if info["detail"] else (
+        ov.get("category") or (objtypes.by_name(info["name"]) or ("Other",))[0])
     return info
 
 
@@ -332,6 +348,11 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     raw = scan_raw(raw_dir) if raw_dir.is_dir() else {}
     if not raw:
         log(f"no Seestar or Dwarf files found in {raw_dir}")
+    if catalog is not None and cfg.get("object_lookup", True):     # targets the catalog doesn't know: ask SIMBAD once
+        unknown = [t.folder for k, t in raw.items() if not cfg["targets"].get(k, {}).get("category")]
+        if objtypes.look_up(unknown, lambda n: catalog.find(n) is not None, log=log):
+            from ..core.catalog import Catalog
+            catalog = Catalog()
 
     infos = {k: describe(t, catalog, cfg["targets"]) for k, t in raw.items()}
     nights = {k: nights_for(t, int(cfg["night_cutoff_hour"])) for k, t in raw.items()}
@@ -399,7 +420,7 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
             "image_errors": errors,
         },
         "sites": {k: {"name": v.get("name", k), "label": v.get("label"), "bortle": v.get("bortle"),
-                      "note": v.get("note")} for k, v in sites.items() if k in used_sites},
+                      "bortle_source": v.get("bortle_source"), "note": v.get("note")} for k, v in sites.items() if k in used_sites},
         "targets": targets,
         "sessions": sorted(sessions, key=lambda s: (s["date"], s["target"])),
     }

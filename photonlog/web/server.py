@@ -165,6 +165,10 @@ class Handler(SimpleHTTPRequestHandler):
         if url.path == "/api/setup":
             self._api(setup.state)
             return
+        if url.path == "/api/setup/bortle":
+            q = parse_qs(url.query)
+            self._api(lambda: setup.bortle((q.get("lat") or [""])[0], (q.get("lon") or [""])[0]))
+            return
         if url.path == "/api/setup/check":
             self._api(lambda: setup.check((parse_qs(url.query).get("path") or [""])[0]))
             return
