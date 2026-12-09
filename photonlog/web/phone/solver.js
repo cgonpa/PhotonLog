@@ -548,8 +548,8 @@
     const seen = objs.filter((o) => o.seen === "yes" || o.seen === "faint");
     const nights = a.nights.length === 1 ? day(a.nights[0]) : `these ${a.nights.length} nights`;
     const sum = `On ${nights} IMCCE knows <b>${nf0.format(a.known)}</b> bodies in this field;
-      ${objs.length ? `<b>${objs.length}</b> ${objs.length === 1 ? "was" : "were"} bright enough for the Seestar (magnitude ${a.limit} or brighter)${seen.length ? `, and your subs show <b>${seen.length === objs.length ? (objs.length === 1 ? "it" : "all of them") : seen.length}</b>` : objs.length === 1 ? ", but it isn't clear in your subs" : ", none of them clear in your subs"}.`
-        : `none brighter than magnitude ${a.limit}, too faint for the Seestar.`}
+      ${objs.length ? `<b>${objs.length}</b> ${objs.length === 1 ? "was" : "were"} bright enough for your telescope (magnitude ${a.limit} or brighter)${seen.length ? `, and your subs show <b>${seen.length === objs.length ? (objs.length === 1 ? "it" : "all of them") : seen.length}</b>` : objs.length === 1 ? ", but it isn't clear in your subs" : ", none of them clear in your subs"}.`
+        : `none brighter than magnitude ${a.limit}, too faint for your telescope.`}
       ${a.left ? `${a.left} more night${a.left === 1 ? "" : "s"} not looked at yet (on the PC).` : ""}`;
     const rows = objs.map((o, i) => `<button type="button" class="ps-row" data-row="ast:${i}">
         <i class="ps-dot ast ${o.seen || "no"}"></i><span><b>${esc(astName(o))}</b> <small>${esc(AST_SEEN[o.seen])}</small>

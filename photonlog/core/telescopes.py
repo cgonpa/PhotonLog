@@ -296,15 +296,30 @@ def display_name(header: dict | None, cfg: dict | None = None) -> str | None:
     return name
 
 
-def solve_order(cfg: dict | None = None, tolerance: float = 0.1) -> list[Telescope]:
-    """The profiles a plate solve tries, the default first; one of each focal length and pixel (within `tolerance`,
-    which the solver's own search covers: the S50's 250 mm is the S50 Pro's 260). Of the built-in scopes only the
-    default's maker's are tried (a Seestar library never waits on Dwarf focal lengths); a scope telescopes.yaml adds
-    or changes is always tried."""
-    first = default(cfg)
+def camera(name: str | None, cfg: dict | None = None) -> Telescope | None:
+    """The optics a picture went through, from the name a session gives its telescope: the scope's profile, or for
+    "<scope> · wide-angle camera" its wide-angle camera's focal length, pixel and sensor (None where they're unknown)."""
+    t = find(name, cfg)
+    if t is None or not str(name).endswith(_WIDE_SUFFIX):
+        return t
+    if not t.has_wide:
+        return None
+    return replace(t, name=t.name + _WIDE_SUFFIX, focal_mm=t.wide_focal_mm, pixel_um=t.wide_pixel_um,
+                   sensor_px=t.wide_sensor_px)
+
+
+def solve_order(cfg: dict | None = None, tolerance: float = 0.1, first: Telescope | None = None) -> list[Telescope]:
+    """The profiles a plate solve tries: `first` (the telescope the target's nights were taken with, as the scan
+    read it), then the default, then the rest; one of each focal length and pixel (within `tolerance`, which the
+    solver's own search covers: the S50's 250 mm is the S50 Pro's 260). Of the built-in scopes only those of the
+    first's and the default's makers are tried (a Seestar library never waits on Dwarf focal lengths); a scope
+    telescopes.yaml adds or changes is always tried."""
+    main = default(cfg)
+    first = first or main
+    makers = {first.maker, main.maker} - {""}
     out: list[Telescope] = []
-    for t in (first, *profiles(cfg).values()):
-        if t.maker and first.maker and t.maker != first.maker:
+    for t in (first, main, *profiles(cfg).values()):
+        if t.maker and makers and t.maker not in makers:
             continue
         if not any(abs(t.focal_mm / o.focal_mm - 1) <= tolerance and abs(t.pixel_um / o.pixel_um - 1) <= tolerance
                    for o in out):

@@ -28,6 +28,9 @@ night_cutoff_hour: 9
 # A session is tagged with a site from config/locations.yaml when the scope's GPS position
 # (SITELAT/SITELONG in the FITS header) is within this distance of it.
 site_radius_km: 10
+# Where a night with no GPS position goes (a Dwarf writes its position only into stacked.jpg, and only when Location
+# is on in the DWARFLAB app): the only site when there is one, else this one (a key in locations.yaml; Settings).
+default_site: null
 
 # A library made on another computer (python -m photonlog import): where the folders its stored paths name are
 # on this one, e.g. a Windows drive read from a Mac or a Linux server. The longest "from" a path starts with
@@ -47,6 +50,8 @@ telescope_names:
 filter_names:
   IRCUT: IR-cut filter
   LP: LP filter (dual-band Hα/OIII)
+  Astro: Astro filter
+  HO: Duo-band filter (Hα/OIII)
 # true: a site in locations.yaml without a bortle: number gets Clear Outside's estimate for its position, looked
 # up when you save it or scan (this sends the site's position to clearoutside.com; kept in cache/skyglow.json).
 # false: only when you press "Look up online" under a site in Settings. A number you type always wins.

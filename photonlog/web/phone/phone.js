@@ -264,7 +264,7 @@
   // The cards or the video of the version shown, rendered by the PC: the cards picked, the video set up here (its
   // stops as last set in the PC page); one after another, as on the PC, the queue under the buttons and in the panel
   const CARD_NAME = { glass_cover: "Cover", glass_starless: "Without the stars", glass_frame: "What's in this frame",
-    glass_stars: "The stars in this photo", glass_hr: "What kind of stars", glass_compare: "Seestar vs Hubble",
+    glass_stars: "The stars in this photo", glass_hr: "What kind of stars", glass_compare: "Your telescope vs Hubble",
     glass_session: "Imaging session", glass_galaxy: "Galactic radar", glass_galaxy3d: "Galactic 3D",
     glass_milkyway: "Milky Way to scale", object: "Data card", light: "When that light left", ladder: "Distance ladder",
     galaxy: "Galactic radar", galaxy3d: "Galactic 3D", milkyway: "Milky Way to scale", universe_sky: "On the sky" };

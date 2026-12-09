@@ -146,7 +146,7 @@
   <section class="page-head">
     <div class="page-head-inner">
       <div>
-        <div class="eyebrow">Guide · Seestar</div>
+        <div class="eyebrow">Guide · Seestar and Dwarf</div>
         <h1 class="page-title">From a night out to PhotonLog</h1>
         <div class="subline">Copy, stack, process, and where each file goes</div>
       </div>
@@ -166,14 +166,17 @@
 
 <ol class="steps" id="steps" data-path="all">
   <li>
-    <div class="label">Seestar → File Explorer</div>
-    <div class="what">Copy the night to your Seestar folder</div>
-    <div>Copy the <code>&lt;target&gt;</code> and <code>&lt;target&gt;_sub</code> folders from the Seestar into your Seestar folder (the one set in <b class="ui">Settings</b>, <code>Raw_Seestar</code> say), as they are, without renaming anything.</div>
+    <div class="label">Telescope → File Explorer</div>
+    <div class="what">Copy the night to your telescope's folder</div>
+    <div>Copy the night off the scope into your telescope's folder (the one set in <b class="ui">Settings</b>), as it is, without renaming anything.
+      <b>Seestar:</b> the <code>&lt;target&gt;</code> and <code>&lt;target&gt;_sub</code> folders (into <code>Raw_Seestar</code>, say).
+      <b>Dwarf:</b> the night's <code>DWARF_RAW_…</code> folders, from the scope's <code>Astronomy</code> folder into yours.</div>
     <details class="more"><summary>Detail</summary><div class="body">
       <ul>
-        <li>The target already has a folder from another night? Copy over it: the new subs go into the <b>same</b> <code>&lt;target&gt;_sub</code>. The time in each sub's name already tells the nights apart.</li>
-        <li>Don't make a folder per night (<code>M 13_sub_secondnight</code>): to stack only some nights, take the other path.</li>
-        <li><code>&lt;target&gt;</code> holds the Seestar's own stacks (<code>Stacked_…</code>); <code>&lt;target&gt;_sub</code>, the subs (<code>Light_…fit</code>).</li>
+        <li><b>Seestar:</b> the target already has a folder from another night? Copy over it: the new subs go into the <b>same</b> <code>&lt;target&gt;_sub</code>. The time in each sub's name already tells the nights apart. Don't make a folder per night (<code>M 13_sub_secondnight</code>): to stack only some nights, take the other path.</li>
+        <li><b>Seestar:</b> <code>&lt;target&gt;</code> holds the Seestar's own stacks (<code>Stacked_…</code>); <code>&lt;target&gt;_sub</code>, the subs (<code>Light_…fit</code>).</li>
+        <li><b>Dwarf:</b> each run is a folder of its own, <code>DWARF_RAW_TELE_&lt;target&gt;_EXP_15_GAIN_60_&lt;date and time&gt;</code> (<code>WIDE</code> for the wide-angle camera). It holds the subs (<code>15s60_Astro_…fits</code>), the Dwarf's own stack (<code>stacked-16_…fits</code>) and <code>shotsInfo.json</code>. Subs whose names start with <code>failed_</code> are the ones the Dwarf's stacking left out, and PhotonLog skips them.</li>
+        <li><b>Dwarf:</b> <code>CALI_FRAME</code>, <code>DWARF_DARK</code> and the like are calibration folders, not nights: copying them along does no harm.</li>
       </ul>
     </div></details>
   </li>
@@ -184,7 +187,7 @@
     <details class="more"><summary>Detail</summary><div class="body">
       <p>This makes a folder in <code>STACKING/</code>, for example <code>M 13_2026-09-11+2026-09-14</code>, with <b>links</b> (hard links) to those subs.</p>
       <ul>
-        <li>It takes no extra space and moves nothing out of your Seestar folder.</li>
+        <li>It takes no extra space and moves nothing out of your telescope's folder.</li>
         <li>Your stacking program's working files and the stack then land in the set's folder, not among the subs.</li>
       </ul>
     </div></details>
@@ -192,7 +195,7 @@
   <li>
     <div class="label">Your stacking program</div>
     <div class="what"><span data-only="all">Stack the target's subs</span><span data-only="set">Stack the set</span></div>
-    <div>Point your stacking program (StackingWizard, Siril, …) at <code data-only="all">Raw_Seestar/&lt;target&gt;_sub</code><code data-only="set">STACKING/&lt;the set&gt;</code>.<span data-only="all"> The target doesn't need to be in PhotonLog yet.</span></div>
+    <div>Point your stacking program (StackingWizard, Siril, …) at <span data-only="all"><code>Raw_Seestar/&lt;target&gt;_sub</code> (a Seestar) or the night's <code>DWARF_RAW_…</code> folder (a Dwarf)</span><code data-only="set">STACKING/&lt;the set&gt;</code>.<span data-only="all"> The target doesn't need to be in PhotonLog yet.</span></div>
     <details class="more"><summary>Detail</summary><div class="body">
       <ul>
         <li><b>First without drizzle</b>, to check it. Drizzle 2× takes about ten times longer: keep it for the version you'll process.</li>
@@ -300,7 +303,8 @@
 <h2 id="folders">Where each file goes</h2>
 <p class="hint">A suggested layout: one folder per target in <code>PROCESSED</code>, named by its ID without spaces.</p>
 <div class="folders card">
-  <code>Raw_Seestar/M 13_sub/</code><span>The subs, just as you copied them off the Seestar. Never touched.</span>
+  <code>Raw_Seestar/M 13_sub/</code><span>A Seestar's subs, just as you copied them off the scope. Never touched.</span>
+  <code>Astronomy/DWARF_RAW_TELE_M 13_…/</code><span>A Dwarf's subs, a folder per run, just as you copied them off the scope. Never touched.</span>
   <code>STACKING/</code><span>The sets of nights (links). Removed with <b>Remove</b> when you're done.</span>
   <code>PROCESSED/M13/stacks/</code><span>Each stack, with its receipt or sequence files.</span>
   <code>PROCESSED/M13/final/</code><span>Your finished images (JPG, and the TIFF if you keep one).</span>
@@ -339,14 +343,14 @@
       <li class="link"><div class="arrow">↓</div><div class="how"><b>Target:</b> the ID in the file's name (or its folder's). <b>Stack:</b> <code>667f</code> = that target's stack with 667 frames. If there are two stacks with 667, the newest one before the image.</div></li>
       <li><div class="node">Stack<small>.fits</small></div>
         <div class="ex"><code>NGC_281_drizzle2x_wizardstack_667f.fits</code></div></li>
-      <li class="link"><div class="arrow">↓</div><div class="how">The receipt is in the <b>same folder</b> as the stack and names it. PhotonLog looks for receipts in your Seestar folder, <code>STACKING</code> and your processed folders.</div></li>
+      <li class="link"><div class="arrow">↓</div><div class="how">The receipt is in the <b>same folder</b> as the stack and names it. PhotonLog looks for receipts in your telescope's folder, <code>STACKING</code> and your processed folders.</div></li>
       <li><div class="node">Receipt<small>list of subs</small></div>
         <div class="ex"><code>…_667f_receipts.txt</code></div></li>
       <li class="link"><div class="arrow">↓</div><div class="how">One line per sub that went in, with the <b>sub's name</b>.</div></li>
-      <li><div class="node">Subs<small>Raw_Seestar</small></div>
+      <li><div class="node">Subs<small>your telescope's folder</small></div>
         <div class="ex"><code>Light_NGC 281_10.0s_LP_20260922-213826.fit</code><br>
           <code>Light_NGC 281_20.0s_LP_20261005-202814.fit</code><br>… 667 in all</div></li>
-      <li class="link"><div class="arrow">↓</div><div class="how">The <b>name of each sub</b> holds its exposure (<code>10.0s</code>, <code>20.0s</code>) and the date and time (<code>20260922-213826</code>). Before 09:00 counts as the night before. The hours are the sum, sub by sub.</div></li>
+      <li class="link"><div class="arrow">↓</div><div class="how">The <b>name of each sub</b> holds its exposure (<code>10.0s</code>, <code>20.0s</code>) and the date and time (<code>20260922-213826</code>); a Dwarf's (<code>15s60_Astro_20261204-223912345_8C.fits</code>) too, on the scope's local clock. Before 09:00 counts as the night before. The hours are the sum, sub by sub.</div></li>
       <li><div class="node">Nights and hours</div>
         <div class="ex">
           22 Sep · 506 × 10 s + 6 × 20 s<br>
@@ -366,7 +370,7 @@
   </div></details>
   <details class="card"><summary>What can I delete?</summary><div class="a">
     <ul>
-      <li><span style="color:var(--g-ok)">Keep:</span> every stack a finished image came from, with its receipt; the subs (<code>.fit</code>) in your Seestar folder.</li>
+      <li><span style="color:var(--g-ok)">Keep:</span> every stack a finished image came from, with its receipt; the subs (<code>.fit</code>, <code>.fits</code>) in your telescope's folder.</li>
       <li><span style="color:var(--g-warn)">Can go:</span> stacks nothing came from, your programs' intermediate files, and the subs' small <code>.jpg</code> previews if you don't look at them (PhotonLog counts each sub from its <code>.fit</code>).</li>
     </ul>
   </div></details>
@@ -374,7 +378,7 @@
     <p>Anything before 09:00 counts as the night before. A sub from 1 a.m. on 12 October belongs to the night of the 11th.</p>
   </div></details>
   <details class="card"><summary>The Stacking set button gives a link error</summary><div class="a">
-    <p>Hard links only work on the same drive. <code>STACKING</code> has to be on the same drive as your Seestar folder (it's <code>stacking_dir</code> in <code>config/library.yaml</code>).</p>
+    <p>Hard links only work on the same drive. <code>STACKING</code> has to be on the same drive as your telescope's folder (it's <code>stacking_dir</code> in <code>config/library.yaml</code>).</p>
   </div></details>
   <details class="card"><summary>Why don't the hours match the stack's own header?</summary><div class="a">
     <p>PhotonLog adds up the exposure of every sub the receipt says was used. A stack's header (<code>LIVETIME</code>) can get it wrong with mixes of 10 s and 20 s subs, and with stacks of stacks.</p>

@@ -643,7 +643,7 @@ def solve_frame(key: str, path: str, log=print) -> dict:
         raise ValueError(f"{Path(path).name} is not one of {t['name']}'s processed images")
     cfg = library_config()
     sol = platesolve.solve(_frame_path(path), t.get("ra"), t.get("dec"), platesolve.find_siril(cfg.get("siril_cli")),
-                           log=log)
+                           log=log, telescope=platesolve.target_telescope(data, key))
     sol["target"] = t.get("catalog_id") or t["id"]
     platesolve.save(sol)
     lookup_frame(sol, cfg, log)

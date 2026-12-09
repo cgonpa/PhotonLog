@@ -127,7 +127,7 @@ def subs_index(raw: dict, cutoff_hour: int) -> dict[str, Sub]:
     for t in raw.values():
         for (kind, stem), item in t.items.items():
             if kind == "sub" and item.exp:
-                out[stem + ".fit"] = Sub(t.key, night_of(item.ts, cutoff_hour), item.exp, item.filt or "")
+                out[item.files["fit"].name if "fit" in item.files else stem + ".fit"] = Sub(t.key, night_of(item.ts, cutoff_hour), item.exp, item.filt or "")
     return out
 
 

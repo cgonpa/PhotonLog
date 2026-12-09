@@ -2540,7 +2540,7 @@ function renderExportHead() {
   const near = Math.min(...imaged.map((o) => o.dist)), far = Math.max(...imaged.map((o) => o.dist));
   const secs = all.reduce((n, o) => n + (o.crop ? 0 : o.agg.seconds), 0);
   const nights = new Set(DATA.sessions.map((s) => s.date)).size;
-  $("#exportHead").innerHTML = `<div class="eh-eyebrow">My universe · ${esc(DATA.meta.eyebrow || "Seestar")}</div>
+  $("#exportHead").innerHTML = `<div class="eh-eyebrow">My universe · ${esc(DATA.meta.eyebrow || "PhotonLog")}</div>
     <div class="eh-title">${all.length} targets, from <em>${fmtDistWords(near)}</em><br>to <em>${fmtDistWords(far)}</em> away</div>
     <div class="eh-sub">${hrs(secs)} h · ${nights} nights · ${esc(DATA.meta.subtitle || "")}</div>`;
   $("#exportHead").hidden = false;

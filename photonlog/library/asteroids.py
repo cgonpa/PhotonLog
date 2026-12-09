@@ -86,6 +86,16 @@ def julian(t: datetime) -> float:
     return t.timestamp() / 86400.0 + 2440587.5
 
 
+def _local_tz():
+    from zoneinfo import ZoneInfo
+
+    from ..core.sites import load_locations
+    try:
+        return ZoneInfo(load_locations().timezone)
+    except Exception:  # noqa: BLE001 - no locations.yaml: UTC, as the Seestar writes
+        return timezone.utc
+
+
 def night_frames(target: str, night: date, raw_dir: Path, cutoff_hour: int) -> list[Frame]:
     """Every sub of one target and night still on disk, in time order, with its mid-exposure time (UTC)."""
     from astropy.io import fits
@@ -105,7 +115,12 @@ def night_frames(target: str, night: date, raw_dir: Path, cutoff_hour: int) -> l
             warnings.simplefilter("ignore")
             h = fits.getheader(it.files["fit"])
         exp = float(h.get("EXPTIME") or it.exp or 0)
-        start = datetime.fromisoformat(str(h["DATE-OBS"])).replace(tzinfo=timezone.utc)
+        start = datetime.fromisoformat(str(h["DATE-OBS"]))
+        if str(h.get("ORIGIN") or "").strip().upper() == "DWARFLAB":
+            # a Dwarf's DATE-OBS is the end of the exposure, on the local clock (locations.yaml's timezone)
+            start = (start - timedelta(seconds=exp)).replace(tzinfo=_local_tz()).astimezone(timezone.utc)
+        else:
+            start = start.replace(tzinfo=timezone.utc)
         out.append(Frame(it.files["fit"], start + timedelta(seconds=exp / 2), exp, float(h["RA"]), float(h["DEC"]),
                          float(h.get("SITELAT") or 0), float(h.get("SITELONG") or 0),
                          binned_scale(float(h.get("XPIXSZ") or PIXEL_UM), float(h.get("FOCALLEN") or FOCAL_MM))))

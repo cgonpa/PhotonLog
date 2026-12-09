@@ -44,6 +44,7 @@ DEFAULTS = {
     "bortle_lookup": False,
     "filter_names": {},
     "default_telescope": None,
+    "default_site": None,
     "object_lookup": True,
     "targets": {},
     "siril_cli": None,
@@ -163,6 +164,14 @@ def telescope_name(header: dict | None, cfg: dict) -> str | None:
     return telescopes.display_name(header, cfg)
 
 
+def fallback_site(sites: dict, cfg: dict) -> str | None:
+    """Where a night with no position was (a Dwarf with Location off): the only site when there is just one,
+    else default_site in config/library.yaml, picked in Settings."""
+    if len(sites) == 1:
+        return next(iter(sites))
+    return cfg.get("default_site") if cfg.get("default_site") in sites else None
+
+
 def session_json(n: Night, cfg: dict, sites: dict, media: MediaCache) -> dict:
     h = n.header or {}
     site, gps = None, None
@@ -170,6 +179,8 @@ def session_json(n: Night, cfg: dict, sites: dict, media: MediaCache) -> dict:
         lat, lon = float(h["SITELAT"]), float(h["SITELONG"])
         gps = [round(lat, 3), round(lon, 3)]
         site = nearest_site(lat, lon, sites, float(cfg["site_radius_km"]))
+    else:
+        site = fallback_site(sites, cfg)
     filters: dict[str, dict] = {}
     for g in n.groups:
         if g.filt:
@@ -336,7 +347,7 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     media = MediaCache(CACHE_DIR / "media")
     raw = scan_raw(raw_dir) if raw_dir.is_dir() else {}
     if not raw:
-        log(f"no Seestar files found in {raw_dir}")
+        log(f"no Seestar or Dwarf files found in {raw_dir}")
     if catalog is not None and cfg.get("object_lookup", True):     # targets the catalog doesn't know: ask SIMBAD once
         unknown = [t.folder for k, t in raw.items() if not cfg["targets"].get(k, {}).get("category")]
         if objtypes.look_up(unknown, lambda n: catalog.find(n) is not None, log=log):

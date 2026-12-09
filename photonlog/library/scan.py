@@ -7,8 +7,17 @@ Everything except the observing site comes from file names, which the Seestar wr
     MilkyWay/<YYYYMMDD-HHMMSS>.fit, MilkyWay_sub/<YYYYMMDD-HHMMSS>.jpg    wide-angle camera
     Lunar_photo/<YYYY-MM-DD-HHMMSS>-Lunar.jpg, Solar_video/…-Solar.mp4      Moon and Sun
 
-with "mosaic_" in front of the object for mosaics and timestamps in local time. A sub counts
-once whether its .fit, its .jpg or both are on disk. Subs are not always saved (or get deleted),
+with "mosaic_" in front of the object for mosaics and timestamps in local time. A DWARFLAB Dwarf's Astronomy
+folder has one folder per run instead:
+
+    DWARF_RAW_<TELE|WIDE>_<object>_EXP_<exp>_GAIN_<gain>_<YYYY-MM-DD-HH-MM-SS-mmm>/
+        <object>_<exp>s<gain>_<filter>_<YYYYMMDD-HHMMSSmmm>_<temp>C.fits     one sub (no filter on the wide-angle camera)
+        failed_<…>.fits                                                     a sub the scope's stacking rejected
+        stacked-16_<object>_<exp>s<gain>_<filter>_<YYYYMMDD-HHMMSSmmm>.fits  the run's onboard stack; stacked.jpg shows it
+
+the object left out when the run had no target, and timestamps the end of each exposure, in local time as the
+Seestar's are. Its CALI_FRAME, DWARF_DARK, Solving_Failed, RESTACKED and STARTRAILS folders are not observing runs.
+A sub counts once whether its .fit, its .jpg or both are on disk. Subs are not always saved (or get deleted),
 so a night's frame count is the larger of the subs on disk and what the onboard stacks say they
 contain. One FITS header per night is read for the GPS position, telescope and focal length.
 """
@@ -32,6 +41,16 @@ BARE_RE = re.compile(rf"^{_TS}\.(?P<ext>fits?|jpg)$", re.I)
 SUNMOON_RE = re.compile(r"^(?P<d>\d{4}-\d{2}-\d{2})-(?P<t>\d{6})-[A-Za-z]+[^.]*\.(?P<ext>jpg|mp4)$", re.I)
 # "M 31_sub", "Lunar_photo"; anything after the suffix is a note added by hand ("NGC 7331_sub_secondnight")
 FOLDER_SUFFIX_RE = re.compile(r"_(sub|photo|video)(?:_.*)?$", re.I)
+
+# DWARFLAB
+_DTS = r"(?P<ts>\d{8}-\d{9})"
+_DEXP = r"(?P<exp>\d+(?:\.\d+)?)s(?P<gain>\d+)_(?:(?P<filt>[A-Za-z0-9]*)_)?"
+DWARF_DIR_RE = re.compile(r"^DWARF_RAW_(?P<cam>TELE|WIDE)_(?:(?P<obj>.*?)_)?EXP_(?P<exp>\d+(?:\.\d+)?)_GAIN_\d+_"
+                          r"(?P<ts>\d{4}(?:-\d{2}){5}-\d{3})$", re.I)
+DWARF_SUB_RE = re.compile(rf"^(?:(?P<obj>.+?)_)??{_DEXP}{_DTS}_-?\d+C\.(?P<ext>fits?|jpg)$", re.I)
+DWARF_STACK_RE = re.compile(rf"^stacked-16_(?:(?P<obj>.+?)_)??{_DEXP}_?{_DTS}\.(?P<ext>fits?)$", re.I)
+DWARF_OTHER_DIRS = {"cali_frame", "dwarf_dark", "solving_failed", "restacked", "startrails"}
+DWARF_NO_TARGET = {"TELE": "Unnamed target", "WIDE": "Wide field"}
 
 HEADER_KEYS = ("SITELAT", "SITELONG", "TELESCOP", "CREATOR", "CAMERA", "WIDECAM", "FOCALLEN", "EXPTIME", "STACKCNT", "FILTER", "RA", "DEC")
 
@@ -122,11 +141,62 @@ def _classify(t: RawTarget, entry: os.DirEntry, in_sub_folder: bool) -> None:
     item.files[_ext(m["ext"])] = Path(entry.path)
 
 
+def _dwarf_ts(s: str) -> datetime:
+    """"20261204-234950931" -> 2026-12-04 23:49:50.931."""
+    return _parse_ts(s[:15]) + timedelta(milliseconds=int(s[15:]))
+
+
+def _dwarf_stack_count(folder: str, fit: Path | None) -> int | None:
+    """Frames in a Dwarf run's onboard stack: shotsInfo.json's shotsStacked, else the stack's STACKCNT."""
+    import json
+
+    try:
+        with open(os.path.join(folder, "shotsInfo.json"), encoding="utf-8") as f:
+            n = json.load(f).get("shotsStacked")
+        if n:
+            return int(n)
+    except (OSError, ValueError, TypeError):
+        pass
+    h = read_header(fit) if fit else None
+    return int(h["STACKCNT"]) if h and h.get("STACKCNT") else None
+
+
+def _scan_dwarf(targets: dict[str, RawTarget], entry: os.DirEntry, m: re.Match) -> None:
+    """One Dwarf run folder: its subs (not the ones its stacking rejected) and its onboard stack."""
+    base = (m["obj"] or "").strip() or DWARF_NO_TARGET[m["cam"].upper()]
+    t = targets.setdefault(norm(base), RawTarget(key=norm(base), folder=base))
+    stack, stack_jpg = None, None
+    for f in os.scandir(entry.path):         # its Thumbnail folder holds small copies of the subs: not needed
+        if not f.is_file():
+            continue
+        name = f.name
+        if name.lower() == "stacked.jpg":
+            stack_jpg = Path(f.path)
+        elif (s := DWARF_STACK_RE.match(name)):
+            stack = Item("stack", _dwarf_ts(s["ts"]), float(s["exp"]), s["filt"] or None, files={"fit": Path(f.path)})
+        elif not name.lower().startswith("failed_") and (s := DWARF_SUB_RE.match(name)):
+            stem = name.rsplit(".", 1)[0]
+            item = t.items.setdefault(("sub", stem), Item("sub", _dwarf_ts(s["ts"]), float(s["exp"]), s["filt"] or None))
+            item.files[_ext(s["ext"])] = Path(f.path)
+    if stack or stack_jpg:
+        if stack is None:                   # a stack shown but not saved as FITS: the run's own name and time
+            stack = Item("stack", datetime.strptime(m["ts"][:19], "%Y-%m-%d-%H-%M-%S"), float(m["exp"]), None)
+        if stack_jpg:
+            stack.files["jpg"] = stack_jpg
+        stack.n = _dwarf_stack_count(entry.path, stack.files.get("fit"))
+        t.items[("stack", entry.name)] = stack
+
+
 def scan_raw(raw_dir: Path) -> dict[str, RawTarget]:
-    """Group every recognised file under raw_dir by target (folder name minus _sub/_photo/…)."""
+    """Group every recognised file under raw_dir by target (folder name minus _sub/_photo/…; a Dwarf run's object)."""
     targets: dict[str, RawTarget] = {}
     for entry in sorted(os.scandir(raw_dir), key=lambda e: e.name.lower()):
         if not entry.is_dir():
+            continue
+        if (m := DWARF_DIR_RE.match(entry.name)):
+            _scan_dwarf(targets, entry, m)
+            continue
+        if entry.name.lower() in DWARF_OTHER_DIRS:
             continue
         base = FOLDER_SUFFIX_RE.sub("", entry.name)
         mosaic = bool(re.search(r"_mosaic$", base, re.I))
@@ -195,7 +265,7 @@ def nights_for(t: RawTarget, cutoff_hour: int) -> list[Night]:
         night = (it.ts - timedelta(hours=cutoff_hour)).date()
         by_night[night].append(it)
         if kind == "sub":
-            sub_files[night].append((it.ts, stem + ".fit", it.exp))
+            sub_files[night].append((it.ts, it.files["fit"].name if "fit" in it.files else stem + ".fit", it.exp))
 
     nights = []
     for night, items in sorted(by_night.items()):
@@ -228,15 +298,41 @@ def nights_for(t: RawTarget, cutoff_hour: int) -> list[Night]:
 
         header_from = [i.files["fit"] for i in subs if "fit" in i.files] or \
             [s.files["fit"] for s in sorted(stacks, key=lambda s: s.ts) if "fit" in s.files]
+        header = night_header(header_from)
+        if not header or header.get("SITELAT") is None or header.get("SITELONG") is None:
+            # a Dwarf writes no position into its FITS files, only into its stacked.jpg (when Location is on in
+            # the DWARFLAB app): the night's latest stack that has one
+            for s in sorted(shown, key=lambda s: s.ts, reverse=True):
+                if (where := jpg_position(s.files["jpg"])):
+                    header = {**(header or dict.fromkeys(HEADER_KEYS)), "SITELAT": where[0], "SITELONG": where[1]}
+                    break
         nights.append(Night(
             target=t.key, night=night, groups=groups, start=start, end=end,
             photos=sum(1 for i in media if i.kind == "photo"),
             videos=sum(1 for i in media if i.kind == "video"),
             best_image=best_image, best_frames=best_frames, best_seconds=best_seconds,
-            header=night_header(header_from),
+            header=header,
             sub_files=sorted(sub_files[night]),
         ))
     return nights
+
+
+def jpg_position(path: Path) -> tuple[float, float] | None:
+    """(lat, lon) from a JPEG's EXIF GPS block, or None (no GPS, damaged, or 0, 0)."""
+    from PIL import Image
+
+    try:
+        with Image.open(path) as im:
+            gps = im.getexif().get_ifd(0x8825)
+        def deg(v, ref) -> float:
+            d = float(v[0]) + float(v[1]) / 60 + float(v[2]) / 3600
+            return -d if str(ref).upper() in ("S", "W") else d
+        lat, lon = deg(gps[2], gps.get(1, "N")), deg(gps[4], gps.get(3, "E"))
+    except Exception:  # noqa: BLE001 - no GPS block, or one that doesn't read: no position
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lon <= 180) or (lat == 0 and lon == 0):
+        return None
+    return round(lat, 5), round(lon, 5)
 
 
 def night_header(paths: list[Path], samples: int = 7) -> dict | None:

@@ -125,9 +125,38 @@ def _siril_path(p: Path) -> str:
     return '"' + p.resolve().as_posix().replace('"', '\\"') + '"'
 
 
+def target_telescope(data: dict, key: str) -> str | None:
+    """The telescope a target's nights were mostly taken with, as the scan names it (the main camera over the
+    wide-angle one when both were used), for a solve to try first."""
+    count: dict[str, int] = {}
+    for s in data.get("sessions") or []:
+        if s.get("target") == key and s.get("telescope"):
+            count[s["telescope"]] = count.get(s["telescope"], 0) + 1
+    if not count:
+        return None
+    return max(count, key=lambda n: (not n.endswith(" · wide-angle camera"), count[n]))
+
+
+def _first_scope(image: Path, telescope: str | None) -> telescopes.Telescope | None:
+    """The optics to try first: the telescope the target's nights name, else the one a FITS image's header names."""
+    if telescope:
+        return telescopes.camera(telescope)
+    if image.suffix.lower() in (".fit", ".fits", ".fts"):
+        from astropy.io import fits
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                header = dict(fits.getheader(image))
+        except (OSError, ValueError):
+            return None
+        return telescopes.camera(telescopes.display_name(header))
+    return None
+
+
 def solve(image: Path, ra: float | None, dec: float | None, siril: Path, pixel_size: float | None = None,
-          log=print, timeout: float = 180) -> dict:
-    """Plate-solve one image. Returns the solution in the schema of data/solves/*.json."""
+          log=print, timeout: float = 180, telescope: str | None = None) -> dict:
+    """Plate-solve one image, trying the optics of `telescope` (as a session names it) first. Returns the solution
+    in the schema of data/solves/*.json."""
     from astropy.io import fits
     from PIL import Image, ImageOps
 
@@ -138,7 +167,7 @@ def solve(image: Path, ra: float | None, dec: float | None, siril: Path, pixel_s
     tried = []
     with tempfile.TemporaryDirectory(prefix="photonlog-solve-") as tmp:
         work = Path(tmp)
-        order = telescopes.solve_order()
+        order = telescopes.solve_order(first=_first_scope(image, telescope))
         for t, px in ((t, px) for t in order for px in _scale_order(width, height, pixel_size, t)):
             focal = t.focal_mm
             scope = "" if t is order[0] else f", {focal:g} mm ({t.name})"
