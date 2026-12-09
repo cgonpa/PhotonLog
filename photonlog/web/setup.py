@@ -22,7 +22,7 @@ from pathlib import Path
 
 import yaml
 
-from ..core import skyglow, telescopes
+from ..core import geocode, skyglow, telescopes
 from ..core.platform import TRASH
 from ..library.build import CONFIG_PATH, DATA_PATH, LOCATIONS_PATH, WIDE_CAMERA, _resolve, load_config
 from ..library.scan import distance_km
@@ -290,6 +290,20 @@ def bortle(lat: str, lon: str) -> dict:
     return {"ok": True, "estimate": est}
 
 
+def find_place(text: str) -> dict:
+    """Places for a town or address typed in Settings, from OpenStreetMap, when "Find" is pressed."""
+    text = text.strip()
+    if not text:
+        raise ValueError("Type a town or a place to look for, such as “San Marcos, CA”.")
+    try:
+        places = geocode.search(text)
+    except (OSError, ValueError):
+        raise ValueError("OpenStreetMap couldn't be reached: type the latitude and longitude instead.") from None
+    if not places:
+        raise ValueError(f"OpenStreetMap found no place called “{text}”.")
+    return {"ok": True, "places": places}
+
+
 def save(body: dict) -> dict:
     raw_dir = str(body.get("raw_dir") or "").strip()
     if not raw_dir:
@@ -327,8 +341,10 @@ def save(body: dict) -> dict:
         if site.get("region") != region:
             site.pop("region_es", None)         # the Spanish one was of the old region
         site.update(name=name, region=region, bortle=bortle)
-        if not key or key not in old_sites:
+        new = not key or key not in old_sites
+        if new:
             key = _slug(name, set(sites) | set(old_sites))
+        if new or row.get("moved"):         # a new site, or a saved one whose position was changed in Settings
             try:
                 lat, lon = float(row["lat"]), float(row["lon"])
             except (KeyError, TypeError, ValueError):

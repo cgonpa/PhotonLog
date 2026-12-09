@@ -4162,6 +4162,27 @@ ${p.terms}`;            // what a card or a post would have to carry
   }
 
   // under a site: where its Bortle number comes from, typed by you or Clear Outside's estimate, and a way to ask again
+  // under a site being added or moved: a town or address, looked up on OpenStreetMap only when Find is pressed
+  function findRow(r, i) {
+    const pick = r.places?.length > 1 ? `<select data-su-place="${i}" aria-label="Places OpenStreetMap found">${r.places.map((p, j) =>
+      `<option value="${j}"${j === r.placeIdx ? " selected" : ""}>${esc(p.label)}</option>`).join("")}</select>` : "";
+    return `<div class="su-find">
+        <input type="text" data-su-site="${i}" data-k="findText" value="${esc(r.findText || "")}" placeholder="Town or place, e.g. San Marcos, CA" aria-label="Town or place to find" spellcheck="false">
+        <button class="ghost-btn" type="button" data-su-find="${i}"${r.finding ? " disabled" : ""}>${r.finding ? "Finding…" : "Find"}</button>
+        ${pick}${r.findErr ? `<span class="bad">${esc(r.findErr)}</span>` : ""}
+      </div>`;
+  }
+
+  /** A place OpenStreetMap found: its position, and its region where none is typed (or the last find put it there). */
+  function usePlace(r, j) {
+    const p = r.places[j];
+    r.placeIdx = j;
+    r.lat = p.lat; r.lon = p.lon;
+    if (!String(r.region || "").trim() || r.region === r.foundRegion) r.region = r.foundRegion = p.region;
+    r.estimate = null;                  // Clear Outside's estimate was for the old spot
+    if (r.key) r.moved = true;
+  }
+
   function bortleNote(r, i) {
     const e = r.estimate;
     const page = e ? `<a href="${esc(e.url)}" target="_blank" rel="noopener">Clear Outside</a>` : "Clear Outside";
@@ -4192,12 +4213,13 @@ ${p.terms}`;            // what a card or a post would have to carry
     const site = (r, i) => `<div class="su-site${r.remove ? " off" : ""}">
         <input type="text" data-su-site="${i}" data-k="name" value="${esc(r.name)}" placeholder="${r.key ? "" : "Name this place"}" aria-label="Site name">
         <input type="text" data-su-site="${i}" data-k="region" value="${esc(r.region)}" placeholder="Region, e.g. Bavaria, Germany" aria-label="Region printed on the cards">
-        ${r.manual ? `<span class="su-where su-latlon">
+        ${r.manual || r.moving ? `<span class="su-where su-latlon">
             <input type="number" step="any" min="-90" max="90" data-su-site="${i}" data-k="lat" value="${esc(r.lat)}" placeholder="Lat, e.g. 33.14" aria-label="Latitude (north positive)">
             <input type="number" step="any" min="-180" max="180" data-su-site="${i}" data-k="lon" value="${esc(r.lon)}" placeholder="Lon, e.g. -117.2" aria-label="Longitude (east positive, west negative)">
-          </span>` : `<span class="su-where">${coord(r.lat, r.lon)}<small>${r.nights ? `${r.nights} night${r.nights === 1 ? "" : "s"}` : "no nights yet"}${r.key ? "" : " · new"}</small></span>`}
+          </span>` : `<span class="su-where">${coord(r.lat, r.lon)}<small>${r.nights ? `${r.nights} night${r.nights === 1 ? "" : "s"}` : "no nights yet"}${r.key ? "" : " · new"}</small>${r.key ? `<button class="link-btn su-move" type="button" data-su-move="${i}">Change position</button>` : ""}</span>`}
         <label class="su-bortle"><span>Bortle</span><input type="number" min="1" max="9" step="1" data-su-site="${i}" data-k="bortle" value="${esc(r.bortle)}"></label>
         ${r.manual ? `<button class="ghost-btn" type="button" data-su-unsite="${i}">Remove</button>` : r.key ? `<label class="su-remove"><input type="checkbox" data-su-site="${i}" data-k="remove"${r.remove ? " checked" : ""}> Remove</label>` : "<span></span>"}
+        ${r.manual || r.moving ? findRow(r, i) : ""}
         ${bortleNote(r, i)}
       </div>`;
     $("#setupBox").innerHTML = `
@@ -4218,7 +4240,7 @@ ${p.terms}`;            // what a card or a post would have to carry
           <div><button class="ghost-btn" type="button" data-su-addproc>+ Add a folder</button></div></section>
         <section class="pc-sec"><h4>3 · Where you observe</h4>
           <p class="pc-hint">A Seestar writes its GPS position into every file, so the places it has been are listed here: name each one to make it a site. The name is only for you; the cards print the <b>region</b> (a broad place such as "Bavaria, Germany", never the name or the position) and the <b>Bortle</b> number, how dark the sky is, from 1 (darkest) to 9 (inner city). Don't know it? <b>Look up online</b> under a site asks Clear Outside for its estimate; this sends that site's position to clearoutside.com, and only when you press it. A night counts for a site within ${esc(String(s.radius))} km of it.</p>
-          <p class="pc-hint">A Dwarf puts its position only in each run's <code>stacked.jpg</code>, and only when Location is on in the DWARFLAB app (Settings → Location). Nights with no position go to your only site, or to the one you pick below. You can also add a site by hand, with its latitude and longitude.</p>
+          <p class="pc-hint">A Dwarf puts its position only in each run's <code>stacked.jpg</code>, and only when Location is on in the DWARFLAB app (Settings → Location). Nights with no position go to your only site, or to the one you pick below. You can also add a site by hand, or change a site's position: type its latitude and longitude, or a town and press <b>Find</b>, which asks OpenStreetMap for its position and region (it sends only what you typed, and only when you press it).</p>
           ${s.sites.length ? `<div class="su-sites">${s.sites.map(site).join("")}</div>` : ""}
           ${named.length > 1 ? `<label class="pc-field su-main"><span class="pc-k">Nights with no position go to</span>
             <select data-su-defsite><option value="">No site</option>${named.map((r) => `<option value="${esc(r.key || r.name)}"${(r.key || r.name) === s.defaultSite ? " selected" : ""}>${esc(r.name)}</option>`).join("")}</select></label>` : ""}
@@ -4242,6 +4264,15 @@ ${p.terms}`;            // what a card or a post would have to carry
       </div>`;
   }
 
+  async function findPlace(r) {
+    r.finding = true; r.findErr = ""; renderSetup();
+    try {
+      const j = await api(`api/setup/place?${new URLSearchParams({ q: r.findText || "" })}`);
+      r.places = j.places; usePlace(r, 0);
+    } catch (err) { r.findErr = err.message; r.places = null; }
+    r.finding = false; renderSetup();
+  }
+
   async function checkFolder(f) {
     try { Object.assign(f, await api(`api/setup/check?${new URLSearchParams({ path: f.text })}`)); } catch { /* keep the old note */ }
   }
@@ -4254,7 +4285,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     try {
       await api("api/setup", {
         raw_dir: s.raw.text, processed_dirs: s.processed.map((p) => p.text), handle: s.handle, timezone: s.timezone,
-        sites: s.sites.map(({ key, name, region, bortle, lat, lon, remove }) => ({ key, name, region, bortle, lat, lon, remove })),
+        sites: s.sites.map(({ key, name, region, bortle, lat, lon, remove, moved }) => ({ key, name, region, bortle, lat, lon, remove, moved: !!moved })),
         main_telescope: s.main, default_site: s.defaultSite,
         telescopes: s.scopes.filter((t) => !t.known && !t.file_error).map((t) => ({
           model: t.model, remove: t.remove, name: t.name, aperture_mm: t.aperture_mm, focal_mm: t.focal_mm, pixel_um: t.pixel_um,
@@ -4293,6 +4324,10 @@ ${p.terms}`;            // what a card or a post would have to carry
       renderSetup();
       return;
     }
+    const move = e.target.closest("[data-su-move]");
+    if (move) { su.sites[+move.dataset.suMove].moving = true; renderSetup(); return; }
+    const find = e.target.closest("[data-su-find]");
+    if (find) { await findPlace(su.sites[+find.dataset.suFind]); return; }
     const look = e.target.closest("[data-su-bortle]");
     if (look) {
       const r = su.sites[+look.dataset.suBortle];
@@ -4328,6 +4363,13 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (un) { su.processed.splice(+un.dataset.suUnproc, 1); renderSetup(); return; }
     if (e.target.closest("[data-su-save]") && !su.busy) saveSetup();
   });
+  // Enter in the town box is Find
+  $("#setup").addEventListener("keydown", (e) => {
+    if (su && e.key === "Enter" && e.target.matches('[data-su-site][data-k="findText"]')) {
+      e.preventDefault();
+      findPlace(su.sites[+e.target.dataset.suSite]);
+    }
+  });
   // a site named or renamed: the "Nights with no position go to" list follows once the field is left
   $("#setup").addEventListener("change", (e) => { if (su && e.target.matches('[data-su-site][data-k="name"]')) renderSetup(); });
   // typing only updates what Save sends; a folder is checked when its field is left
@@ -4342,9 +4384,11 @@ ${p.terms}`;            // what a card or a post would have to carry
     else if (el.matches("[data-su-main]")) su.main = el.value;
     else if (el.matches("[data-su-defsite]")) su.defaultSite = el.value;
     else if (el.matches("[data-su-scope]")) su.scopes[+el.dataset.suScope][el.dataset.k] = el.value;
+    else if (el.matches("[data-su-place]")) { usePlace(su.sites[+el.dataset.suPlace], +el.value); renderSetup(); }
     else if (el.matches("[data-su-site]")) {
       const r = su.sites[+el.dataset.suSite];
       r[el.dataset.k] = el.type === "checkbox" ? el.checked : el.value;
+      if (r.key && (el.dataset.k === "lat" || el.dataset.k === "lon")) { r.moved = true; r.estimate = null; }
       if (el.type === "checkbox") renderSetup();
     }
   });
