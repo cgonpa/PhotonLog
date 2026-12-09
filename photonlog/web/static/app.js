@@ -776,7 +776,7 @@
           </table>${t.stacks.some((s) => !s.exact) ? `<p class="footnote">~ No record of which subs went in: the frames are shared out over the subs captured by then.</p>` : ""}</div>` : ""}
         <h3 class="section-label dim">Sessions</h3>
         <div class="table-wrap"><table class="sessions">
-          <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th><th>Location</th><th>Filter</th><th class="r">Frames</th><th>Shutter · Gain</th><th class="r">Hours</th><th>Window</th><th>In stacks</th></tr></thead>
+          <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th><th>Location</th><th>Filter</th><th class="r">Frames</th><th class="r">Shutter</th><th class="r">Gain</th><th class="r">Hours</th><th>Window</th><th>In stacks</th></tr></thead>
           <tbody>${ss.map((s) => sessionRow(s, pickable)).join("")}</tbody>
         </table>${ss.some((s) => s.source === "onboard stacks") ? `<p class="footnote">* Counted from the onboard stacks: the scope stacked more frames than it saved as subs.</p>` : ""}
         ${pickable ? `<div class="stackset-bar"><button type="button" class="ghost-btn" data-stackset="${esc(key)}">
@@ -1105,7 +1105,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     const frames = s.exposures.length
       ? s.exposures.map((e) => int(e.frames)).join("<br>")
       : `${int(s.photos)} <span class="muted">photo${s.photos === 1 ? "" : "s"}${s.videos ? ` + ${s.videos} video${s.videos === 1 ? "" : "s"}` : ""}</span>`;
-    const shutter = s.exposures.map((e) => [e.exp ? `${e.exp} s` : "", e.gain != null ? `gain ${e.gain}` : ""].filter(Boolean).join(" · ") || "—").join("<br>") || "—";
+    const shutter = s.exposures.map((e) => (e.exp ? `${e.exp} s` : "—")).join("<br>") || "—";
+    const gain = s.exposures.map((e) => (e.gain != null ? e.gain : "—")).join("<br>") || "—";
     const bortle = DATA.sites[s.site]?.bortle;
     const subs = s.exposures.reduce((n, e) => n + e.subs, 0);
     const why = s.source === "onboard stacks" ? `Counted from the onboard stacks (${int(subs)} subs on disk)` : "";
@@ -1121,7 +1122,8 @@ ${p.terms}`;            // what a card or a post would have to carry
       <td>${esc(sessionPlace(s))}${bortle ? ` <span class="muted">· Bortle ${esc(String(bortle))}</span>` : ""}</td>
       <td>${esc(filters)}</td>
       <td class="r" ${why ? `data-tip="${esc(why)}"` : ""}>${frames}${why ? ` <span class="muted">*</span>` : ""}</td>
-      <td class="muted">${shutter}</td>
+      <td class="r muted">${shutter}</td>
+      <td class="r muted">${gain}</td>
       <td class="r hl">${dur(s.seconds)}</td>
       <td class="muted">${window}</td>
       <td class="muted">${inStacks}</td>
