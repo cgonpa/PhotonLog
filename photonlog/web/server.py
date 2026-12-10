@@ -24,6 +24,7 @@ from ..library import crops, media, survey
 from . import setup, universe
 from ..core.paths import OUTPUT_DIR
 from ..library.build import CACHE_DIR, DATA_PATH, ROOT, build
+from ..library.guard import MissingFolders
 
 WEB_DIR = Path(__file__).resolve().parent / "static"
 ROUTES = {                      # URL prefix -> folder on disk
@@ -57,7 +58,7 @@ def _stackset(target: str | None, nights: list[str], remove: str | None = None) 
         out = remove_set(remove, _resolve(cfg["stacking_dir"]), raw, int(cfg["night_cutoff_hour"]), log=lines.append)
     else:
         out = make_set(raw, str(target), [date.fromisoformat(n) for n in nights], int(cfg["night_cutoff_hour"]),
-                       _resolve(cfg["stacking_dir"]), log=lines.append)
+                       _resolve(cfg["stacking_dir"]), log=lines.append, links=str(cfg.get("stacking_links") or "hard"))
     return {**out, "log": lines}
 
 
@@ -221,6 +222,10 @@ class Handler(SimpleHTTPRequestHandler):
             self._api(lambda: {"ok": True, **survey.deep_for_version((q.get("target") or [""])[0],
                                                                       (q.get("file") or [""])[0])})
             return
+        if url.path == "/api/stores":
+            from ..library import stores
+            self._api(lambda: {"ok": True, **stores.overview(stores._cfg()), "job": stores.job_status()})
+            return
         if url.path == "/api/solveall":
             from ..library import solveall
             self._api(lambda: {"ok": True, "job": solveall.status(), "pending": len(solveall.pending())})
@@ -292,7 +297,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in ("/api/wishlist", "/api/catalog", "/api/export", "/api/solve", "/api/crops", "/api/stackset",
                     "/api/post", "/api/redo", "/api/solveall", "/api/post/open", "/api/post/preview", "/api/video", "/api/video/cancel", "/api/video/plan", "/api/video/favourite", "/api/video/delete", "/api/hero",
-                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick"):
+                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/stores"):
             try:
                 body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
             except ValueError:
@@ -327,6 +332,8 @@ class Handler(SimpleHTTPRequestHandler):
             elif path == "/api/solveall":
                 from ..library import solveall
                 self._solveall(solveall)
+            elif path == "/api/stores":
+                self._stores(body)
             elif path == "/api/redo":
                 from ..cards import redo
                 self._post(lambda post: {"ok": True, **redo.start(
@@ -381,6 +388,9 @@ class Handler(SimpleHTTPRequestHandler):
             lines: list[str] = []
             summary = build(log=lambda s: (print(s), lines.append(s)))
             self._json(200, {"ok": True, "summary": summary, "log": lines})
+        except MissingFolders as e:                 # a drive or share not connected: said in plain words
+            print(e)
+            self._json(409, {"ok": False, "error": str(e)})
         except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
             traceback.print_exc()
             self._json(500, {"ok": False, "error": str(e)})
@@ -428,6 +438,25 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             self._json(200, {"ok": True, "job": solveall.start(rescan), "pending": len(solveall.pending())})
         except ValueError as e:
+            self._json(400, {"ok": False, "error": str(e)})
+        except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
+            traceback.print_exc()
+            self._json(500, {"ok": False, "error": f"{type(e).__name__}: {e}"})
+
+    def _stores(self, body: dict) -> None:
+        """Copy new nights off the scope, archive or recall (library/stores.py): a preview at once, the rest in the
+        background, then a scan."""
+        from ..library import stores
+
+        def rescan(log) -> None:
+            try:
+                build(log=log)
+            except MissingFolders as e:
+                log(str(e))
+
+        try:
+            self._json(200, stores.start_job(str(body.get("action") or ""), body, _build_lock, rescan))
+        except stores.StoreError as e:                 # a refusal, said in plain words
             self._json(400, {"ok": False, "error": str(e)})
         except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
             traceback.print_exc()

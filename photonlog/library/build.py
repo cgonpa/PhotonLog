@@ -19,9 +19,9 @@ from ..core.paths import CACHE_DIR, CONFIG_DIR, ROOT, remap
 from ..core import telescopes
 from ..core.sky import galactic
 from .media import MediaCache
-from . import heroes, lineage
+from . import guard, heroes, lineage
 from .scan import CATALOG_RE, Night, Processed, RawTarget, match_target, nearest_site, nights_for, norm, \
-    scan_processed, scan_raw
+    merge_raw, scan_processed, scan_raw
 from .stacks import Stack, find_stacks
 
 CONFIG_PATH = CONFIG_DIR / "library.yaml"
@@ -36,6 +36,9 @@ DEFAULTS = {
     "raw_dir": "../Raw_Seestar",
     "processed_dirs": [],
     "stacking_dir": "../STACKING",
+    "stacking_links": "hard",
+    "sources": [],
+    "archive_dir": None,
     "image_extensions": [".jpg", ".jpeg", ".png"],
     "exclude_image_words": [],
     "night_cutoff_hour": 9,
@@ -210,6 +213,18 @@ def session_json(n: Night, cfg: dict, sites: dict, media: MediaCache) -> dict:
     }
 
 
+def _stores(t: RawTarget, archive_dir: Path, cutoff_hour: int) -> dict:
+    """Each night of a target: "archive" when all its files are in archive_dir, "working" otherwise."""
+    from datetime import timedelta
+
+    out: dict = {}
+    for item in t.items.values():
+        night = (item.ts - timedelta(hours=cutoff_hour)).date()
+        here = any(not guard.under(p, archive_dir) for p in item.files.values())
+        out[night] = "working" if here or out.get(night) == "working" else "archive"
+    return out
+
+
 def _final_detail(stem: str, info: dict) -> str:
     """What the file name says about a processed version, minus the target's own name."""
     names = {norm(info["id"]), norm(info["name"]), info["key"]}
@@ -332,7 +347,9 @@ def _subtitle(sessions: list[dict], sites: dict) -> str:
     return " · ".join(parts)
 
 
-def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
+def build(config_path: Path = CONFIG_PATH, log=print, allow_missing: bool = False) -> dict:
+    """Scan the folders and write cache/data.json. Raises guard.MissingFolders, before changing anything, when a
+    folder that held files at the last scan holds none now (a drive or share not connected), unless allow_missing."""
     t0 = time.perf_counter()
     cfg = load_config(config_path)
     raw_dir = _resolve(cfg["raw_dir"])
@@ -346,6 +363,10 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
 
     media = MediaCache(CACHE_DIR / "media")
     raw = scan_raw(raw_dir) if raw_dir.is_dir() else {}
+    archive_dir = _resolve(cfg["archive_dir"]) if cfg.get("archive_dir") else None
+    archived = scan_raw(archive_dir) if archive_dir and archive_dir.is_dir() else {}
+    in_working = len(raw)
+    raw = merge_raw(raw, archived)          # nights moved to archive_dir (python -m photonlog archive) stay on the page
     if not raw:
         log(f"no Seestar or Dwarf files found in {raw_dir}")
     if catalog is not None and cfg.get("object_lookup", True):     # targets the catalog doesn't know: ask SIMBAD once
@@ -381,6 +402,15 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     also =lineage.duplicates([p.path for p in finals],
                               prefer=lambda q: (load_solution(q) is None, q.stat().st_mtime))
     copies = {x for xs in also.values() for x in xs}
+    # what each folder held, written into data.json: a folder that held something and now holds nothing is
+    # probably a drive or share that isn't connected, and the scan stops here (library/guard.py)
+    folders = {str(raw_dir): in_working}
+    if archive_dir:
+        folders[str(archive_dir)] = len(archived)
+    for d in processed_dirs:
+        folders[str(d)] = sum(guard.under(p, d) for p in [f.path for f in finals] + list(unmatched))
+    if not allow_missing:
+        guard.check(folders, guard.previous(DATA_PATH))
     finals = [p for p in finals if p.path not in copies]
 
     finals_by_target: dict[str, list[Processed]] = defaultdict(list)
@@ -390,6 +420,10 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     sessions, targets = [], []
     for key, info in infos.items():
         rows = [session_json(n, cfg, sites, media) for n in nights[key]]
+        if archived:
+            stores = _stores(raw[key], archive_dir, int(cfg["night_cutoff_hour"]))
+            for row, n in zip(rows, nights[key]):
+                row["store"] = stores.get(n.night, "working")
         for row, n in zip(rows, nights[key]):
             row["stacks"] = _stack_use(stacks_by_target[key], n.night)
             row["subs"] = _sub_marks(n, stacks_by_target[key])
@@ -416,6 +450,7 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
             "subtitle": cfg["subtitle"] or _subtitle(sessions, sites),
             "generated": datetime.now().isoformat(timespec="seconds"),
             "raw_dir": str(raw_dir),
+            "folders": folders,
             "unmatched_images": [p.name for p in unmatched],
             "image_errors": errors,
         },
