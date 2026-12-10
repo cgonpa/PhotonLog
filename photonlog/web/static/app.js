@@ -4114,7 +4114,106 @@ ${p.terms}`;            // what a card or a post would have to carry
     $("#setup").hidden = false;
     document.body.style.overflow = "hidden";
     renderSetup();
+    renderImport();
+    if (im.job?.running) pollImport();
   }
+
+  // ---------- From another computer: bring in an old PhotonLog folder's library (library/carry.py) ----------
+  // Drawn in its own part of the Settings box. Look first (nothing changes), say where each folder it names is on
+  // this computer, then bring it in; the scan runs after, and Settings opens again with the folders it brought.
+  const im = { from: "", maps: [], noMedia: false, look: null, err: "", busy: "", job: null };
+  const imBytes = (n) => n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : `${(n / 1e6).toFixed(1)} MB`;
+  const slash = (p) => String(p || "").replace(/\\/g, "/").replace(/\/+$/, "");
+
+  /** A folder as the old library stores it, and where it is here: the shortest map that says so, so its sibling
+   *  folders follow ("D:/Astro/Raw_Seestar" found at "/Volumes/Astro/Raw_Seestar" maps "D:/Astro" to "/Volumes/Astro"). */
+  function mapFor(stored, here) {
+    const a = slash(stored).split("/"), b = slash(here).split("/");
+    while (a.length > 1 && b.length > 1 && a[a.length - 1].toLowerCase() === b[b.length - 1].toLowerCase()) { a.pop(); b.pop(); }
+    return { from: a.join("/") || "/", to: b.join("/") || "/" };
+  }
+
+  async function lookImport() {
+    im.busy = "Looking…"; im.err = ""; renderImport();
+    try { im.look = await api("api/import", { action: "look", from: im.from, maps: im.maps, no_media: im.noMedia }); }
+    catch (err) { im.look = null; im.err = err.message; }
+    im.busy = ""; renderImport();
+  }
+
+  async function pollImport() {
+    try { im.job = (await api("api/import")).job; } catch (err) { im.err = err.message; }
+    renderImport();
+    if (im.job?.running) { setTimeout(pollImport, 1200); return; }
+    if (im.job?.result && !im.job.seen) {          // done: the page and Settings show the library brought in
+      im.job.seen = true; im.look = null;
+      await load().catch(() => {});
+      if (su) { const keep = im.job; await openSetup(false, "The library is in. Check the folders and sites below, then Save."); im.job = keep; renderImport(); }
+    }
+  }
+
+  function renderImport() {
+    const box = $("#suImport");
+    if (!box) return;
+    const L = im.look, job = im.job, running = !!job?.running;
+    const missing = L?.unresolved?.missing || [];
+    const settings = (L?.taken || []).filter((k) => k !== "path_map");
+    box.innerHTML = `<h4>From another computer <small>optional</small></h4>
+      <p class="pc-hint">Moving PhotonLog to this computer? Bring in your old PhotonLog folder's library (copied here, or on a drive or share this computer reaches): its settings, plate solves, picks and crops, card sessions, the cards and videos made, and the last scan, so nothing has to be solved or picked again. Nothing changes until you press <b>Bring it in</b>, and every file it replaces is kept in <code>backups/</code>.</p>
+      <div class="su-folder">
+        <input type="text" data-im-from value="${esc(im.from)}" spellcheck="false" placeholder="The old PhotonLog folder (with config, data and cache inside)">
+        <button class="ghost-btn" type="button" data-im-browse${running ? " disabled" : ""}>Browse…</button>
+        <button class="ghost-btn" type="button" data-im-look${running || im.busy ? " disabled" : ""}>${L ? "Look again" : "Look at it"}</button>
+      </div>
+      ${im.err ? `<p class="su-note bad">${esc(im.err)}</p>` : im.busy ? `<p class="su-note">${esc(im.busy)}</p>` : ""}
+      ${L && !running ? `
+        <p class="su-note good">${int(L.files)} files (${imBytes(L.bytes)})${L.replaced ? `, ${int(L.replaced)} of them replacing files here` : ""}: ${Object.entries(L.groups).map(([k, n]) => `${esc(k)} ${int(n)}`).join(" · ")}</p>
+        <p class="su-note">${settings.length ? `Settings it brings: ${settings.map((k) => `<code>${esc(k)}</code>`).join(", ")}; the rest stay as they are here.` : "Its settings are the same as this computer's."}${L.models?.length ? ` Telescopes: ${L.models.map(esc).join(", ")}.` : ""}</p>
+        ${im.maps.length ? `<div class="im-maps">${im.maps.map((m, i) => `<div class="im-map"><code>${esc(m.from)}</code> is here at <code>${esc(m.to)}</code>
+            <button class="link-btn" type="button" data-im-unmap="${i}">remove</button></div>`).join("")}</div>` : ""}
+        ${missing.length ? `<p class="su-note bad">${int(missing.reduce((n, f) => n + f.count, 0))} of the ${int(L.unresolved.paths)} files it names aren't on this computer where it says. Where is each folder now?</p>
+          ${missing.map((f, i) => `<div class="im-miss">
+            <div><code>${esc(f.folder)}</code> <span class="muted">${int(f.count)} file${f.count === 1 ? "" : "s"}${f.windows ? " · a Windows drive" : ""}</span></div>
+            <div class="su-folder"><input type="text" data-im-to="${i}" spellcheck="false" placeholder="Where that folder is on this computer">
+              <button class="ghost-btn" type="button" data-im-pick="${i}">Browse…</button></div></div>`).join("")}
+          <p class="pc-hint">Not everything has to be found: a plate solve whose image isn't here waits until it is, and you can bring it in now and fix folders later in Settings.</p>`
+        : `<p class="su-note good">✓ Every file it names is found on this computer (${int(L.unresolved.paths)}).</p>`}
+        ${L.unresolved.case?.length ? `<p class="su-note bad">${int(L.unresolved.case.length)} differ from the files here only in upper/lower case, e.g. <code>${esc(L.unresolved.case[0].stored)}</code> is <code>${esc(L.unresolved.case[0].on_disk)}</code> here. Windows doesn't mind; rename one to match.</p>` : ""}
+        ${L.shifted ? `<p class="su-note">${int(L.shifted)} plate-solved images look moved to another time zone; PhotonLog will say they changed since the solve. Solve them again if their crops look off.</p>` : ""}
+        <label class="su-remove"><input type="checkbox" data-im-nomedia${im.noMedia ? " checked" : ""}> Leave the previews behind (smaller copy; the next scan makes them again)</label>
+        <div><button class="ghost-btn primary" type="button" data-im-bring>Bring it in</button></div>
+        <p class="pc-hint">Stacking sets aren't brought (their links don't survive a copy): make them again in a target's Sessions.</p>` : ""}
+      ${job?.log?.length ? `<pre class="su-log">${esc(job.log.slice(-40).join("\n"))}</pre>` : ""}`;
+  }
+
+  $("#setup").addEventListener("input", (e) => {
+    if (e.target.matches("[data-im-from]")) { im.from = e.target.value; im.look = null; im.maps = []; }
+  });
+  $("#setup").addEventListener("change", (e) => {
+    if (e.target.matches("[data-im-nomedia]")) { im.noMedia = e.target.checked; lookImport(); }
+    const to = e.target.closest("[data-im-to]");
+    if (to && to.value.trim()) { im.maps.push(mapFor(im.look.unresolved.missing[+to.dataset.imTo].folder, to.value.trim())); lookImport(); }
+  });
+  $("#setup").addEventListener("click", async (e) => {
+    const pick = async (title, start) => (await api("api/setup/pick", { title, start: start || "" })).path;
+    if (e.target.closest("[data-im-browse]")) {
+      try { const p = await pick("Pick the old PhotonLog folder", im.from); if (p) { im.from = p; im.maps = []; await lookImport(); } }
+      catch (err) { im.err = err.message; renderImport(); }
+    } else if (e.target.closest("[data-im-look]")) {
+      im.from = $("[data-im-from]").value.trim(); lookImport();
+    } else if (e.target.closest("[data-im-pick]")) {
+      const f = im.look.unresolved.missing[+e.target.closest("[data-im-pick]").dataset.imPick];
+      try { const p = await pick(`Where is ${f.folder} on this computer?`); if (p) { im.maps.push(mapFor(f.folder, p)); await lookImport(); } }
+      catch (err) { im.err = err.message; renderImport(); }
+    } else if (e.target.closest("[data-im-unmap]")) {
+      im.maps.splice(+e.target.closest("[data-im-unmap]").dataset.imUnmap, 1); lookImport();
+    } else if (e.target.closest("[data-im-bring]")) {
+      const L = im.look;
+      const left = (L.unresolved.missing || []).reduce((n, f) => n + f.count, 0);
+      if (!confirm(`Bring in the library from ${L.src}?\n\n${int(L.files)} files (${imBytes(L.bytes)}) are copied here${L.replaced ? `; the ${int(L.replaced)} files they replace are kept in backups/ first` : ""}. Your settings stay, with its values taken.${left ? `\n\n${int(left)} files it names still aren't found here.` : ""}`)) return;
+      try { im.job = (await api("api/import", { action: "bring", from: im.from, maps: im.maps, no_media: im.noMedia })).job; pollImport(); }
+      catch (err) { im.err = err.message; renderImport(); }
+    }
+  });
 
   function closeSetup() {
     su = null;
@@ -4235,6 +4334,7 @@ ${p.terms}`;            // what a card or a post would have to carry
         <section class="pc-sec"><h4>5 · Your Instagram name <small>optional</small></h4>
           <label class="pc-field"><span class="pc-k">Printed faintly on your videos; leave it empty for none.</span>
             <input type="text" data-su-handle value="${esc(s.handle)}" placeholder="@yourname" spellcheck="false"></label></section>
+        <section class="pc-sec" id="suImport"></section>
       </div>
       <div class="su-foot">
         <span class="su-err">${s.err ? esc(s.err) : s.busy ? esc(s.busy) : ""}</span>
