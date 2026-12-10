@@ -139,6 +139,32 @@ anything:
   checked; to scan an emptied folder anyway, `python -m photonlog build --allow-missing`.
 - **Stacking sets on a share:** set `stacking_links` to `symlink` or `copy` (above).
 
+### Archiving nights you're done with
+
+Your telescope's folder fills up. `archive_dir` in `config/library.yaml` is a second folder (a bigger drive, the
+NAS) that older nights can move to, in the same folders; the scan reads both, so the page keeps every night, marked
+*archived*. Settings (section 6) does this with a date, or:
+
+```bash
+python -m photonlog archive --before 2026-06-01 --dry-run   # what would go
+python -m photonlog archive --before 2026-06-01             # --target "M 31", --nights …, --keep
+python -m photonlog recall --target "M 31"                  # copy its archived nights back, to stack them again
+python -m photonlog stores                                  # where each place is, free space, what's waiting
+```
+
+Nothing is ever deleted outright:
+
+- Each file is copied to the archive under a temporary name, read back and compared with the original (SHA-256),
+  and only then given its name. A file the archive already has is compared byte for byte; one that differs is left
+  alone, both copies kept, and listed.
+- Only then is the original put aside: moved into `.photonlog-trash` in your telescope's folder, which goes to the
+  Recycle Bin or the Trash in one piece. On a network share (which neither covers: a file "deleted" there is gone)
+  it stays in `.photonlog-trash` until `python -m photonlog stores --empty-trash`, which asks first.
+- A night in a stacking set isn't archived until the set is removed. `--keep` copies and keeps the originals.
+- Recall copies back and leaves the archive's copy; it warns about a file that isn't the one archived (changed or
+  damaged in the archive since). `data/moves.csv` lists every file ingest, archive and recall copied, with its
+  checksum.
+
 Keep `cache/` on the computer itself: previews are read often, and a share is slower.
 
 ## Names that say which stack an image came from

@@ -34,6 +34,9 @@ stacking_links: hard
 #     - name: Dwarf
 #       paths: ["/Volumes/DWARF/Astronomy"]
 sources: []
+# Where python -m photonlog archive moves nights you're done with (a bigger drive, the NAS), in the same folders as
+# raw_dir. The scan reads both, so the page keeps every night. null: no archive.
+archive_dir: null
 
 # Processed images whose file name contains one of these words are not shown as versions.
 exclude_image_words: [labelled, labeled, annotation, starless, nostars, starsonly, sketch, zoomed]
