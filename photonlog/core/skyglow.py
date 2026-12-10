@@ -15,9 +15,11 @@ from __future__ import annotations
 import html
 import json
 import re
+import threading
 import time
 import urllib.request
 
+from . import safewrite
 from .paths import CACHE_DIR, CONFIG_DIR
 
 SOURCE = "Clear Outside"
@@ -34,14 +36,20 @@ def _key(lat: float, lon: float) -> str:
 
 def _load() -> dict:
     try:
-        return json.loads(CACHE_PATH.read_text(encoding="utf-8"))
+        return json.loads(safewrite.read_text(CACHE_PATH))
     except (OSError, ValueError):
         return {}
 
 
-def _save(data: dict) -> None:
-    CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    CACHE_PATH.write_text(json.dumps(data, indent=1), encoding="utf-8")
+_lock = threading.Lock()        # two look-ups at once (two sites, or a scan and a button) each keep their answer
+
+
+def _put(key: str, value: dict) -> None:
+    """One spot's answer into the cache: read, add, written whole (core/safewrite.py), one at a time."""
+    with _lock:
+        data = _load()
+        data[key] = value
+        safewrite.write_text(CACHE_PATH, json.dumps(data, indent=1))
 
 
 def enabled(cfg: dict | None = None) -> bool:
@@ -51,7 +59,7 @@ def enabled(cfg: dict | None = None) -> bool:
 
         path = CONFIG_DIR / "library.yaml"
         try:
-            cfg = (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
+            cfg = (yaml.safe_load(safewrite.read_text(path)) or {}) if path.exists() else {}
         except (OSError, ValueError):
             cfg = {}
     return bool(cfg.get("bortle_lookup", False))
@@ -89,14 +97,11 @@ def lookup(lat: float, lon: float, timeout: float = TIMEOUT, retry: bool = False
             found = parse(r.read().decode("utf-8", "replace"))
     except Exception:  # noqa: BLE001 - offline, or the page changed: no guess, never a failed scan
         found = None
-    data = _load()
     if found is None:
-        data[_key(lat, lon)] = {"failed": time.time()}
-        _save(data)
+        _put(_key(lat, lon), {"failed": time.time()})
         return None
     found.update(source=SOURCE, url=url)
-    data[_key(lat, lon)] = found
-    _save(data)
+    _put(_key(lat, lon), found)
     return found
 
 

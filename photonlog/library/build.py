@@ -14,7 +14,7 @@ from pathlib import Path
 
 import yaml
 
-from ..core import objtypes
+from ..core import objtypes, safewrite
 from ..core.paths import CACHE_DIR, CONFIG_DIR, ROOT, remap
 from ..core import telescopes
 from ..core.sky import galactic
@@ -81,7 +81,7 @@ def category_of(detail: str) -> str:
 def load_config(path: Path = CONFIG_PATH) -> dict:
     cfg = dict(DEFAULTS)
     if path.exists():
-        cfg.update({k: v for k, v in (yaml.safe_load(path.read_text(encoding="utf-8")) or {}).items()
+        cfg.update({k: v for k, v in (yaml.safe_load(safewrite.read_text(path)) or {}).items()
                     if v is not None or k == "subtitle"})
     cfg["targets"] = {norm(str(k)): v or {} for k, v in (cfg.get("targets") or {}).items()}
     return cfg
@@ -98,7 +98,7 @@ def _load_sites() -> dict[str, dict]:
 
     if not LOCATIONS_PATH.exists():
         return {}
-    sites = (yaml.safe_load(LOCATIONS_PATH.read_text(encoding="utf-8")) or {}).get("sites", {}) or {}
+    sites = (yaml.safe_load(safewrite.read_text(LOCATIONS_PATH)) or {}).get("sites", {}) or {}
     cfg = load_config()
     for s in sites.values():
         s["bortle"], s["bortle_source"] = skyglow.bortle_for(s, cfg)

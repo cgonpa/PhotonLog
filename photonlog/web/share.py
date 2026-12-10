@@ -65,16 +65,18 @@ def enabled() -> bool:
 
 def _save(on: bool) -> None:
     """phone_share: true/false in config/library.yaml, the rest of the file (and its comments) left as it is."""
+    from ..core import safewrite
     from ..library.build import CONFIG_PATH
 
-    text = CONFIG_PATH.read_text(encoding="utf-8") if CONFIG_PATH.exists() else ""
-    line = f"phone_share: {'true' if on else 'false'}"
-    if re.search(r"(?m)^phone_share:.*$", text):
-        text = re.sub(r"(?m)^phone_share:.*$", line, text)
-    else:
-        text = text.rstrip("\n") + ("\n\n# The phone viewer served live on your network (Phone → Share on my network): "
-                                    f"on or off; its port is share_port ({DEFAULT_PORT} unless set).\n{line}\n")
-    CONFIG_PATH.write_text(text, encoding="utf-8")
+    with safewrite.CONFIG_LOCK:          # Settings' Save writes this file too: one change at a time
+        text = safewrite.read_text(CONFIG_PATH) if CONFIG_PATH.exists() else ""
+        line = f"phone_share: {'true' if on else 'false'}"
+        if re.search(r"(?m)^phone_share:.*$", text):
+            text = re.sub(r"(?m)^phone_share:.*$", line, text)
+        else:
+            text = text.rstrip("\n") + ("\n\n# The phone viewer served live on your network (Phone → Share on my network): "
+                                        f"on or off; its port is share_port ({DEFAULT_PORT} unless set).\n{line}\n")
+        safewrite.write_text(CONFIG_PATH, text)
 
 
 def copy() -> dict:
