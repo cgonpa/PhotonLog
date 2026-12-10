@@ -324,8 +324,17 @@ def _render_status() -> dict:
     return out
 
 
+def _same(given: str, want: str) -> bool:
+    """given is the key, compared in constant time; as bytes, so a key with any characters is simply wrong (a str
+    with non-ASCII characters makes hmac.compare_digest raise)."""
+    return hmac.compare_digest(given.encode("utf-8", "surrogatepass"), want.encode("utf-8"))
+
+
 class ShareHandler(BaseHTTPRequestHandler):
     server_version = "PhotonLog"
+    # a connection that sends nothing for this long is closed: a device on the network can't hold the server's
+    # threads with connections left open (the key is only checked once a request has arrived)
+    timeout = 60
 
     def _let_in(self, head: bool) -> bool:
         """Whether the request carries the share's key (its cookie, or ?k= from the QR code); else answer it here:
@@ -336,11 +345,11 @@ class ShareHandler(BaseHTTPRequestHandler):
             jar.load(self.headers.get("Cookie") or "")
         except Exception:  # noqa: BLE001 - a cookie header we can't read counts as none
             pass
-        if COOKIE in jar and hmac.compare_digest(jar[COOKIE].value, want):
+        if COOKIE in jar and _same(jar[COOKIE].value, want):
             return True
         url = urlsplit(self.path)
         q = parse_qs(url.query)
-        if hmac.compare_digest((q.pop("k", [""]) or [""])[0], want):
+        if _same((q.pop("k", [""]) or [""])[0], want):
             if self.command == "POST":
                 return True
             # keep the key on the phone, and leave it out of the address bar (and of bookmarks and screenshots)
@@ -534,7 +543,7 @@ class ShareServer(ThreadingHTTPServer):
 
     def handle_error(self, request, client_address) -> None:
         # a phone that gave up or left mid-answer is no error worth a traceback in the server window
-        if isinstance(sys.exc_info()[1], ConnectionError):
+        if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):     # or went quiet (ShareHandler.timeout)
             return
         super().handle_error(request, client_address)
 
