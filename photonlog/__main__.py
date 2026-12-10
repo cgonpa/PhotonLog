@@ -7,7 +7,8 @@
   python -m photonlog stacks           every stack (StackingWizard, Siril) and the subs in it, night by night
   python -m photonlog stackset NGC7331 --nights 2026-09-11 2026-10-12   hard-linked subs to stack those nights
   python -m photonlog ingest           copy the nights not copied yet off the scope into raw_dir, each file checked
-  python -m photonlog stores           the scope, raw_dir: connected or not, free space, what's waiting
+  python -m photonlog stores           the scope, raw_dir, archive_dir: connected or not, free space, what's waiting
+  python -m photonlog archive --before 2026-06-01   older nights to archive_dir (recall brings them back)
   python -m photonlog names            proposed names for processed images (--apply renames, --undo puts back)
   python -m photonlog cards render sessions/x.yaml   the Instagram cards (see docs/cards.md)
   python -m photonlog video M13 M13_312f_v2.jpg      a tour video of a plate-solved image (--format, --lang, --draft)
@@ -43,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     if argv[:1] == ["import"]:
         from .library.carry import main as import_main
         return import_main(argv[1:])
-    if argv[:1] in (["ingest"], ["stores"]):
+    if argv[:1] in (["ingest"], ["stores"], ["archive"], ["recall"]):
         from .library.stores import main as stores_main
         return stores_main(argv[1:], argv[0])
     if argv[:1] == ["stackset"]:
