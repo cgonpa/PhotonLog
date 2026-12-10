@@ -153,6 +153,26 @@ def _first_scope(image: Path, telescope: str | None) -> telescopes.Telescope | N
     return None
 
 
+def scope_of(sol: dict) -> telescopes.Telescope:
+    """The telescope a solved image was taken with: the one its solve names, else the one its target's nights
+    were mostly taken with, else the one a FITS image's header names, else the default."""
+    if (t := telescopes.camera(sol.get("telescope"))) is not None:
+        return t
+    if sol.get("target"):
+        try:
+            from .crops import _data
+            if (t := telescopes.camera(target_telescope(_data(), str(sol["target"])))) is not None:
+                return t
+        except (OSError, ValueError, KeyError):
+            pass
+    try:
+        if (t := _first_scope(image_path(sol), None)) is not None:
+            return t
+    except (OSError, KeyError, ValueError):
+        pass
+    return telescopes.default()
+
+
 def solve(image: Path, ra: float | None, dec: float | None, siril: Path, pixel_size: float | None = None,
           log=print, timeout: float = 180, telescope: str | None = None) -> dict:
     """Plate-solve one image, trying the optics of `telescope` (as a session names it) first. Returns the solution
@@ -217,6 +237,7 @@ def solve(image: Path, ra: float | None, dec: float | None, siril: Path, pixel_s
         "solved": datetime.now().isoformat(timespec="seconds"),
         "solver": program,
         "hint": {"ra": ra, "dec": dec, "pixel_size_um": px},
+        "telescope": t.name,                # the optics it solved with: the stars and asteroids drawn go as faint as it shows
         # how WCS pixels (Siril's array) map onto the picture as shown, found by comparing the pixels
         "pixels": pixels,
         "wcs": wcs,
@@ -699,9 +720,12 @@ def guess_target(image: Path):
 
 
 def run(image: Path, target: str | None = None, pixel_size: float | None = None, siril_cli: str | None = None,
-        preview: bool = True, log=print) -> dict:
+        preview: bool = True, log=print, telescope: str | None = None) -> dict:
     from ..core.catalog import Catalog
 
+    if telescope and telescopes.camera(telescope) is None:
+        known = ", ".join(sorted(t.name for t in telescopes.profiles().values()))
+        raise SolveError(f"{telescope} is not a telescope PhotonLog knows (it knows {known}; add yours in Settings).")
     siril = find_siril(siril_cli)
     obj = Catalog().find(target) if target else guess_target(image)
     if target and obj is None:
@@ -709,7 +733,8 @@ def run(image: Path, target: str | None = None, pixel_size: float | None = None,
     if obj is None and image.suffix.lower() not in (".fit", ".fits", ".tif", ".tiff"):
         raise SolveError(f"Can't tell which target {image.name} shows; pass --target.")
     log(f"{image.name}: centre hint " + (f"{obj.id} ({obj.ra_deg:.4f}, {obj.dec_deg:+.4f})" if obj else "from the file header"))
-    sol = solve(image, obj.ra_deg if obj else None, obj.dec_deg if obj else None, siril, pixel_size, log=log)
+    sol = solve(image, obj.ra_deg if obj else None, obj.dec_deg if obj else None, siril, pixel_size, log=log,
+                telescope=telescope)
     sol["target"] = obj.id if obj else None
     path = save(sol)
     if faint_galaxies(sol) is None:

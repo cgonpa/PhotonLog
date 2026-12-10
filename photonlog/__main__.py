@@ -56,6 +56,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--no-scan", action="store_true", help="serve without rescanning first")
     ap.add_argument("--target", help="solve: catalog id the image shows, if its file name doesn't say")
     ap.add_argument("--pixel-size", type=float, help="solve: effective pixel size in µm (default: try 1.45, 2.9)")
+    ap.add_argument("--telescope", help='solve: the telescope that took the image, e.g. "Dwarf mini" (default: the '
+                                        "target's nights', else the file header's, else your main one)")
     args = ap.parse_args(argv)
 
     from .library.build import build, load_config
@@ -67,7 +69,7 @@ def main(argv: list[str] | None = None) -> int:
         failed = 0
         for image in args.images:
             try:
-                run(image, args.target, args.pixel_size, siril_cli)
+                run(image, args.target, args.pixel_size, siril_cli, telescope=args.telescope)
             except SolveError as e:
                 print(f"{image.name}: {e}")
                 failed += 1

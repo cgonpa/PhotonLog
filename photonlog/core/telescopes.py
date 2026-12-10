@@ -95,6 +95,10 @@ BUILTIN = {
 # Other ways a TELESCOP may spell a built-in model, as _key() writes them
 _ALIASES = {"dwarf2": "dwarfii", "dwarfiii": "dwarf3"}
 FALLBACK = "S50 Pro"            # the scope PhotonLog was made with, when nothing else says
+# How faint a night's stack shows, for the stars and asteroids looked up for an image: about G/V 18 for the S50's
+# 50 mm, and 5 log10 of the aperture ratio fainter or brighter for another scope (the light gathered goes with the
+# lens's area): 16.9 for a 30 mm Seestar S30 or Dwarf mini, 16.4 for the Dwarf II's 24 mm, 19.0 for an 80 mm.
+LIMIT_AT_50MM = 18.0
 
 _FIELDS = ("name", "aperture_mm", "focal_mm", "pixel_um", "sensor_px", "wide_focal_mm", "wide_pixel_um", "wide_sensor_px")
 _NEEDED = ("aperture_mm", "focal_mm", "pixel_um", "sensor_px")
@@ -261,6 +265,13 @@ def default(cfg: dict | None = None) -> Telescope:
     """The profile for files that don't say: default_telescope's, else the S50 Pro's."""
     cfg = _read_config() if cfg is None else cfg
     return find(cfg.get("default_telescope"), cfg) or profiles(cfg)[FALLBACK]
+
+
+def limit_mag(t: Telescope | None) -> float:
+    """The faintest magnitude a night's stack through `t` shows (LIMIT_AT_50MM scaled by aperture), to 0.1."""
+    if t is None or not t.aperture_mm or t.aperture_mm <= 0:
+        return LIMIT_AT_50MM
+    return round(min(21.0, max(14.0, LIMIT_AT_50MM + 5 * math.log10(t.aperture_mm / 50))), 1)
 
 
 def is_wide(header: dict | None) -> bool:
