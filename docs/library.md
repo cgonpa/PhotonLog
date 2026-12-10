@@ -139,16 +139,24 @@ Stacks, receipts and byte-identical copies are never renamed (copies are listed 
 
 ## Moving a library to another computer
 
+**Settings → From another computer** brings another PhotonLog folder's library into this one (copy the old folder
+over, or reach it on a drive or share), so nothing has to be solved, looked up or picked again. Pick the old folder
+and press *Look at it*: nothing changes yet. It says what would come and lists each folder the library names that
+isn't on this computer where it says (a Windows drive, on a Mac, say); show it where one is now and the folders
+beside it follow. *Bring it in* copies, scans, and opens Settings again with the folders it brought. The same from
+the command line:
+
 ```bash
 python -m photonlog import --from D:/PhotonLog --map "D:/Astro=/Volumes/Astro" --dry-run
 ```
 
-brings another PhotonLog folder's library into this one, so nothing has to be solved, looked up or picked again:
-its settings (`config/*.yaml`), plate solutions (`data/solves/`), card sessions, made cards and videos (`output/`)
-and caches (`cache/`; `--no-media` leaves the previews, which the next scan makes again). Every file it replaces is
-first copied to `backups/import-<time>/`. `library.yaml` is merged rather than replaced: this install's file
-(its comments, and settings a newer PhotonLog added) with the other library's values, and its own telescope,
-filter and target names added to this one's. Stacking sets are not copied: their hard links don't survive a copy, so
+It brings the settings (`config/*.yaml`), plate solutions (`data/solves/`), card sessions, made cards and videos
+(`output/`) and caches (`cache/`; `--no-media` leaves the previews, which the next scan makes again); files already
+here byte for byte are left as they are, and so are the program's own examples (`*.example.yaml`, the example card
+sessions). Every file it replaces is first copied to `backups/import-<time>/`. `library.yaml` is merged rather than
+replaced: this install's file (its comments, and settings a newer PhotonLog added) with the other library's values,
+and its own telescope, filter and target names added to this one's; `telescopes.yaml` likewise gets the other's
+profiles. Stacking sets are not copied: their hard links don't survive a copy, so
 make them again in a target's Sessions.
 
 The library keeps the paths it was given (its folders in `library.yaml`, each plate solution's image, the frames in
