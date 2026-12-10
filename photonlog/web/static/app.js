@@ -4052,19 +4052,21 @@ ${p.terms}`;            // what a card or a post would have to carry
     const rows = s.addresses.length ? s.addresses.map((a) => `<div class="share-addr">${a.qr}
         <div><b>${esc(a.url)}</b><small>${esc(a.name || "this PC")}${a.public ? " · Windows calls this network Public" : ""}</small></div></div>`).join("")
       : `<p class="phone-msg">This PC has no network address a phone could reach.</p>`;
-    return `${head}<p>Shared on port ${s.port}. Scan the code with the phone's camera (on the same Wi-Fi, or with the VPN on), or type the address in Chrome.</p>
+    return `${head}<p>Shared on port ${s.port}. Scan the code with the phone's camera (on the same Wi-Fi, or with the VPN on), or type the address in Chrome.
+      The code holds a key: only a phone that scanned it gets in, and it remembers it. <b>New key</b> locks out every phone that has the old one.</p>
       ${rows}
       <p class="phone-hint">"This site can't be reached" on Android: the browser may need the <b>Nearby devices</b> permission to open
         anything on the home network (Settings → Apps → Chrome → Permissions → Nearby devices → Allow). Without it the phone
         doesn't even reach the FRITZ!Box.</p>
       ${pub.length ? `<p class="phone-hint">Windows' firewall keeps phones out of a network it calls Public (${esc(pub.join(", "))}): make it Private
         (Settings → Network &amp; internet → ${esc(pub[0])} → Private network), or allow Python when Windows asks.</p>` : `<p class="phone-hint">If the phone can't open it, allow Python through Windows' firewall when it asks.</p>`}
-      <div class="phone-acts"><button type="button" class="ghost-btn" data-phone-act="unshare"${phone.shareBusy ? " disabled" : ""}>Stop sharing</button></div>${msg}`;
+      <div class="phone-acts"><button type="button" class="ghost-btn" data-phone-act="renew"${phone.shareBusy ? " disabled" : ""} title="Make a new key: every phone has to scan the new code">New key</button>
+        <button type="button" class="ghost-btn" data-phone-act="unshare"${phone.shareBusy ? " disabled" : ""}>Stop sharing</button></div>${msg}`;
   }
   async function loadShare(on) {
     phone.shareMsg = "";
     try {
-      phone.share = on === undefined ? await api("api/share") : await api("api/share", { on });
+      phone.share = on === undefined ? await api("api/share") : await api("api/share", on === "renew" ? { renew: true } : { on });
     } catch (err) {
       phone.shareMsg = err.message;
     }
@@ -4079,6 +4081,13 @@ ${p.terms}`;            // what a card or a post would have to carry
   });
   $("#phonePop").addEventListener("click", (e) => {
     const act = e.target.closest("[data-phone-act]")?.dataset.phoneAct;
+    if (act === "renew" && !phone.shareBusy) {
+      if (!confirm("Make a new key? Every phone has to scan the new code to get in.")) return;
+      phone.shareBusy = true;
+      renderPhone();
+      loadShare("renew");
+      return;
+    }
     if ((act === "share" || act === "unshare") && !phone.shareBusy) {
       phone.shareBusy = true;
       renderPhone();
