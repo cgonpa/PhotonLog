@@ -3990,7 +3990,12 @@ ${p.terms}`;            // what a card or a post would have to carry
       await load();
       if (modalTarget) openTarget(modalTarget.key);
     } catch (err) {
-      $("#scanInfo").textContent = `Scan failed: ${err.message}`;
+      if (err.message.startsWith("Not scanned:")) {    // a folder gone missing: the last scan is kept
+        $("#scanInfo").textContent = "Not scanned: a folder is missing. The last scan is kept.";
+        alert(err.message);
+      } else {
+        $("#scanInfo").textContent = `Scan failed: ${err.message}`;
+      }
     } finally {
       btn.disabled = false;
       btn.classList.remove("busy");
