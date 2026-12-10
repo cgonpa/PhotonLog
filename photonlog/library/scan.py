@@ -191,7 +191,7 @@ def scan_raw(raw_dir: Path) -> dict[str, RawTarget]:
     """Group every recognised file under raw_dir by target (folder name minus _sub/_photo/…; a Dwarf run's object)."""
     targets: dict[str, RawTarget] = {}
     for entry in sorted(os.scandir(raw_dir), key=lambda e: e.name.lower()):
-        if not entry.is_dir():
+        if not entry.is_dir() or entry.name.startswith("."):      # .photonlog-trash: what archive put aside
             continue
         if (m := DWARF_DIR_RE.match(entry.name)):
             _scan_dwarf(targets, entry, m)
@@ -209,6 +209,18 @@ def scan_raw(raw_dir: Path) -> dict[str, RawTarget]:
             if f.is_file() and "_thn." not in f.name.lower():
                 _classify(t, f, in_sub)
     return {k: t for k, t in targets.items() if t.items}
+
+
+def merge_raw(here: dict[str, RawTarget], there: dict[str, RawTarget]) -> dict[str, RawTarget]:
+    """here (raw_dir) with what there (archive_dir) adds: its targets, its items, and the files of an item here
+    has not (a sub archived and also recalled counts once, read from raw_dir)."""
+    for key, t in there.items():
+        mine = here.setdefault(key, RawTarget(key=key, folder=t.folder, mosaic=t.mosaic))
+        for k, item in t.items.items():
+            have = mine.items.setdefault(k, item)
+            for ext, p in item.files.items():
+                have.files.setdefault(ext, p)
+    return here
 
 
 def read_header(path: Path) -> dict | None:
