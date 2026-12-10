@@ -19,6 +19,10 @@ image_extensions: [.jpg, .jpeg, .png]   # TIFFs are skipped: same pictures, 10×
 # Stacking sets (python -m photonlog stackset, or Sessions in a target's window): folders of hard links
 # to the subs of the nights you pick, to point StackingWizard at. Must be on the same drive as raw_dir.
 stacking_dir: ../STACKING
+# What a set holds of each sub: hard (hard links: no extra space, same drive as raw_dir), symlink (links that point
+# at the subs: also across drives, but Windows needs Developer Mode) or copy (works anywhere, even on a network
+# share that allows no links, and takes the subs' space). Most SMB shares need symlink or copy.
+stacking_links: hard
 # Processed images whose file name contains one of these words are not shown as versions.
 exclude_image_words: [labelled, labeled, annotation, starless, nostars, starsonly, sketch, zoomed]
 

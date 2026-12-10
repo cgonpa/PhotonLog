@@ -24,6 +24,7 @@ from ..library import crops, media, survey
 from . import setup, universe
 from ..core.paths import OUTPUT_DIR
 from ..library.build import CACHE_DIR, DATA_PATH, ROOT, build
+from ..library.guard import MissingFolders
 
 WEB_DIR = Path(__file__).resolve().parent / "static"
 ROUTES = {                      # URL prefix -> folder on disk
@@ -57,7 +58,7 @@ def _stackset(target: str | None, nights: list[str], remove: str | None = None) 
         out = remove_set(remove, _resolve(cfg["stacking_dir"]), raw, int(cfg["night_cutoff_hour"]), log=lines.append)
     else:
         out = make_set(raw, str(target), [date.fromisoformat(n) for n in nights], int(cfg["night_cutoff_hour"]),
-                       _resolve(cfg["stacking_dir"]), log=lines.append)
+                       _resolve(cfg["stacking_dir"]), log=lines.append, links=str(cfg.get("stacking_links") or "hard"))
     return {**out, "log": lines}
 
 
@@ -381,6 +382,9 @@ class Handler(SimpleHTTPRequestHandler):
             lines: list[str] = []
             summary = build(log=lambda s: (print(s), lines.append(s)))
             self._json(200, {"ok": True, "summary": summary, "log": lines})
+        except MissingFolders as e:                 # a drive or share not connected: said in plain words
+            print(e)
+            self._json(409, {"ok": False, "error": str(e)})
         except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
             traceback.print_exc()
             self._json(500, {"ok": False, "error": str(e)})

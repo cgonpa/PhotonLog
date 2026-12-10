@@ -1,7 +1,7 @@
 """python -m photonlog [serve | build | solve | stacks | stackset | names | cards | video] — the local imaging database.
 
   python -m photonlog                  scan your Seestar folders, then serve and open the page
-  python -m photonlog build            only (re)scan and write cache/
+  python -m photonlog build            only (re)scan and write cache/ (--allow-missing: scan an emptied folder)
   python -m photonlog serve --no-scan  serve what the last scan found
   python -m photonlog solve IMAGE      plate-solve a finished image with Siril and list what's in it
   python -m photonlog stacks           every stack (StackingWizard, Siril) and the subs in it, night by night
@@ -54,6 +54,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--port", type=int, default=8765, help="first port to try (default 8765)")
     ap.add_argument("--no-browser", action="store_true", help="don't open the page in a browser")
     ap.add_argument("--no-scan", action="store_true", help="serve without rescanning first")
+    ap.add_argument("--allow-missing", action="store_true",
+                    help="scan even when a folder that held files last time is missing or empty")
     ap.add_argument("--target", help="solve: catalog id the image shows, if its file name doesn't say")
     ap.add_argument("--pixel-size", type=float, help="solve: effective pixel size in µm (default: try 1.45, 2.9)")
     args = ap.parse_args(argv)
@@ -73,7 +75,14 @@ def main(argv: list[str] | None = None) -> int:
                 failed += 1
         return 1 if failed else 0
     if args.command == "build" or not args.no_scan:
-        build()
+        from .library.guard import MissingFolders
+        try:
+            build(allow_missing=args.allow_missing)
+        except MissingFolders as e:
+            print(e)
+            if args.command == "build":
+                return 1
+            print("Serving the last scan.")
     if args.command == "serve":
         from .web.server import serve
         serve(args.port, open_browser=not args.no_browser)
