@@ -37,6 +37,7 @@ DEFAULTS = {
     "processed_dirs": [],
     "stacking_dir": "../STACKING",
     "stacking_links": "hard",
+    "sources": [],
     "image_extensions": [".jpg", ".jpeg", ".png"],
     "exclude_image_words": [],
     "night_cutoff_hour": 9,
