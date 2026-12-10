@@ -19,6 +19,25 @@ image_extensions: [.jpg, .jpeg, .png]   # TIFFs are skipped: same pictures, 10×
 # Stacking sets (python -m photonlog stackset, or Sessions in a target's window): folders of hard links
 # to the subs of the nights you pick, to point StackingWizard at. Must be on the same drive as raw_dir.
 stacking_dir: ../STACKING
+# What a set holds of each sub: hard (hard links: no extra space, same drive as raw_dir), symlink (links that point
+# at the subs: also across drives, but Windows needs Developer Mode) or copy (works anywhere, even on a network
+# share that allows no links, and takes the subs' space). Most SMB shares need symlink or copy.
+stacking_links: hard
+# Where python -m photonlog ingest copies new nights from into raw_dir: the scope's own folder, each with the
+# paths to try in order (the first that is there wins), e.g. over USB, then its Wi-Fi share mounted on this
+# computer. Ingest never writes to or deletes from the scope. Empty: you copy the files yourself, as before.
+#   sources:
+#     - name: Seestar
+#       paths:                      # the names your computer gives the scope's storage: check yours
+#         - "/Volumes/Seestar/MyWorks"           # over USB on a Mac (Windows: "E:/MyWorks")
+#         - "/Volumes/Seestar share/MyWorks"     # its Wi-Fi share, mounted
+#     - name: Dwarf
+#       paths: ["/Volumes/DWARF/Astronomy"]
+sources: []
+# Where python -m photonlog archive moves nights you're done with (a bigger drive, the NAS), in the same folders as
+# raw_dir. The scan reads both, so the page keeps every night. null: no archive.
+archive_dir: null
+
 # Processed images whose file name contains one of these words are not shown as versions.
 exclude_image_words: [labelled, labeled, annotation, starless, nostars, starsonly, sketch, zoomed]
 

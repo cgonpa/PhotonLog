@@ -110,6 +110,11 @@ This makes `../STACKING/NGC 7331_2026-09-11+2026-10-12/` (`stacking_dir` in `con
 stack and receipt land in the set's folder. The scan reads receipts there too. Hard links need the set on the
 same drive as `Raw_Seestar`. `--exposure 20` keeps one sub length; `--dry-run` only lists.
 
+Hard links don't work across drives, on disks formatted exFAT or FAT, or on most network shares (SMB).
+`stacking_links` in `config/library.yaml` says what a set holds instead: `hard` (the default), `symlink` (links that
+point at the subs, across drives too; Windows needs Developer Mode for them) or `copy` (copies of the subs: works
+anywhere and takes their space).
+
 **Afterwards:** move the stack and its receipt, together, to `PROCESSED` (Rescan finds them there), then remove
 the set: *Remove* next to it in the target's window, or
 
@@ -117,10 +122,50 @@ the set: *Remove* next to it in the target's window, or
 python -m photonlog stackset --remove "NGC 7331_2026-09-11+2026-10-12"
 ```
 
-Remove deletes only the files that are hard links to a sub still in `Raw_Seestar` (checked file by file), and
-refuses while the set holds a stack (`.fits`) or a receipt. Anything else (the wizard's sketch, a cache left by
+Remove deletes only the files that are links to a sub still in `Raw_Seestar`, or copies of one with the same
+bytes (checked file by file), and refuses while the set holds a stack (`.fits`) or a receipt. Anything else (the wizard's sketch, a cache left by
 a crash) stays and is listed; the folder goes once it is empty. `python -m photonlog stackset --list` shows every
 set with its nights. Explorer shows a set's folder at the full size of its subs, but it takes no extra space.
+
+## Drives and network shares
+
+Your folders can be on an external drive or a NAS. Two things keep a drive that isn't there from costing you
+anything:
+
+- **A scan never forgets a folder that went missing.** Each scan notes how many nights and images it found in each
+  folder. If a folder that held some is missing or empty at the next scan (a drive unplugged, a share that didn't
+  mount), the scan stops before changing anything, and says which folder: the page, its previews and the last
+  scan stay as they were. Connect it and press Rescan. A folder you take out of Settings or point elsewhere isn't
+  checked; to scan an emptied folder anyway, `python -m photonlog build --allow-missing`.
+- **Stacking sets on a share:** set `stacking_links` to `symlink` or `copy` (above).
+
+### Archiving nights you're done with
+
+Your telescope's folder fills up. `archive_dir` in `config/library.yaml` is a second folder (a bigger drive, the
+NAS) that older nights can move to, in the same folders; the scan reads both, so the page keeps every night, marked
+*archived*. Settings (section 6) does this with a date, or:
+
+```bash
+python -m photonlog archive --before 2026-06-01 --dry-run   # what would go
+python -m photonlog archive --before 2026-06-01             # --target "M 31", --nights …, --keep
+python -m photonlog recall --target "M 31"                  # copy its archived nights back, to stack them again
+python -m photonlog stores                                  # where each place is, free space, what's waiting
+```
+
+Nothing is ever deleted outright:
+
+- Each file is copied to the archive under a temporary name, read back and compared with the original (SHA-256),
+  and only then given its name. A file the archive already has is compared byte for byte; one that differs is left
+  alone, both copies kept, and listed.
+- Only then is the original put aside: moved into `.photonlog-trash` in your telescope's folder, which goes to the
+  Recycle Bin or the Trash in one piece. On a network share (which neither covers: a file "deleted" there is gone)
+  it stays in `.photonlog-trash` until `python -m photonlog stores --empty-trash`, which asks first.
+- A night in a stacking set isn't archived until the set is removed. `--keep` copies and keeps the originals.
+- Recall copies back and leaves the archive's copy; it warns about a file that isn't the one archived (changed or
+  damaged in the archive since). `data/moves.csv` lists every file ingest, archive and recall copied, with its
+  checksum.
+
+Keep `cache/` on the computer itself: previews are read often, and a share is slower.
 
 ## Names that say which stack an image came from
 

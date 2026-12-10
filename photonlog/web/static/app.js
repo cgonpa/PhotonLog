@@ -482,6 +482,7 @@
       `<span class="tag">${esc(sessionPlace(s))}</span>`,
       ...s.filters.map((f) => `<span class="tag warm">${esc(FILTER_SHORT[f.code] || f.code)}</span>`),
       ...exps.map((e) => `<span class="tag">${e}</span>`),
+      ...(s.store === "archive" ? [`<span class="tag" title="In the archive (archive_dir); Settings can bring it back">archived</span>`] : []),
     ].join("");
     const window = s.start && s.end ? `${hhmm(s.start)}–${hhmm(s.end)}` : s.end ? `until ${hhmm(s.end)}` : "";
     return `<button class="tl-row" type="button" data-target="${esc(t.key)}">
@@ -1110,7 +1111,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     const hasSubs = s.exposures.some((e) => e.subs);
     return `<tr>
       ${pickable ? `<td>${hasSubs ? `<input type="checkbox" class="night-pick" value="${s.date}" aria-label="Pick ${fmtDay(s.date)}">` : ""}</td>` : ""}
-      <td>${fmtDay(s.date)} <span class="muted">${WD[d.getDay()]}</span></td>
+      <td>${fmtDay(s.date)} <span class="muted">${WD[d.getDay()]}</span>${s.store === "archive" ? ` <span class="tag" data-tip="In the archive (archive_dir). Settings can copy it back to stack it again.">archived</span>` : ""}</td>
       <td>${esc(sessionPlace(s))}</td>
       <td>${esc(filters)}</td>
       <td ${why ? `data-tip="${esc(why)}"` : ""}>${frames}${why ? ` <span class="muted">*</span>` : ""}</td>
@@ -3990,7 +3991,12 @@ ${p.terms}`;            // what a card or a post would have to carry
       await load();
       if (modalTarget) openTarget(modalTarget.key);
     } catch (err) {
-      $("#scanInfo").textContent = `Scan failed: ${err.message}`;
+      if (err.message.startsWith("Not scanned:")) {    // a folder gone missing: the last scan is kept
+        $("#scanInfo").textContent = "Not scanned: a folder is missing. The last scan is kept.";
+        alert(err.message);
+      } else {
+        $("#scanInfo").textContent = `Scan failed: ${err.message}`;
+      }
     } finally {
       btn.disabled = false;
       btn.classList.remove("busy");
@@ -4114,9 +4120,82 @@ ${p.terms}`;            // what a card or a post would have to carry
     $("#setup").hidden = false;
     document.body.style.overflow = "hidden";
     renderSetup();
+    refreshStores();
   }
 
+  // ---------- copying off the scope, archiving (library/stores.py) ----------
+  // Its own part of the Settings box, drawn apart from the rest so a running copy can update it without
+  // touching what is being typed above.
+  let stores = null, storesPreview = null, storesTimer = null;
+  const bytes = (n) => { for (const u of ["bytes", "KB", "MB", "GB", "TB"]) { if (n < 1000 || u === "TB") return u === "bytes" ? `${n} bytes` : `${n.toFixed(1)} ${u}`; n /= 1000; } };
+
+  async function refreshStores() {
+    try { stores = await api("api/stores"); } catch (err) { stores = { error: err.message }; }
+    renderStores();
+    clearTimeout(storesTimer);
+    if (stores?.job?.running && su) storesTimer = setTimeout(refreshStores, 1500);
+    else if (stores?.job?.result && stores.job.done !== true) { stores.job.done = true; load().then(renderStores).catch(() => {}); }
+  }
+
+  function renderStores() {
+    const box = $("#suStores");
+    if (!box) return;
+    const st = stores || {};
+    const place = (p) => p.connected ? `${esc(p.path)} <span class="muted">· ${bytes(p.free || 0)} free</span>` : `${esc(p.path)} <span class="bad">· not connected</span>`;
+    const job = st.job || {};
+    const busy = !!job.running;
+    const archived = [...new Set((DATA?.sessions || []).filter((x) => x.store === "archive").map((x) => x.target))]
+      .map((k) => T[k]).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name));
+    const src = (x) => `<div class="su-store">
+        <b>${esc(x.name)}</b>
+        ${x.found ? `<span>connected at ${esc(x.found)}${x.files != null ? ` · ${x.files ? `<b>${int(x.files)} files</b> (${bytes(x.bytes)}) of ${x.nights} night${x.nights === 1 ? "" : "s"} not copied yet` : "everything copied"}` : ""}</span>
+          ${x.files ? `<button class="ghost-btn" type="button" data-st-ingest="${esc(x.name)}"${busy ? " disabled" : ""}>Copy them</button>` : ""}`
+        : `<span class="muted">not connected (looks in ${esc(x.paths.join(", ") || "no folder given")})</span>`}
+      </div>`;
+    box.innerHTML = `<h4>6 · Copying off the scope, archiving <small>optional</small></h4>
+      <p class="pc-hint">PhotonLog can copy new nights off the scope into your telescope's folder, and move nights you're done with to an archive (a bigger drive, or a NAS) while the page keeps showing them. Every file is read back and checked before anything else happens; nothing is ever deleted from the scope, and originals that are archived go to the ${esc(trash)} (or, on a network share, aside in a <code>.photonlog-trash</code> folder). Set the scope's folders (<code>sources</code>) and <code>archive_dir</code> in <code>config/library.yaml</code>: see the Guide's <i>Copying a night off the scope</i>.</p>
+      ${st.error ? `<p class="su-note bad">${esc(st.error)}</p>` : !stores ? `<p class="su-note">Looking…</p>` : `
+      ${(st.sources || []).map(src).join("") || `<p class="su-note">No scope folders set (<code>sources</code>).</p>`}
+      <div class="su-store"><b>Telescope's folder</b><span>${place(st.raw)}</span></div>
+      <div class="su-store"><b>Archive</b><span>${st.archive ? place(st.archive) : `<span class="muted">not set (<code>archive_dir</code>)</span>`}</span></div>
+      ${st.aside ? `<p class="su-note">Put aside by archiving, on a network share: ${bytes(st.aside)} in ${esc(st.aside_path)}. Every file there is in the archive, checked; <code>python -m photonlog stores --empty-trash</code> deletes them.</p>` : ""}
+      ${st.archive?.connected ? `<div class="su-store-act">
+          <label>Archive the nights before <input type="date" data-st-before value="${esc(storesPreview?.before || "")}"></label>
+          <button class="ghost-btn" type="button" data-st-preview${busy ? " disabled" : ""}>What would go</button>
+          ${storesPreview?.result?.files ? `<button class="ghost-btn primary" type="button" data-st-archive${busy ? " disabled" : ""}>Archive ${int(storesPreview.result.files)} files</button>` : ""}
+        </div>
+        ${archived.length ? `<div class="su-store-act">
+          <label>Bring back <select data-st-recall>${archived.map((t) => `<option value="${esc(t.key)}">${esc(t.name)}</option>`).join("")}</select></label>
+          <button class="ghost-btn" type="button" data-st-recall-go${busy ? " disabled" : ""}>Copy its archived nights back</button></div>` : ""}` : ""}
+      ${storesPreview && !busy ? `<pre class="su-log">${esc(storesPreview.log.join("\n"))}</pre>`
+        : job.log?.length ? `<pre class="su-log">${esc(job.log.slice(-40).join("\n"))}</pre>` : ""}`}`;
+  }
+
+  $("#setup").addEventListener("click", async (e) => {
+    const go = async (body) => {
+      try {
+        const j = await api("api/stores", body);
+        if (body.dry_run) { storesPreview = { ...j, before: body.before }; renderStores(); return; }
+        storesPreview = null;
+        stores = { ...stores, job: j.job };
+      } catch (err) { storesPreview = { log: [err.message] }; }
+      refreshStores();
+    };
+    if (e.target.closest("[data-st-ingest]")) go({ action: "ingest", source: e.target.closest("[data-st-ingest]").dataset.stIngest });
+    else if (e.target.closest("[data-st-preview]")) {
+      const before = $("[data-st-before]")?.value;
+      if (!before) { storesPreview = { log: ["Pick a date: the nights before it are archived."] }; renderStores(); return; }
+      go({ action: "archive", before, dry_run: true });
+    } else if (e.target.closest("[data-st-archive]")) {
+      const r = storesPreview.result;
+      if (!confirm(`Archive ${int(r.files)} files (${bytes(r.bytes)}) of ${r.nights} night${r.nights === 1 ? "" : "s"}?\n\nEach is copied to the archive and checked; then the originals go to the ${trash} (on a network share: aside in .photonlog-trash). The page keeps showing those nights.`)) return;
+      go({ action: "archive", before: storesPreview.before });
+    } else if (e.target.closest("[data-st-recall-go]")) go({ action: "recall", target: $("[data-st-recall]").value });
+  });
+
   function closeSetup() {
+    clearTimeout(storesTimer);
+    storesPreview = null;
     su = null;
     $("#setup").hidden = true;
     $("#setupBox").innerHTML = "";
@@ -4235,6 +4314,7 @@ ${p.terms}`;            // what a card or a post would have to carry
         <section class="pc-sec"><h4>5 · Your Instagram name <small>optional</small></h4>
           <label class="pc-field"><span class="pc-k">Printed faintly on your videos; leave it empty for none.</span>
             <input type="text" data-su-handle value="${esc(s.handle)}" placeholder="@yourname" spellcheck="false"></label></section>
+        <section class="pc-sec" id="suStores"></section>
       </div>
       <div class="su-foot">
         <span class="su-err">${s.err ? esc(s.err) : s.busy ? esc(s.busy) : ""}</span>

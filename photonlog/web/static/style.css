@@ -1138,6 +1138,12 @@ h1.page-title { font-family: var(--font-display); font-weight: 400; font-size: 2
 .su-note { margin: -0.2rem 0 0.2rem; font-size: 0.74rem; color: var(--fog); word-break: break-all; }
 .su-note.good { color: #8fb39c; }
 .su-note.bad { color: #e0b070; }
+.su-store { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.8rem; font-size: 0.82rem; word-break: break-all; }
+.su-store > b { min-width: 9rem; font-weight: 500; }
+.su-store .bad { color: #e0b070; }
+.su-store-act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.8rem; font-size: 0.82rem; }
+.su-store-act input, .su-store-act select { margin-left: 0.4rem; }
+.su-log { margin: 0; max-height: 14rem; overflow: auto; padding: 0.6rem 0.8rem; border: 1px solid var(--line-soft); border-radius: var(--r-sm); font-size: 0.7rem; white-space: pre-wrap; color: var(--fog); }
 .su-sites { display: flex; flex-direction: column; gap: 0.45rem; }
 .su-site { display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) auto auto 5.5rem; gap: 0.7rem; align-items: center; }
 .su-site.off { opacity: 0.5; }
