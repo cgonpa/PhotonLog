@@ -1112,7 +1112,8 @@ h1.page-title { font-family: var(--font-display); font-weight: 400; font-size: 2
 .phone-msg { color: var(--star); word-break: break-word; }
 .phone-hint { font-size: 0.75rem; opacity: 0.8; }
 .share-addr { display: flex; gap: 0.8rem; align-items: center; }
-.share-addr svg { flex: none; width: 132px; height: 132px; border-radius: 6px; }
+/* the code carries a key now (33 squares, not 29): drawn at its own size, 4 px a square, so none is blurred or shrunk */
+.share-addr svg { flex: none; width: auto; height: auto; border-radius: 6px; shape-rendering: crispEdges; }
 .share-addr b { display: block; color: var(--star); font-weight: 600; word-break: break-all; }
 .share-addr small { display: block; font-size: 0.75rem; opacity: 0.8; }
 /* the time machine: the stars on a canvas over the starless copy, the years' slider, the diagram of motions */
