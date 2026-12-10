@@ -46,6 +46,21 @@ def previous(data_path: Path) -> dict[str, int]:
         return {}
 
 
+def note(data_path: Path, folder: Path, count: int) -> None:
+    """Write down what a folder holds now, after PhotonLog itself emptied it (archive moved its nights out), so the
+    next scan doesn't take it for a drive that isn't connected."""
+    try:
+        data = json.loads(data_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return
+    folders = data.setdefault("meta", {}).setdefault("folders", {})
+    if str(folder) in folders:
+        folders[str(folder)] = count
+        tmp = data_path.with_suffix(".part")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(data_path)
+
+
 def check(found: dict[str, int], before: dict[str, int]) -> None:
     """Raise MissingFolders for each folder scanned both times that went from something to nothing."""
     gone = [(p, before[p]) for p, n in found.items() if not n and before.get(p)]
