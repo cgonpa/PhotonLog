@@ -44,6 +44,31 @@ dropped Wi-Fi or a pulled cable is never mistaken for a whole file: run it again
 writes to the scope or deletes anything; clear the scope yourself once you're happy. Every file copied is listed,
 with its checksum, in `data/moves.csv`. `--from FOLDER` copies from a folder not in `sources`.
 
+### Subs you kept some other way
+
+Subs that were renamed, sorted into folders by date, or all copied into one place aren't where the scan looks.
+**Settings → Copying off the scope → Loose files** (or `python -m photonlog sort`) copies them in, sorted the way the
+scope sorts them:
+
+```bash
+python -m photonlog sort --from ~/Astro/old-subs --dry-run    # what would go where
+python -m photonlog sort --from ~/Astro/old-subs              # copy them in
+```
+
+Every folder under the one given is looked through. A file still named as the scope named it keeps its name and
+goes to its target's folder. Any other FITS file is placed by its header (OBJECT, DATE-OBS, EXPTIME, FILTER,
+STACKCNT), which the Seestar writes whatever the file is called, and most capture programs do too, and given the
+name the Seestar would have given it. Its `.jpg` and thumbnail, if they have the same name, go along. The header's
+time is UTC and the scope's names are in local time, so nights are counted in this computer's time zone: for nights
+shot while travelling, give theirs (`--tz Europe/Madrid`, or the box beside it in Settings). Dwarf subs taken out
+of their run folder go back into one, though the run's own stack count (its `shotsInfo.json`) is lost.
+
+It only copies: the folder is left as it is, for you to delete once you're happy. Each copy is checked as ingest's
+are and logged in `data/moves.csv`. Files you already have are skipped, even renamed (they're compared byte for
+byte with the scope's file from the same minutes). Calibration frames (dark, flat, bias), a `.jpg` alone and
+renamed (no header to go by) and files that aren't from a scope stay where they are and are listed. Finished
+images don't need this: PhotonLog finds them anywhere in your processed folders.
+
 ## Stacks
 
 PhotonLog counts a stack's real hours and nights from a list of the subs that went into it:
