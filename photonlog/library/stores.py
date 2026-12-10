@@ -491,6 +491,12 @@ def start_job(action: str, body: dict, lock: threading.Lock, rescan) -> dict:
         else:
             run = lambda log: recall(arch, raw, cutoff, body.get("target"), before=day("before"), log=log,  # noqa: E731
                                      dry_run=bool(body.get("dry_run")))
+    elif action == "sort":
+        from .loose import sort_in
+        if not str(body.get("from") or "").strip():
+            raise StoreError("Pick the folder of loose files first.")
+        run = lambda log: sort_in(Path(str(body["from"]).strip()), raw, cutoff, body.get("tz") or None,  # noqa: E731
+                                  elsewhere=[arch] if arch else [], dry_run=bool(body.get("dry_run")), log=log)
     else:
         raise StoreError(f"Unknown action: {action}")
     if body.get("dry_run"):                     # a preview: quick, answered at once
