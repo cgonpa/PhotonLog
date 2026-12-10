@@ -329,6 +329,10 @@ class Handler(SimpleHTTPRequestHandler):
             self._api(lambda: {"ok": True, **survey.deep_for_version((q.get("target") or [""])[0],
                                                                       (q.get("file") or [""])[0])})
             return
+        if url.path == "/api/import":
+            from ..library import carry
+            self._api(lambda: {"ok": True, "job": carry.job_status()})
+            return
         if url.path == "/api/solveall":
             from ..library import solveall
             self._api(lambda: {"ok": True, "job": solveall.status(), "pending": len(solveall.pending())})
@@ -412,7 +416,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in ("/api/wishlist", "/api/catalog", "/api/export", "/api/solve", "/api/crops", "/api/stackset",
                     "/api/post", "/api/redo", "/api/solveall", "/api/post/open", "/api/post/preview", "/api/video", "/api/video/cancel", "/api/video/plan", "/api/video/favourite", "/api/video/delete", "/api/hero", "/api/rotate",
-                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/weather", "/api/notes", "/api/snr"):
+                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/weather", "/api/notes", "/api/snr", "/api/import"):
             try:
                 body = guard.read_json(self, MAX_BODY)
             except guard.Refused as e:
@@ -460,6 +464,8 @@ class Handler(SimpleHTTPRequestHandler):
             elif path == "/api/solveall":
                 from ..library import solveall
                 self._solveall(solveall)
+            elif path == "/api/import":
+                self._import(body)
             elif path == "/api/redo":
                 from ..cards import redo
                 self._post(lambda post: {"ok": True, **redo.start(
@@ -569,6 +575,18 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             self._json(200, {"ok": True, "job": solveall.start(rescan), "pending": len(solveall.pending())})
         except ValueError as e:
+            self._json(400, {"ok": False, "error": str(e)})
+        except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
+            traceback.print_exc()
+            self._json(500, {"ok": False, "error": f"{type(e).__name__}: {e}"})
+
+    def _import(self, body: dict) -> None:
+        """Settings' From another computer (library/carry.py): look at once, bring in the background, then scan."""
+        from ..library import carry
+
+        try:
+            self._json(200, carry.from_page(body, _build_lock, lambda log: build(log=log)))
+        except carry.CarryError as e:                  # a refusal, said in plain words
             self._json(400, {"ok": False, "error": str(e)})
         except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
             traceback.print_exc()
