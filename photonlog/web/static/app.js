@@ -4127,6 +4127,7 @@ ${p.terms}`;            // what a card or a post would have to carry
   // Its own part of the Settings box, drawn apart from the rest so a running copy can update it without
   // touching what is being typed above.
   let stores = null, storesPreview = null, storesTimer = null;
+  const loose = { from: "", tz: "" };         // the folder of loose files to sort in, and its nights' time zone
   const bytes = (n) => { for (const u of ["bytes", "KB", "MB", "GB", "TB"]) { if (n < 1000 || u === "TB") return u === "bytes" ? `${n} bytes` : `${n.toFixed(1)} ${u}`; n /= 1000; } };
 
   async function refreshStores() {
@@ -4162,11 +4163,21 @@ ${p.terms}`;            // what a card or a post would have to carry
       ${st.archive?.connected ? `<div class="su-store-act">
           <label>Archive the nights before <input type="date" data-st-before value="${esc(storesPreview?.before || "")}"></label>
           <button class="ghost-btn" type="button" data-st-preview${busy ? " disabled" : ""}>What would go</button>
-          ${storesPreview?.result?.files ? `<button class="ghost-btn primary" type="button" data-st-archive${busy ? " disabled" : ""}>Archive ${int(storesPreview.result.files)} files</button>` : ""}
+          ${storesPreview?.action === "archive" && storesPreview.result?.files ? `<button class="ghost-btn primary" type="button" data-st-archive${busy ? " disabled" : ""}>Archive ${int(storesPreview.result.files)} files</button>` : ""}
         </div>
         ${archived.length ? `<div class="su-store-act">
           <label>Bring back <select data-st-recall>${archived.map((t) => `<option value="${esc(t.key)}">${esc(t.name)}</option>`).join("")}</select></label>
           <button class="ghost-btn" type="button" data-st-recall-go${busy ? " disabled" : ""}>Copy its archived nights back</button></div>` : ""}` : ""}
+      ${st.raw?.connected ? `<div class="su-store"><b>Loose files</b><span class="muted">Subs and stacks kept some other way (renamed, in folders by date, all in one place) are copied in, sorted into your telescope's folder as the scope sorts them, by their names or their FITS headers. The folder is left as it is.</span></div>
+        <div class="su-folder">
+          <input type="text" data-st-loose value="${esc(loose.from)}" spellcheck="false" placeholder="A folder of loose subs (every folder in it is looked through)">
+          <button class="ghost-btn" type="button" data-st-loose-browse${busy ? " disabled" : ""}>Browse…</button>
+          <button class="ghost-btn" type="button" data-st-loose-look${busy ? " disabled" : ""}>What would come</button>
+        </div>
+        <div class="su-store-act">
+          <label>Shot in the time zone <input type="text" data-st-tz value="${esc(loose.tz)}" spellcheck="false" placeholder="this computer's" size="18"></label>
+          ${storesPreview?.action === "sort" && storesPreview.result?.files ? `<button class="ghost-btn primary" type="button" data-st-loose-go${busy ? " disabled" : ""}>Copy ${int(storesPreview.result.files)} files in</button>` : ""}
+        </div>` : ""}
       ${storesPreview && !busy ? `<pre class="su-log">${esc(storesPreview.log.join("\n"))}</pre>`
         : job.log?.length ? `<pre class="su-log">${esc(job.log.slice(-40).join("\n"))}</pre>` : ""}`}`;
   }
@@ -4175,7 +4186,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     const go = async (body) => {
       try {
         const j = await api("api/stores", body);
-        if (body.dry_run) { storesPreview = { ...j, before: body.before }; renderStores(); return; }
+        if (body.dry_run) { storesPreview = { ...j, before: body.before, action: body.action }; renderStores(); return; }
         storesPreview = null;
         stores = { ...stores, job: j.job };
       } catch (err) { storesPreview = { log: [err.message] }; }
@@ -4191,6 +4202,25 @@ ${p.terms}`;            // what a card or a post would have to carry
       if (!confirm(`Archive ${int(r.files)} files (${bytes(r.bytes)}) of ${r.nights} night${r.nights === 1 ? "" : "s"}?\n\nEach is copied to the archive and checked; then the originals go to the ${trash} (on a network share: aside in .photonlog-trash). The page keeps showing those nights.`)) return;
       go({ action: "archive", before: storesPreview.before });
     } else if (e.target.closest("[data-st-recall-go]")) go({ action: "recall", target: $("[data-st-recall]").value });
+    else if (e.target.closest("[data-st-loose-browse]")) {
+      try {
+        const p = (await api("api/setup/pick", { title: "Pick the folder of loose subs", start: loose.from })).path;
+        if (p) { loose.from = p; go({ action: "sort", from: loose.from, tz: loose.tz, dry_run: true }); }
+      } catch (err) { storesPreview = { log: [err.message] }; renderStores(); }
+    } else if (e.target.closest("[data-st-loose-look]")) {
+      if (!loose.from.trim()) { storesPreview = { log: ["Type or pick the folder of loose subs first."] }; renderStores(); return; }
+      go({ action: "sort", from: loose.from, tz: loose.tz, dry_run: true });
+    } else if (e.target.closest("[data-st-loose-go]")) {
+      const r = storesPreview.result;
+      if (!confirm(`Copy ${int(r.files)} files (${bytes(r.bytes)}) from ${r.src} into your telescope's folder, sorted as the scope sorts them?\n\nEach copy is checked; the folder they come from is left as it is.`)) return;
+      go({ action: "sort", from: loose.from, tz: loose.tz });
+    }
+  });
+  $("#setup").addEventListener("input", (e) => {
+    if (e.target.matches("[data-st-loose]")) loose.from = e.target.value;
+    else if (e.target.matches("[data-st-tz]")) loose.tz = e.target.value.trim();
+    else return;
+    if (storesPreview?.action === "sort") { storesPreview = null; const b = $("[data-st-loose-go]"); if (b) b.remove(); }
   });
 
   function closeSetup() {
