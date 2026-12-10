@@ -13,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import threading
 import traceback
 from functools import partial
@@ -104,12 +105,15 @@ class Handler(SimpleHTTPRequestHandler):
         if not rng or not path.endswith(".mp4") or not os.path.isfile(path):
             return super().send_head()
         size = os.path.getsize(path)
-        try:
-            a, b = rng.strip().removeprefix("bytes=").split(",")[0].split("-")
-            start = int(a) if a else size - int(b)
-            end = min(int(b) if a and b else size - 1, size - 1)
-        except ValueError:
+        # one range, digits only (as web/share.py reads it); a suffix longer than the file is the whole file, never a
+        # position before its start
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", rng.strip().split(",")[0].strip())
+        if not m or not (m[1] or m[2]):
             return super().send_head()
+        if m[1]:
+            start, end = int(m[1]), min(int(m[2]) if m[2] else size - 1, size - 1)
+        else:
+            start, end = max(0, size - int(m[2])), size - 1
         if start >= size or start > end:
             self.send_error(416)
             return None
