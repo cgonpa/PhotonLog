@@ -36,6 +36,7 @@ DEFAULTS = {
     "raw_dir": "../Raw_Seestar",
     "processed_dirs": [],
     "stacking_dir": "../STACKING",
+    "stacking_links": "hard",
     "image_extensions": [".jpg", ".jpeg", ".png"],
     "exclude_image_words": [],
     "night_cutoff_hour": 9,

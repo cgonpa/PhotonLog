@@ -58,7 +58,7 @@ def _stackset(target: str | None, nights: list[str], remove: str | None = None) 
         out = remove_set(remove, _resolve(cfg["stacking_dir"]), raw, int(cfg["night_cutoff_hour"]), log=lines.append)
     else:
         out = make_set(raw, str(target), [date.fromisoformat(n) for n in nights], int(cfg["night_cutoff_hour"]),
-                       _resolve(cfg["stacking_dir"]), log=lines.append)
+                       _resolve(cfg["stacking_dir"]), log=lines.append, links=str(cfg.get("stacking_links") or "hard"))
     return {**out, "log": lines}
 
 
