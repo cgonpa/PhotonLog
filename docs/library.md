@@ -69,6 +69,32 @@ AstroBin names a filter by its number in its equipment database (the number in t
 AstroBin. The temperature is the night's mean from *Look up weather*, where it was pressed. Nothing is sent
 anywhere: the table is made in the page.
 
+## Catalog view of a target
+
+The target window has two layouts; **Catalog view** / **Classic view** at its top right switches between them and
+the page remembers your pick (classic is the default). The catalog view shows the same data in a different order:
+the object's type, catalog name, constellation and years as pills; the picture with its hours, nights and subframes
+and a **Make social card** button; your hours goal and telescope; the object's fact and its catalog facts; then
+**Night by night**, a tile per night with its onboard stack (click it to view it, ↗ for its social cards, the pencil
+for a note). **Capture details** (the Sessions table, calibration frames and equipment), the version comparison, the
+sky-survey pictures, what else is in the frame and the stacks fold open when you click them.
+
+## Sensor temperature and calibration frames
+
+The Sessions table's **Sensor** column is the sensor's lowest and highest temperature over the night: a Dwarf writes it
+into each sub's name (`…_22C.fits`) and its run's `shotsInfo.json`; otherwise the FITS header's `DET-TEMP` or
+`CCD-TEMP`. Darks have to match it.
+
+**Calibration frames** (under the Sessions table) lists, per night:
+
+- **The scope's own masters.** A Dwarf keeps a `CALI_FRAME` folder beside its runs: master darks it made
+  (`dark_exp_30.000000_gain_80_bin_1_23C_stack_20.fits`: 30 s, gain 80, 23 °C, 20 darks averaged) and factory bias and
+  flats. Each night is matched to the darks at its exposure and gain whose temperature falls in the night's range
+  (else within 2 °C). The scope doesn't record which master it applied, so this is a best match, marked ≈; hover it
+  for every match and when each was made.
+- **Yours.** How many darks, flats, bias and dark-flats you shot yourself for that night, typed into the boxes. They're
+  kept in `config/calibration.yaml` (by target name and night), on this computer only.
+
 ## Where the numbers come from
 
 | Shown | Source |

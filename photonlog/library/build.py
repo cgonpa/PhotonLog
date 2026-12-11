@@ -205,7 +205,11 @@ def session_json(n: Night, cfg: dict, sites: dict, media: MediaCache) -> dict:
         "mount": {0: "Alt-az", 1: "EQ"}.get(int(h["EQMODE"])) if str(h.get("EQMODE", "")).strip() in ("0", "1") else None,
         "filters": list(filters.values()),
         "exposures": [{"exp": g.exp, "filter": g.filt, "frames": g.frames, "subs": g.subs, "stacked": g.stacked}
-                      | ({"gain": g.gain} if g.gain is not None else {}) for g in n.groups],
+                      | ({"gain": g.gain} if g.gain is not None else {})
+                      | ({"temps": list(g.temps)} if g.temps else {}) for g in n.groups],
+        # the sensor's lowest and highest °C over the night (a Dwarf's sub names, its shotsInfo.json, or DET-TEMP / CCD-TEMP)
+        "sensor_temp": [min(t[0] for t in temps), max(t[1] for t in temps)] if (temps := [g.temps for g in n.groups if g.temps]) else None,
+        "camera": str(h.get("CAMERA") or "").strip().upper() or None,
         "source": "photos" if not n.groups else ("subs" if subs >= stacked else "onboard stacks"),
         "photos": n.photos,
         "videos": n.videos,
@@ -453,6 +457,9 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     own_notes = notes_mod.load()
     from . import goals as goals_mod
     own_goals = goals_mod.load()
+    from . import calibration as cal_mod
+    masters = cal_mod.load_masters(raw_dir) if raw_dir.is_dir() else []
+    own_cal = cal_mod.load()
     also =lineage.duplicates([p.path for p in finals],
                               prefer=lambda q: (load_solution(q) is None, q.stat().st_mtime))
     copies = {x for xs in also.values() for x in xs}
@@ -471,6 +478,13 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
         night_notes = notes_mod.for_target(own_notes, "nights", info)
         for row in rows:
             row.update(night_notes.get(row["date"]) or {})
+        own_nights = cal_mod.for_target(own_cal, info)
+        for row in rows:
+            cal = cal_mod.for_session(row, masters)
+            if own_nights.get(row["date"]):
+                cal["own"] = own_nights[row["date"]]
+            if cal:
+                row["calibration"] = cal
         sessions.extend(rows)
         versions = versions_for(info, nights[key], finals_by_target[key], media, stacks_by_target[key], confirmed, also)
         image_notes = notes_mod.for_target(own_notes, "images", info)

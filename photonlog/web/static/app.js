@@ -745,20 +745,46 @@
       if (s.mount) { const k = MOUNT_WORDS[s.mount] || s.mount, e = equip.get(k) || { sec: 0, frames: 0, kind: "mount" }; e.sec += s.seconds; e.frames += s.frames; equip.set(k, e); }
     }
 
-    $("#modalBox").innerHTML = `
-      <div class="modal-head">
-        <div>${back ? `<button type="button" class="modal-back" id="modalBack" aria-label="Back to ${esc(back.name)}">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(back.name)}</button>` : ""}
-          <h2 class="modal-title" id="mTitle">${esc(t.name)}</h2><div class="modal-sub" style="color:${catColor(t.category)}">${esc(sub)}</div></div>
-        ${step}
-        <button class="icon-btn" id="modalClose" type="button" aria-label="Close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 5l10 10M15 5L5 15"/></svg></button>
-      </div>
-      ${t.hero ? `<div class="modal-hero">
+    const stacksHtml = !t.crop && t.stacks?.length ? `<h3 class="section-label dim">Stacks <small>what went into each one</small></h3>
+          <div class="table-wrap"><table class="sessions stacks">
+            <thead><tr><th>Stack</th><th>Saved</th><th>How</th><th class="r">Frames</th><th class="r">Hours</th><th>Nights used</th></tr></thead>
+            <tbody>${t.stacks.slice().reverse().map(stackRow).join("")}</tbody>
+          </table>${t.stacks.some((s) => !s.exact) ? `<p class="footnote">~ No record of which subs went in: the frames are shared out over the subs captured by then.</p>` : ""}</div>` : "";
+    const sessionsHtml = `<div class="sessions-head"><h3 class="section-label dim">Sessions</h3>${weatherBtn(t, ss)}</div>
+        <div class="table-wrap"><table class="sessions">
+          <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th><th>Location</th><th>Filter</th><th class="r">Frames</th><th class="r">Shutter</th><th class="r">Gain</th><th class="r">Sensor</th><th class="r">Hours</th><th>Window</th><th>Moon</th><th>Sky</th><th>In stacks</th></tr></thead>
+          <tbody>${ss.map((s) => sessionRow(s, pickable)).join("")}</tbody>
+        </table>${ss.some((s) => s.source === "onboard stacks") ? `<p class="footnote">* Counted from the onboard stacks: the scope stacked more frames than it saved as subs.</p>` : ""}
+        ${pickable ? `<div class="stackset-bar"><button type="button" class="ghost-btn" data-stackset="${esc(key)}">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="5.5" width="9" height="8" rx="1"/><path d="M4.5 3.5h9v8"/></svg>
+          <span>Stacking set from the ticked nights</span></button>
+          <span class="muted stackset-msg">A folder of links to those subs, to point Stacking Wizard at. No copies.</span></div>` : ""}
+        ${t.stacksets?.length ? `<div class="stacksets">${t.stacksets.map(stackSetRow).join("")}</div>` : ""}</div>`;
+    const calHtml = calibrationHtml(t, ss);
+    const equipHtml = `<h3 class="section-label dim">Equipment used</h3>
+        <div class="equip-list">${[...equip.entries()].sort((x, y) => (x[1].kind > y[1].kind ? 1 : x[1].kind < y[1].kind ? -1 : y[1].sec - x[1].sec)).map(([name, e]) =>
+          `<div class="equip-row"><span class="equip-name">${esc(name)}${e.frames ? `<small>${int(e.frames)} frames</small>` : ""}</span><span class="equip-hours">${dur(e.sec)}</span></div>`).join("")}</div>`;
+    const catalog = store.get("targetLayout") === "catalog";
+    const layoutBtn = `<button type="button" class="ghost-btn layout-btn" data-win-layout title="${catalog ? "Back to the classic layout" : "A catalog-style layout: the object's facts, night by night, and the capture details folded away"}">${catalog ? "Classic view" : "Catalog view"}</button>`;
+    const heroHtml = (share) => t.hero ? `<div class="modal-hero">
         <img class="modal-hero-bg" src="${t.hero.card}" alt="" aria-hidden="true">
         ${heroAt >= 0 ? `<button class="modal-hero-img" type="button" data-version="${heroAt}" aria-label="View ${esc(t.name)} full size">` : `<div class="modal-hero-img">`}
           <img src="${t.hero.large}" alt="${esc(t.name)}">${heroAt >= 0 ? "</button>" : "</div>"}
         ${statBoxes(a, t)}
-      </div>` : ""}
+        ${share && heroAt >= 0 ? `<button type="button" class="cat-share" data-post="${heroAt}" title="Instagram cards of this picture">Make social card</button>` : ""}
+      </div>` : "";
+    const backBtn = back ? `<button type="button" class="modal-back" id="modalBack" aria-label="Back to ${esc(back.name)}">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(back.name)}</button>` : "";
+    const closeBtn = `<button class="icon-btn" id="modalClose" type="button" aria-label="Close"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 5l10 10M15 5L5 15"/></svg></button>`;
+
+    $("#modalBox").innerHTML = catalog ? catalogHtml() : `
+      <div class="modal-head">
+        <div>${backBtn}
+          <h2 class="modal-title" id="mTitle">${esc(t.name)}</h2><div class="modal-sub" style="color:${catColor(t.category)}">${esc(sub)}</div></div>
+        ${step}
+        <div class="modal-head-btns">${layoutBtn}${closeBtn}</div>
+      </div>
+      ${heroHtml(false)}
       <div class="modal-body">
         ${t.hero ? "" : statBoxes(a, t)}
         ${t.crop ? "" : goalBar(t, "window")}
@@ -771,25 +797,64 @@
           <div class="version-sections">${versionsHtml}</div>` : ""}
         ${surveyHtml}
         ${inFrame}
-        ${!t.crop && t.stacks?.length ? `<h3 class="section-label dim">Stacks <small>what went into each one</small></h3>
-          <div class="table-wrap"><table class="sessions stacks">
-            <thead><tr><th>Stack</th><th>Saved</th><th>How</th><th class="r">Frames</th><th class="r">Hours</th><th>Nights used</th></tr></thead>
-            <tbody>${t.stacks.slice().reverse().map(stackRow).join("")}</tbody>
-          </table>${t.stacks.some((s) => !s.exact) ? `<p class="footnote">~ No record of which subs went in: the frames are shared out over the subs captured by then.</p>` : ""}</div>` : ""}
-        <div class="sessions-head"><h3 class="section-label dim">Sessions</h3>${weatherBtn(t, ss)}</div>
-        <div class="table-wrap"><table class="sessions">
-          <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th><th>Location</th><th>Filter</th><th class="r">Frames</th><th class="r">Shutter</th><th class="r">Gain</th><th class="r">Hours</th><th>Window</th><th>Moon</th><th>Sky</th><th>In stacks</th></tr></thead>
-          <tbody>${ss.map((s) => sessionRow(s, pickable)).join("")}</tbody>
-        </table>${ss.some((s) => s.source === "onboard stacks") ? `<p class="footnote">* Counted from the onboard stacks: the scope stacked more frames than it saved as subs.</p>` : ""}
-        ${pickable ? `<div class="stackset-bar"><button type="button" class="ghost-btn" data-stackset="${esc(key)}">
-          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="5.5" width="9" height="8" rx="1"/><path d="M4.5 3.5h9v8"/></svg>
-          <span>Stacking set from the ticked nights</span></button>
-          <span class="muted stackset-msg">A folder of links to those subs, to point Stacking Wizard at. No copies.</span></div>` : ""}
-        ${t.stacksets?.length ? `<div class="stacksets">${t.stacksets.map(stackSetRow).join("")}</div>` : ""}</div>
-        <h3 class="section-label dim">Equipment used</h3>
-        <div class="equip-list">${[...equip.entries()].sort((x, y) => (x[1].kind > y[1].kind ? 1 : x[1].kind < y[1].kind ? -1 : y[1].sec - x[1].sec)).map(([name, e]) =>
-          `<div class="equip-row"><span class="equip-name">${esc(name)}${e.frames ? `<small>${int(e.frames)} frames</small>` : ""}</span><span class="equip-hours">${dur(e.sec)}</span></div>`).join("")}</div>
+        ${stacksHtml}
+        ${sessionsHtml}
+        ${calHtml}
+        ${equipHtml}
       </div>`;
+
+    /** The catalog layout (David's concept A): pills, the picture, the object's facts, night by night, and the
+     *  capture details, the versions, the survey and the stacks folded away. The same data as the classic one. */
+    function catalogHtml() {
+      const pill = (text, cls = "", style = "") => `<span class="cat-pill${cls}"${style}>${esc(text)}</span>`;
+      const pills = [pill(t.category, " warm", ` style="color:${catColor(t.category)};border-color:${catColor(t.category)}66"`),
+        t.id !== t.name ? pill(t.id) : "", t.constellation ? pill(t.constellation) : "", a.years?.size ? pill(`Imaged ${yearsLabel(a.years)}`) : ""].join("");
+      const scopes = [...equip.entries()].filter(([, e]) => !e.kind).map(([n]) => pill(n)).join("");
+      const section = (title, body, extra = "") => `<section class="cat-section"><h3 class="cat-h">${title}${extra}</h3>${body}</section>`;
+      const fold = (title, sub, body, open = false) => `<details class="cat-fold"${open ? " open" : ""}><summary><span>${title}</span>${sub ? `<small>${sub}</small>` : ""}</summary><div class="cat-fold-body">${body}</div></details>`;
+      const facts = about.map(([k, v]) => `<div class="cat-fact"><div class="cat-k">${k}</div><b>${esc(v)}</b></div>`).join("");
+      // a night's own onboard stack as its picture, and cards of it
+      const nightTile = (s) => {
+        const at = lbItems.findIndex((it) => !it.frame && it.v.kind === "stack" && it.v.date === s.date);
+        const v = at >= 0 ? lbItems[at].v : null, d = parseDay(s.date);
+        const img = s.image?.card || v?.card;
+        const kind = v ? `Onboard stack · ${int(v.frames)} frames` : s.exposures.length ? `${int(s.frames)} frames` : `${int(s.photos)} photo${s.photos === 1 ? "" : "s"}`;
+        return `<div class="cat-night">
+          ${img ? (at >= 0 ? `<button type="button" class="cat-night-img" data-version="${at}" aria-label="View ${fmtDay(s.date)}'s stack"><img src="${img}" alt="" loading="lazy"></button>`
+            : `<div class="cat-night-img"><img src="${img}" alt="" loading="lazy"></div>`) : `<div class="cat-night-img none"></div>`}
+          <div class="cat-night-meta"><div class="cat-night-head"><strong>${fmtDay(s.date)} <span class="muted">${WD[d.getDay()]}</span></strong>
+            <span class="cat-night-btns">${noteBtn("nights", s.date, s)}${at >= 0 ? `<button type="button" class="note-btn" data-post="${at}" title="Make a social card of this night's stack" aria-label="Make a social card of ${fmtDay(s.date)}'s stack">↗</button>` : ""}</span></div>
+            <small>${dur(s.seconds)} integration${s.rating ? ` · ${starsHtml(s.rating)}` : ""}</small><span class="cat-night-kind">${kind}</span></div></div>`;
+      };
+      const sites = [...new Set(ss.map((s) => s.site).filter(Boolean))];
+      const tiles = [...[...equip.entries()].sort((x, y) => (x[1].kind > y[1].kind ? 1 : x[1].kind < y[1].kind ? -1 : y[1].sec - x[1].sec)).map(([name, e]) =>
+          `<div><b>${esc(name)}</b>${e.frames ? `${int(e.frames)} frames · ` : ""}${dur(e.sec)}</div>`),
+        ...sites.map((k) => `<div><b>${esc(DATA.sites[k]?.name || k)}</b>Site${DATA.sites[k]?.bortle ? ` · Bortle ${esc(String(DATA.sites[k].bortle))}` : ""}</div>`)].join("");
+      const survey = surveyHtml.replace(/^<h3[^]*?<\/h3>\s*/, "");
+      return `
+      <div class="modal-head cat-head">
+        <div>${backBtn}
+          <h2 class="modal-title" id="mTitle">${esc(t.name)}</h2><div class="cat-pills">${pills}</div></div>
+        ${step}
+        <div class="modal-head-btns">${layoutBtn}${closeBtn}</div>
+      </div>
+      ${heroHtml(true)}
+      <div class="modal-body cat-body">
+        ${t.hero ? "" : statBoxes(a, t)}
+        <div class="cat-summary">${t.crop ? "" : goalBar(t, "window")}${scopes ? `<div class="cat-scopes">${scopes}</div>` : ""}</div>
+        ${heroAt >= 0 ? actionHub(t, lbItems[heroAt].v, heroAt) : ""}
+        ${t.hero && !t.crop ? `<div class="hero-redo" id="heroRedo" hidden></div>` : ""}
+        ${cropNote}
+        ${t.fact ? section("About this object", `<p class="cat-about">${esc(t.fact)}</p>`) : ""}
+        ${facts ? section("Catalog facts", `<div class="cat-facts">${facts}</div>`) : ""}
+        ${ss.length ? section("Night by night", `<div class="cat-nights">${ss.map(nightTile).join("")}</div>`) : ""}
+        ${fold("Capture details", "Sessions, location, equipment and conditions", `${sessionsHtml}${calHtml}<div class="cat-equip">${tiles}</div>`, true)}
+        ${lbItems.length ? fold(!t.crop ? "Version comparison" : "The crop and its frame", `${lbItems.length} picture${lbItems.length === 1 ? "" : "s"}`, `<div class="version-sections">${versionsHtml}</div>`) : ""}
+        ${survey ? fold("Next to other telescopes", "the same field, star for star", survey) : ""}
+        ${crops.length ? fold("Also in this frame", `${crops.filter(shownCrop).length} shown`, inFrame.replace(/^<h3[^]*?<\/h3>\s*/, "")) : ""}
+        ${stacksHtml ? fold("Stacks", "what went into each one", stacksHtml.replace(/^<h3[^]*?<\/h3>\s*/, "")) : ""}
+      </div>`;
+    }
     $("#modal").hidden = false;
     document.body.style.overflow = "hidden";
     $("#modal").scrollTop = 0;
@@ -1093,6 +1158,73 @@ ${p.terms}`;            // what a card or a post would have to carry
     } catch (err) {
       btn.disabled = false;
       el.querySelector(".note-msg").textContent = err.message;
+    }
+  }
+
+  // ---------- calibration frames (library/calibration.py): a Dwarf's own masters, matched; the ones you shot ----------
+  const tempSpan = (lo, hi) => (lo === hi ? temp(lo) : `${temp(lo).replace(/ °[CF]$/, "")}–${temp(hi)}`);
+  const CAL_KINDS = [["darks", "Darks"], ["flats", "Flats"], ["bias", "Bias"], ["dark_flats", "Dark-flats"]];
+
+  function calibrationHtml(t, ss) {
+    if (t.crop || !ss.length) return "";
+    const auto = ss.some((s) => s.calibration?.darks || s.calibration?.bias || s.calibration?.flats);
+    const mastersText = (d) => {
+      if (!d.masters.length) return `<span class="muted" data-tip="${esc(`The scope's calibration folder has no master dark at ${d.exp} s and gain ${d.gain}${d.temps ? ` near ${tempSpan(...d.temps)}` : ""}`)}">no master at ${d.exp} s</span>`;
+      const best = d.masters.reduce((x, y) => ((y.n || 0) > (x.n || 0) ? y : x));
+      const tip = `Master darks the scope keeps at ${d.exp} s and gain ${d.gain}${d.temps ? `, sensor ${tempSpan(...d.temps)} this night` : ""}:\n`
+        + d.masters.map((m) => `${temp(m.temp)} · ${m.n} dark${m.n === 1 ? "" : "s"}${m.made ? ` · made ${fmtDay(m.made)}` : ""}`).join("\n")
+        + "\nThe scope doesn't record which one it used: matched by exposure, gain and temperature.";
+      return `<span data-tip="${esc(tip)}">≈ ${best.n} dark${best.n === 1 ? "" : "s"} · ${d.exp} s · ${temp(best.temp)}${d.masters.length > 1 ? ` <span class="muted">+${d.masters.length - 1}</span>` : ""}</span>`;
+    };
+    const row = (s) => {
+      const c = s.calibration || {}, own = c.own || {};
+      const autoOf = {
+        darks: (c.darks || []).map(mastersText).join("<br>"),
+        flats: c.flats?.length ? `<span data-tip="${esc(c.flats.map((f) => f.file).join("\n"))}">factory masters</span>` : "",
+        bias: c.bias?.length ? `<span data-tip="${esc(c.bias.map((f) => f.file).join("\n"))}">factory master</span>` : "",
+        dark_flats: "",
+      };
+      return `<tr data-cal-night="${s.date}"><td>${fmtDay(s.date)} <span class="muted">${WD[parseDay(s.date).getDay()]}</span></td>
+        ${CAL_KINDS.map(([k, label]) => `<td><div class="cal-cell">${autoOf[k] ? `<span class="cal-auto">${autoOf[k]}</span>` : ""}
+          <label class="cal-own"><input type="number" min="0" max="10000" step="1" inputmode="numeric" data-cal-kind="${k}" value="${own[k] || ""}" placeholder="0"
+            aria-label="${label} you shot on ${fmtDay(s.date)}"><span>yours</span></label></div></td>`).join("")}</tr>`;
+    };
+    const ownCount = ss.filter((s) => s.calibration?.own).length;
+    return `<details class="cat-fold cal-fold"${ownCount ? " open" : ""}><summary><span>Calibration frames</span>
+        <small>${auto ? "the scope's own masters, matched to each night · " : ""}${ownCount ? `yours on ${ownCount} night${ownCount === 1 ? "" : "s"}` : "add the ones you shot"}</small></summary>
+      <div class="cat-fold-body"><div class="table-wrap"><table class="sessions cal-table">
+        <thead><tr><th>Night</th>${CAL_KINDS.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead>
+        <tbody>${ss.map(row).join("")}</tbody></table></div>
+      <p class="footnote">${auto ? "≈ The Dwarf's master darks at the night's exposure, gain and sensor temperature (it doesn't record which one it applied), and its factory bias and flats. " : ""}
+        Darks remove the sensor's own glow and hot pixels, flats the dust shadows and dark corners, bias the sensor's baseline.
+        The counts are frames you shot yourself, kept in config/calibration.yaml.</p></div></details>`;
+  }
+
+  document.addEventListener("change", (e) => {
+    const i = e.target.closest?.("[data-cal-kind]");
+    if (i) saveCalibration(i);
+  });
+
+  async function saveCalibration(input) {
+    const tr = input.closest("[data-cal-night]"), t = modalTarget;
+    if (!tr || !t) return;
+    const counts = {};
+    tr.querySelectorAll("[data-cal-kind]").forEach((i) => { counts[i.dataset.calKind] = Math.max(0, Math.round(Number(i.value) || 0)); });
+    input.disabled = true;
+    try {
+      const j = await api("api/calibration", { target: t.key, night: tr.dataset.calNight, counts });
+      for (const s of S.filter((x) => x.target === t.key && x.date === tr.dataset.calNight)) {
+        const c = s.calibration || {};
+        delete c.own;
+        if (Object.keys(j.own || {}).length) c.own = j.own;
+        s.calibration = Object.keys(c).length ? c : undefined;
+      }
+      input.disabled = false;
+      input.classList.add("saved");
+      setTimeout(() => input.classList.remove("saved"), 900);
+    } catch (err) {
+      input.disabled = false;
+      showTip(esc(err.message), input.getBoundingClientRect().left, input.getBoundingClientRect().bottom + 8, input);
     }
   }
 
@@ -1411,6 +1543,7 @@ ${p.terms}`;            // what a card or a post would have to carry
       <td class="r" ${why ? `data-tip="${esc(why)}"` : ""}>${frames}${why ? ` <span class="muted">*</span>` : ""}</td>
       <td class="r muted">${shutter}</td>
       <td class="r muted">${gain}</td>
+      <td class="r muted"${s.sensor_temp ? ` data-tip="Sensor temperature over the night, lowest to highest: what the darks have to match"` : ""}>${s.sensor_temp ? tempSpan(...s.sensor_temp) : "—"}</td>
       <td class="r hl">${dur(s.seconds)}</td>
       <td class="muted">${window}</td>
       ${moonCell(s.moon, T[s.target]?.name)}
@@ -4252,6 +4385,8 @@ ${p.terms}`;            // what a card or a post would have to carry
       if (v) openPost(modalTarget, v);
       return;
     }
+    const lay = e.target.closest("[data-win-layout]");
+    if (lay && modalTarget) { store.set("targetLayout", store.get("targetLayout") === "catalog" ? "classic" : "catalog"); openTarget(modalTarget.key); return; }
     const post = e.target.closest("[data-post]");
     if (post && modalTarget) { openPost(modalTarget, lightboxItems(modalTarget)[+post.dataset.post].v); return; }
     const videoV = e.target.closest("[data-video-v]");

@@ -130,6 +130,33 @@ def _set_goal(key: str, hours) -> dict:
     return {"ok": True, "goal_hours": t["goal_hours"]}
 
 
+def _set_calibration(key: str, day: str, counts) -> dict:
+    """Keep the calibration frames you shot for a night in config/calibration.yaml and put them in data.json too."""
+    from ..library import calibration
+
+    data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    t = next((t for t in data["targets"] if t["key"] == key and not t.get("crop")), None)
+    if t is None:
+        raise ValueError(f"No target {key!r}.")
+    rows = [s for s in data["sessions"] if s["target"] == key and s["date"] == day]
+    if not rows:
+        raise ValueError(f"{day} is not one of {t['name']}'s nights.")
+    own = calibration.save(t, day, counts if isinstance(counts, dict) else {})
+    for r in rows:
+        cal = r.get("calibration") or {}
+        cal.pop("own", None)
+        if own:
+            cal["own"] = own
+        if cal:
+            r["calibration"] = cal
+        else:
+            r.pop("calibration", None)
+    tmp = DATA_PATH.with_suffix(".part")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(DATA_PATH)
+    return {"ok": True, "own": own or {}}
+
+
 def _look_up_weather(key: str) -> dict:
     """Ask Open-Meteo for the hours of a target's nights not looked up yet (core/weather.py), per site, and put each
     session's weather in data.json, so it shows without a rescan."""
@@ -403,7 +430,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path in ("/api/wishlist", "/api/catalog", "/api/export", "/api/solve", "/api/crops", "/api/stackset",
                     "/api/post", "/api/redo", "/api/solveall", "/api/post/open", "/api/post/preview", "/api/video", "/api/video/cancel", "/api/video/plan", "/api/video/favourite", "/api/video/delete", "/api/hero",
                     "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/notes", "/api/goal",
-                    "/api/weather"):
+                    "/api/weather", "/api/calibration"):
             try:
                 body = guard.read_json(self, MAX_BODY)
             except guard.Refused as e:
@@ -431,6 +458,9 @@ class Handler(SimpleHTTPRequestHandler):
                                                str(body.get("item") or ""), body.get("note"), body.get("rating")))
             elif path == "/api/goal":
                 self._locked(lambda: _set_goal(str(body.get("target") or ""), body.get("hours")))
+            elif path == "/api/calibration":
+                self._locked(lambda: _set_calibration(str(body.get("target") or ""), str(body.get("night") or ""),
+                                                      body.get("counts")))
             elif path == "/api/weather":
                 self._locked(lambda: _look_up_weather(str(body.get("target") or "")))
             elif path == "/api/hero":
