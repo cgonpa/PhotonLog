@@ -78,10 +78,10 @@ def save(target: dict, hours, path: Path = GOALS_PATH) -> float | None:
 # or larger lens (in theory time goes with the lens area; in practice people ask less of a small lens, so here
 # with its diameter), and a brighter sky (much less so through a dual-band filter, which
 # shuts most of it out). A starting point, rounded, and the page says so.
-BASE_HOURS = (                      # (words in the catalog's type, hours), first match wins
-    ("globular", 2.0), ("open cluster", 1.0), ("cluster", 1.0), ("association", 1.0),
-    ("planetary", 2.0), ("supernova", 5.0), ("dark", 12.0), ("molecular cloud", 12.0),
+BASE_HOURS = (                      # (words in the catalog's type, hours), first match wins: the gas before any
+    ("dark", 12.0), ("molecular cloud", 12.0), ("planetary", 2.0), ("supernova", 5.0),   # cluster in it
     ("reflection", 5.0), ("emission", 3.0), ("h ii", 3.0), ("nebula", 3.0), ("galaxy", 3.0),
+    ("globular", 2.0), ("open cluster", 1.0), ("cluster", 1.0), ("association", 1.0),
 )
 TYPICAL_SB = 22.0                   # mag/arcsec² over the object's ellipse, where the base hours hold
 NICE = (1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50)
@@ -102,7 +102,7 @@ def suggest(info: dict, aperture_mm: float | None, bortle: int | None, dual_band
     base = next((h for words, h in BASE_HOURS if words in detail), None)
     if base is None:
         return None
-    why = [info.get("category") or detail]
+    why = [(info.get("category") or detail).lower()]
     hours = base
     size = _size_arcmin(info.get("size"))
     try:
@@ -114,9 +114,9 @@ def suggest(info: dict, aperture_mm: float | None, bortle: int | None, dual_band
         f = min(3.0, max(0.5, 2 ** ((sb - TYPICAL_SB) / 2)))
         hours *= f
         if f >= 1.4:
-            why[0] = f"faint {why[0].lower()}"
+            why[0] += ", faint for its size"
         elif f <= 0.7:
-            why[0] = f"bright {why[0].lower()}"
+            why[0] += ", bright for its size"
     if aperture_mm and aperture_mm > 0:
         hours *= min(4.0, max(0.25, 50 / aperture_mm))
         why.append(f"{aperture_mm:g} mm lens")
@@ -126,4 +126,5 @@ def suggest(info: dict, aperture_mm: float | None, bortle: int | None, dual_band
         hours *= (1.05 if dual_band else 1.15) ** (int(bortle) - 4)
         why.append(f"Bortle {bortle}" + (" with a dual-band filter" if dual_band else ""))
     hours = min(NICE, key=lambda n: abs(math.log(n) - math.log(max(0.5, hours))))
-    return {"hours": hours, "why": " · ".join(why)}
+    text = " · ".join(why)
+    return {"hours": hours, "why": text[:1].upper() + text[1:]}
