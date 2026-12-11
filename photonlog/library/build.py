@@ -398,6 +398,25 @@ def add_weather(sessions: list[dict], sites: dict, cache: dict | None = None) ->
             s["weather"] = w
 
 
+def _goal_suggestion(info: dict, rows: list[dict], sites: dict, cfg: dict) -> dict | None:
+    """A rule-of-thumb hours goal (library/goals.py) from the scope, site and filter the target was shot with most."""
+    from . import goals
+
+    def most(values: list[tuple[str | None, float]]) -> str | None:
+        tally: dict[str, float] = defaultdict(float)
+        for v, sec in values:
+            if v:
+                tally[v] += sec
+        return max(tally, key=tally.get) if tally else None
+
+    scope = telescopes.find(most([(r.get("telescope"), r["seconds"]) for r in rows]), cfg) or telescopes.find(
+        cfg.get("default_telescope"), cfg)
+    site = sites.get(most([(r.get("site"), r["seconds"]) for r in rows]) or "") or {}
+    filt = most([(f["code"], f["seconds"]) for r in rows for f in r.get("filters", [])]) or ""
+    dual = filt.upper() in ("LP", "HO") or "band" in str(cfg["filter_names"].get(filt, "")).lower()
+    return goals.suggest(info, scope.aperture_mm if scope else None, site.get("bortle"), dual)
+
+
 def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     t0 = time.perf_counter()
     cfg = load_config(config_path)
@@ -476,7 +495,8 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
                         "stacksets": sets_by_target[key],
                         # the ★ picked one (config/heroes.yaml), else the newest processed image
                         "hero": heroes.hero_json(versions, heroes.chosen(picked_heroes, info)),
-                        "goal_hours": goals_mod.for_target(own_goals, info)})
+                        "goal_hours": goals_mod.for_target(own_goals, info),
+                        "goal_suggested": _goal_suggestion(info, rows, sites, cfg)})
 
     _add_moon(sessions, {t["key"]: t for t in targets}, sites, log)
     add_weather(sessions, sites)

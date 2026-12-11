@@ -6,6 +6,8 @@ target window's *Set a goal* writes it; you can edit the file by hand too (then 
 
 from __future__ import annotations
 
+import math
+import re
 import threading
 from pathlib import Path
 
@@ -68,3 +70,60 @@ def save(target: dict, hours, path: Path = GOALS_PATH) -> float | None:
                               sort_keys=False, default_flow_style=False) if goals else ""
         safewrite.write_text(path, HEADER + ("\n" + body if body else ""), newline="\n")
     return h
+
+
+# ---------- a suggested goal: a rule of thumb, never set for you ----------
+# Hours a 50 mm smart scope under a Bortle 4 sky needs for a pleasing picture of a typical object of each kind (the
+# numbers astrophotographers trade for small scopes), then: fainter or brighter than typical for its size, a smaller
+# or larger lens (in theory time goes with the lens area; in practice people ask less of a small lens, so here
+# with its diameter), and a brighter sky (much less so through a dual-band filter, which
+# shuts most of it out). A starting point, rounded, and the page says so.
+BASE_HOURS = (                      # (words in the catalog's type, hours), first match wins
+    ("globular", 2.0), ("open cluster", 1.0), ("cluster", 1.0), ("association", 1.0),
+    ("planetary", 2.0), ("supernova", 5.0), ("dark", 12.0), ("molecular cloud", 12.0),
+    ("reflection", 5.0), ("emission", 3.0), ("h ii", 3.0), ("nebula", 3.0), ("galaxy", 3.0),
+)
+TYPICAL_SB = 22.0                   # mag/arcsec² over the object's ellipse, where the base hours hold
+NICE = (1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50)
+
+
+def _size_arcmin(label: str | None) -> tuple[float, float] | None:
+    nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", label or "")]
+    if not nums:
+        return None
+    if "″" in (label or "") or '"' in (label or ""):
+        nums = [n / 60 for n in nums]
+    return nums[0], nums[1] if len(nums) > 1 else nums[0]
+
+
+def suggest(info: dict, aperture_mm: float | None, bortle: int | None, dual_band: bool) -> dict | None:
+    """{hours, why} for a target, or None for what has no rule (stars, the Solar System, wide fields)."""
+    detail = (info.get("detail") or "").lower()
+    base = next((h for words, h in BASE_HOURS if words in detail), None)
+    if base is None:
+        return None
+    why = [info.get("category") or detail]
+    hours = base
+    size = _size_arcmin(info.get("size"))
+    try:
+        mag = float(info.get("magnitude"))
+    except (TypeError, ValueError):
+        mag = None
+    if mag is not None and size:
+        sb = mag + 2.5 * math.log10(math.pi / 4 * size[0] * size[1] * 3600)
+        f = min(3.0, max(0.5, 2 ** ((sb - TYPICAL_SB) / 2)))
+        hours *= f
+        if f >= 1.4:
+            why[0] = f"faint {why[0].lower()}"
+        elif f <= 0.7:
+            why[0] = f"bright {why[0].lower()}"
+    if aperture_mm and aperture_mm > 0:
+        hours *= min(4.0, max(0.25, 50 / aperture_mm))
+        why.append(f"{aperture_mm:g} mm lens")
+    dual_band = dual_band and any(w in detail for w in ("emission", "h ii", "planetary", "supernova", "nebula")) \
+        and not any(w in detail for w in ("reflection", "dark", "galaxy"))     # it passes glowing gas only
+    if bortle:
+        hours *= (1.05 if dual_band else 1.15) ** (int(bortle) - 4)
+        why.append(f"Bortle {bortle}" + (" with a dual-band filter" if dual_band else ""))
+    hours = min(NICE, key=lambda n: abs(math.log(n) - math.log(max(0.5, hours))))
+    return {"hours": hours, "why": " · ".join(why)}
