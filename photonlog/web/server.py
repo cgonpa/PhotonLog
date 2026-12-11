@@ -13,6 +13,7 @@ from __future__ import annotations
 import contextlib
 import json
 import os
+import re
 import threading
 import traceback
 from functools import partial
@@ -21,7 +22,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 from ..library import crops, media, survey
-from . import setup, universe
+from . import guard, setup, universe
 from ..core.paths import OUTPUT_DIR
 from ..library.build import CACHE_DIR, DATA_PATH, ROOT, build
 
@@ -104,12 +105,15 @@ class Handler(SimpleHTTPRequestHandler):
         if not rng or not path.endswith(".mp4") or not os.path.isfile(path):
             return super().send_head()
         size = os.path.getsize(path)
-        try:
-            a, b = rng.strip().removeprefix("bytes=").split(",")[0].split("-")
-            start = int(a) if a else size - int(b)
-            end = min(int(b) if a and b else size - 1, size - 1)
-        except ValueError:
+        # one range, digits only (as web/share.py reads it); a suffix longer than the file is the whole file, never a
+        # position before its start
+        m = re.fullmatch(r"bytes=(\d*)-(\d*)", rng.strip().split(",")[0].strip())
+        if not m or not (m[1] or m[2]):
             return super().send_head()
+        if m[1]:
+            start, end = int(m[1]), min(int(m[2]) if m[2] else size - 1, size - 1)
+        else:
+            start, end = max(0, size - int(m[2])), size - 1
         if start >= size or start > end:
             self.send_error(416)
             return None
@@ -153,7 +157,22 @@ class Handler(SimpleHTTPRequestHandler):
                 break
         return str(WEB_DIR / "__not_found__")
 
+    def _foreign(self) -> bool:
+        """Refuse (and say so) a request not addressed to this page, or started by another web site (web/guard.py)."""
+        try:
+            guard.check_loopback(self.headers, self.server.server_address[1])
+        except guard.Refused as e:
+            self._json(e.status, {"ok": False, "error": str(e)})
+            return True
+        return False
+
+    def do_HEAD(self) -> None:
+        if not self._foreign():
+            super().do_HEAD()
+
     def do_GET(self) -> None:
+        if self._foreign():
+            return
         url = urlsplit(self.path)
         if url.path == "/favicon.ico":     # the page ships its icon inline
             self.send_response(204)
@@ -289,14 +308,17 @@ class Handler(SimpleHTTPRequestHandler):
         super().end_headers()
 
     def do_POST(self) -> None:
+        if self._foreign():
+            return
         path = urlsplit(self.path).path
         if path in ("/api/wishlist", "/api/catalog", "/api/export", "/api/solve", "/api/crops", "/api/stackset",
                     "/api/post", "/api/redo", "/api/solveall", "/api/post/open", "/api/post/preview", "/api/video", "/api/video/cancel", "/api/video/plan", "/api/video/favourite", "/api/video/delete", "/api/hero",
                     "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick"):
             try:
-                body = json.loads(self.rfile.read(int(self.headers.get("Content-Length") or 0)) or b"{}")
-            except ValueError:
-                self._json(400, {"ok": False, "error": "Request body is not JSON."})
+                body = guard.read_json(self, MAX_BODY)
+            except guard.Refused as e:
+                self._json(e.status, {"ok": False, "error": str(e)})
+                self.close_connection = True       # what is left of a refused body is not read
                 return
             if path == "/api/setup":
                 self._setup_save(body)
@@ -625,6 +647,8 @@ def _cards_job():
     from ..cards import job
     return job
 
+
+MAX_BODY = 2_000_000        # bytes of JSON a POST may send: Settings, the largest, is a few kilobytes
 
 class Server(ThreadingHTTPServer):
     # On Windows SO_REUSEADDR lets a second server bind a port that is already taken.

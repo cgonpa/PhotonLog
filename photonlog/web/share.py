@@ -29,7 +29,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
-from . import phone
+from . import guard, phone
 from ..core.paths import CACHE_DIR, ROOT
 from ..core.platform import TRASH
 from ..library import media
@@ -303,7 +303,13 @@ class ShareHandler(BaseHTTPRequestHandler):
             self._body(404, b"Not here.", "text/plain; charset=utf-8", False)
             return
         try:
-            body = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length") or 0), 10_000)) or b"{}")
+            guard.check_same_origin(self.headers)
+            body = guard.read_json(self, 10_000)
+        except guard.Refused as e:
+            self.close_connection = True
+            self._body(e.status, json.dumps({"ok": False, "error": str(e)}).encode(), "application/json", False)
+            return
+        try:
             out = (_render(copy(), body) if path == "/api/render" else _delete(_copy["c"] or copy(), body) if path == "/api/delete"
                    else _cancel(body))
         except Exception as e:  # noqa: BLE001 - said on the phone (a render already running, not solved, ...)
