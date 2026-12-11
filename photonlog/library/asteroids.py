@@ -2,7 +2,7 @@
 
 IMCCE's SkyBoT (Berthier et al. 2006, ASP Conf. Ser. 351, 367) is asked which known solar-system bodies were
 inside a plate-solved field at the start, middle and end of the night, with their predicted V magnitude,
-motion and distances. Those bright enough for a Seestar (V <= MAG_LIMIT) are then looked for in the subs:
+motion and distances. Those bright enough for the telescope (V <= limit_of(sol)) are then looked for in the subs:
 each sub's stars are matched to Gaia's, so every sub gets its own sky-to-pixel map (the S50 Pro is alt-az, its
 field turns during the night), and the subs are added up twice around the predicted track: once fixed on
 the stars (the asteroid smears into a faint streak) and once shifted along the asteroid's motion (the stars
@@ -39,7 +39,7 @@ from ..core.paths import CACHE_DIR
 ASTEROIDS_DIR = CACHE_DIR / "asteroids"
 SKYBOT = "https://ssp.imcce.fr/webservices/skybot/api/conesearch.php"
 SSOCARD = "https://ssp.imcce.fr/webservices/ssodnet/api/ssocard/{}"
-MAG_LIMIT = 18.0            # about the faintest a night's Seestar stack shows
+MAG_LIMIT = 18.0            # an S50's; an image's own is limit_of(sol), from its telescope's aperture
 VERSION = 1
 CREDIT = "IMCCE SkyBoT / SsODNet; stars ESA/Gaia/DPAC"
 
@@ -48,6 +48,12 @@ EARTH_RADIUS_AU = 6378.137 / AU_KM
 BIN = 2                             # subs are binned 2x2 (one Bayer cell, 4.6"/px) before anything else
 _DEFAULT = telescopes.default()     # the profile whose pixel and focal length a sub without XPIXSZ, FOCALLEN has
 PIXEL_UM, FOCAL_MM = _DEFAULT.pixel_um, _DEFAULT.focal_mm
+
+
+def limit_of(sol: dict) -> float:
+    """The faintest V a night's stack through the solved image's telescope shows (telescopes.limit_mag)."""
+    from .platesolve import scope_of
+    return telescopes.limit_mag(scope_of(sol))
 
 
 def binned_scale(pixel_um: float = PIXEL_UM, focal_mm: float = FOCAL_MM) -> float:
@@ -243,7 +249,7 @@ def _inside(sol: dict, ra, dec, margin_px: float = 0) -> bool:
 def lookup(target: str, night: date, sol: dict, frames: list[Frame], image_stem: str, refresh: bool = False,
            log=print) -> dict:
     """Which known bodies were in the field that night (asked of SkyBoT at the night's first, middle and last
-    sub), kept in cache/asteroids/<target>_<night>.json. Bodies brighter than MAG_LIMIT get their size."""
+    sub), kept in cache/asteroids/<target>_<night>.json. Bodies brighter than limit_of(sol) get their size."""
     path = ASTEROIDS_DIR / f"{target}_{night.isoformat()}.json"
     if path.exists() and not refresh:
         kept = json.loads(path.read_text(encoding="utf-8"))
@@ -260,11 +266,11 @@ def lookup(target: str, night: date, sol: dict, frames: list[Frame], image_stem:
             o = seen.setdefault(r["name"], {k: r[k] for k in ("name", "number", "class")} | {"at": {}})
             o["at"][jd] = r
 
-    objects, fainter = [], 0
+    objects, fainter, limit = [], 0, limit_of(sol)
     for o in seen.values():
         mags = [r["mag"] for r in o["at"].values() if r["mag"] is not None]
         mag = min(mags) if mags else None
-        if mag is None or mag > MAG_LIMIT:
+        if mag is None or mag > limit:
             fainter += 1
             continue
         # every epoch gets a place: one SkyBoT didn't list (outside the cone then) is extrapolated with the rates
@@ -291,7 +297,7 @@ def lookup(target: str, night: date, sol: dict, frames: list[Frame], image_stem:
         o.update(card(o["name"], o["number"]))
     objects.sort(key=lambda o: o["mag"])
     out = {"v": VERSION, "target": target, "night": night.isoformat(), "image": image_stem,
-           "asked": datetime.now().isoformat(timespec="seconds"), "limit": MAG_LIMIT,
+           "asked": datetime.now().isoformat(timespec="seconds"), "limit": limit,
            "cone": {"ra": ra, "dec": dec, "radius_deg": round(radius, 4)}, "epochs": epochs,
            "known_in_cone": len(seen), "fainter": fainter, "objects": objects,
            "site": [frames[0].lat, frames[0].lon],
@@ -719,17 +725,18 @@ def of_image(frame: str) -> dict:
     if sol is None:
         raise AsteroidError("Plate-solve this image first.")
     t, _, nights = image_nights(frame)
-    rows, objects = [], []
+    rows, objects, limit = [], [], limit_of(sol)
     for n in nights:
         kept = _kept(t["key"], n)
         rows.append({"night": n.isoformat(), "done": kept is not None, "error": _errors.get((t["key"], n.isoformat())),
                      "known": kept["known_in_cone"] if kept else None, "bright": len(kept["objects"]) if kept else None,
                      "subs": len(kept["frames"]) if kept else None})
         if kept:
-            objects += [drawn(o, kept, sol) for o in kept["objects"]]
+            # a night looked at before with a fainter limit (an S50's 18) keeps only what this telescope shows
+            objects += [drawn(o, kept, sol) for o in kept["objects"] if o["mag"] <= limit]
     objects.sort(key=lambda o: (SEEN_ORDER.get(o["seen"], 3), o["mag"]))
     job = status()
-    return {"target": t["key"], "nights": rows, "objects": objects, "limit": MAG_LIMIT, "credit": CREDIT,
+    return {"target": t["key"], "nights": rows, "objects": objects, "limit": limit, "credit": CREDIT,
             "job": job if job.get("target") == t["key"] else {"running": False, "busy": job.get("running", False)}}
 
 
@@ -820,7 +827,7 @@ def main(argv: list[str] | None = None) -> int:
     from .scan import norm
 
     found = find(norm(args.target), args.night, args.image, args.refresh)
-    print(f"{found['known_in_cone']} known bodies in the cone, {len(found['objects'])} brighter than V {MAG_LIMIT:g} "
+    print(f"{found['known_in_cone']} known bodies in the cone, {len(found['objects'])} brighter than V {found['limit']:g} "
           f"in the picture")
     for o in found["objects"]:
         c = o.get("confirm") or {}
