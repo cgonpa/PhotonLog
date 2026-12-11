@@ -395,6 +395,7 @@
           <div><div class="tc-stat-val">${int(a.nights.size)}</div><div class="tc-stat-key">Nights</div></div>
           <div><div class="tc-stat-val">${a.frames ? int(a.frames) : "—"}</div><div class="tc-stat-key">Frames</div></div>
         </div>
+        ${goalBar(t, "card")}
         ${strip.length ? `<div class="tc-versions">${strip.map((v) => `<div class="tc-ver${v.kind === "stack" || v.kind === "photo" ? "" : " final"}" data-tip="${esc(versionTip(v))}">
             <img src="${v.card}" alt="" loading="lazy"><span>${v.kind === "final" ? "Final" : v.kind === "crop" ? "Crop" : fmtDay(v.date)}</span></div>`).join("")}</div>` : ""}
       </article>`;
@@ -760,6 +761,7 @@
       </div>` : ""}
       <div class="modal-body">
         ${t.hero ? "" : statBoxes(a, t)}
+        ${t.crop ? "" : goalBar(t, "window")}
         ${heroAt >= 0 ? actionHub(t, lbItems[heroAt].v, heroAt) : ""}
         ${t.hero && !t.crop ? `<div class="hero-redo" id="heroRedo" hidden></div>` : ""}
         ${t.fact ? `<p class="fun-fact">${esc(t.fact)}</p>` : ""}
@@ -1011,6 +1013,76 @@ ${p.terms}`;            // what a card or a post would have to carry
       const top = $("#modal").scrollTop;
       closeNote();
       index();
+      render();
+      openTarget(ed.t.key);
+      $("#modal").scrollTop = top;
+    } catch (err) {
+      btn.disabled = false;
+      el.querySelector(".note-msg").textContent = err.message;
+    }
+  }
+
+  // ---------- hours goal per target (config/goals.yaml, library/goals.py) ----------
+  /** All the hours a target has, whatever the filters say: the goal is about the target, not this year. */
+  const targetSeconds = (t) => S.filter((s) => s.target === t.key).reduce((n, s) => n + metric(s).seconds, 0);
+
+  /** "3.2 of 8 h" with a bar: on a target's card (where = "card") or in its window ("window", with its button). */
+  function goalBar(t, where) {
+    const goal = t.goal_hours;
+    if (!goal) {
+      return where === "window" ? `<div class="goal-bar empty"><button type="button" class="ghost-btn" data-goal
+        title="How many hours you want on ${esc(t.name)}: its card then shows how far along you are">Set an hours goal</button></div>` : "";
+    }
+    const h = targetSeconds(t) / 3600, pct = Math.min(100, (h / goal) * 100), done = h >= goal;
+    const label = done ? `${hrs(h * 3600)} h · goal of ${nf1.format(goal)} h reached` : `${hrs(h * 3600)} of ${nf1.format(goal)} h · ${Math.floor(pct)}%`;
+    const bar = `<div class="goal-track${done ? " done" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="Hours goal"><i style="width:${pct.toFixed(1)}%"></i></div>`;
+    if (where === "card") return `<div class="tc-goal" data-tip="${esc(`Your goal: ${nf1.format(goal)} h · ${done ? "reached" : `${hrs(Math.max(0, goal - h) * 3600)} h to go`}`)}">${bar}<span>${label}</span></div>`;
+    return `<div class="goal-bar"><div class="goal-main"><div class="goal-label">Hours goal <b>${label}</b>${done ? "" : ` <span class="muted">· ${hrs(Math.max(0, goal - h) * 3600)} h to go</span>`}</div>${bar}</div>
+      <button type="button" class="ghost-btn" data-goal title="Change or remove the goal">Change</button></div>`;
+  }
+
+  let goalEd = null;
+  function openGoal(t) {
+    closeGoal();
+    goalEd = { t, opener: document.activeElement };
+    const el = document.createElement("div");
+    el.id = "goalEd";
+    el.className = "note-backdrop";
+    el.innerHTML = `<div class="note-ed" role="dialog" aria-modal="true" aria-labelledby="goalEdTitle">
+      <h3 id="goalEdTitle">${esc(t.name)} <small>Hours goal · ${hrs(targetSeconds(t))} h so far</small></h3>
+      <label class="goal-input"><input id="goalHours" type="number" min="0.5" max="1000" step="0.5" inputmode="decimal" value="${t.goal_hours || ""}" placeholder="8"> hours</label>
+      <p class="note-msg">Kept in config/goals.yaml, on this computer only. Leave it empty to remove the goal.</p>
+      <div class="note-actions"><button type="button" class="ghost-btn" data-goal-cancel>Cancel</button><button type="button" class="ghost-btn primary" data-goal-save>Save</button></div>
+    </div>`;
+    document.body.appendChild(el);
+    el.addEventListener("click", (e) => {
+      if (e.target === el || e.target.closest("[data-goal-cancel]")) { closeGoal(); return; }
+      if (e.target.closest("[data-goal-save]")) saveGoal();
+    });
+    const input = el.querySelector("#goalHours");
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") saveGoal(); });
+    input.focus();
+    input.select();
+  }
+
+  function closeGoal() {
+    const el = $("#goalEd");
+    if (el) el.parentNode.removeChild(el);
+    if (goalEd?.opener?.isConnected) goalEd.opener.focus();
+    goalEd = null;
+  }
+
+  async function saveGoal() {
+    const ed = goalEd, el = $("#goalEd");
+    if (!ed || !el) return;
+    const btn = el.querySelector("[data-goal-save]");
+    btn.disabled = true;
+    try {
+      const raw = el.querySelector("#goalHours").value.trim().replace(",", ".");
+      const j = await api("api/goal", { target: ed.t.key, hours: raw ? Number(raw) : null });
+      ed.t.goal_hours = j.goal_hours || null;        // the server changed data.json too
+      const top = $("#modal").scrollTop;
+      closeGoal();
       render();
       openTarget(ed.t.key);
       $("#modal").scrollTop = top;
@@ -4006,6 +4078,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (svOpen) { e.preventDefault(); openSurvey(svOpen); return; }
     const noteB = e.target.closest("[data-note-kind]");
     if (noteB && modalTarget) { openNote(modalTarget, noteB.dataset.noteKind, noteB.dataset.noteItem); return; }
+    const goalB = e.target.closest("[data-goal]");
+    if (goalB && modalTarget) { openGoal(modalTarget); return; }
     const star = e.target.closest("[data-hero]");
     if (star && modalTarget) { setHero(star); return; }
     const again = e.target.closest("[data-hero-redo]");
@@ -4042,6 +4116,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (!$("#poster").hidden) { if (e.key === "Escape") closePost(); return; }
     if (!$("#solver").hidden) { if (e.key === "Escape") closeSolver(); return; }
     if ($("#noteEd") && e.key === "Escape") { closeNote(); return; }
+    if ($("#goalEd") && e.key === "Escape") { closeGoal(); return; }
     if (!$("#modal").hidden && e.key === "Escape") { closeModal(); return; }
     if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".target-card, .target-row")) {
       e.preventDefault();

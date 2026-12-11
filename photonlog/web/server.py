@@ -111,6 +111,21 @@ def _set_note(key: str, kind: str, item: str, note: str, rating) -> dict:
     return {"ok": True, "note": (entry or {}).get("note", ""), "rating": (entry or {}).get("rating", 0)}
 
 
+def _set_goal(key: str, hours) -> dict:
+    """Keep a target's hours goal in config/goals.yaml and put it in data.json too, so it shows without a rescan."""
+    from ..library import goals
+
+    data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    t = next((t for t in data["targets"] if t["key"] == key and not t.get("crop")), None)
+    if t is None:
+        raise ValueError(f"No target {key!r}.")
+    t["goal_hours"] = goals.save(t, hours)
+    tmp = DATA_PATH.with_suffix(".part")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(DATA_PATH)
+    return {"ok": True, "goal_hours": t["goal_hours"]}
+
+
 def _open_folder(folder: Path) -> dict:
     """Show the cards' folder in Explorer or the Finder (the page runs on this machine)."""
     from ..cards.post import POST_DIR, PostError
@@ -347,7 +362,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in ("/api/wishlist", "/api/catalog", "/api/export", "/api/solve", "/api/crops", "/api/stackset",
                     "/api/post", "/api/redo", "/api/solveall", "/api/post/open", "/api/post/preview", "/api/video", "/api/video/cancel", "/api/video/plan", "/api/video/favourite", "/api/video/delete", "/api/hero",
-                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/notes"):
+                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/notes", "/api/goal"):
             try:
                 body = guard.read_json(self, MAX_BODY)
             except guard.Refused as e:
@@ -373,6 +388,8 @@ class Handler(SimpleHTTPRequestHandler):
             elif path == "/api/notes":
                 self._locked(lambda: _set_note(str(body.get("target") or ""), str(body.get("kind") or ""),
                                                str(body.get("item") or ""), body.get("note"), body.get("rating")))
+            elif path == "/api/goal":
+                self._locked(lambda: _set_goal(str(body.get("target") or ""), body.get("hours")))
             elif path == "/api/hero":
                 self._hero(str(body.get("target") or ""), body.get("file") or None)
             elif path == "/api/stackset":

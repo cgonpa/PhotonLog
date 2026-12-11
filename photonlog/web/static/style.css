@@ -1221,3 +1221,19 @@ details[open] .su-more::before { content: "▾ "; }
 .note-msg { color: var(--fog); font-size: 0.74rem; margin: 0.5rem 0 0.9rem; }
 .note-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .ghost-btn.primary { border-color: var(--warm); color: var(--warm); }
+
+/* ---------- hours goal per target ---------- */
+.goal-track { height: 4px; border-radius: 2px; background: rgba(142, 150, 152, 0.22); overflow: hidden; }
+.goal-track i { display: block; height: 100%; background: var(--warm); border-radius: 2px; }
+.goal-track.done i { background: #7fb38a; }
+.tc-goal { margin-top: 0.7rem; }
+.tc-goal span { display: block; font-family: var(--font-mono); font-size: 0.55rem; letter-spacing: 0.06em; color: var(--fog); text-transform: uppercase; margin-top: 0.3rem; }
+.goal-bar { display: flex; align-items: center; gap: 1rem; margin: -0.4rem 0 1.4rem; }
+.goal-bar.empty { margin-top: -0.6rem; }
+.goal-main { flex: 1; min-width: 0; }
+.goal-label { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.06em; color: var(--fog); text-transform: uppercase; margin-bottom: 0.45rem; }
+.goal-label b { color: var(--star); font-weight: 400; margin-left: 0.4rem; }
+.goal-bar .goal-track { height: 6px; border-radius: 3px; }
+.goal-input { display: flex; align-items: center; gap: 0.6rem; color: var(--fog); }
+.goal-input input { width: 7rem; background: var(--night); color: var(--star); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.7rem; font: inherit; font-size: 1.1rem; }
+.goal-input input:focus { outline: none; border-color: var(--warm); }

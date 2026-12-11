@@ -383,6 +383,8 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     picked_heroes = heroes.load()
     from . import notes as notes_mod
     own_notes = notes_mod.load()
+    from . import goals as goals_mod
+    own_goals = goals_mod.load()
     also =lineage.duplicates([p.path for p in finals],
                               prefer=lambda q: (load_solution(q) is None, q.stat().st_mtime))
     copies = {x for xs in also.values() for x in xs}
@@ -410,7 +412,8 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
                         "stacks": [st.json() for st in stacks_by_target[key]],
                         "stacksets": sets_by_target[key],
                         # the ★ picked one (config/heroes.yaml), else the newest processed image
-                        "hero": heroes.hero_json(versions, heroes.chosen(picked_heroes, info))})
+                        "hero": heroes.hero_json(versions, heroes.chosen(picked_heroes, info)),
+                        "goal_hours": goals_mod.for_target(own_goals, info)})
 
     # targets cut out of plate-solved frames (config/crops.yaml): no sessions of their own
     from .crops import crop_targets
