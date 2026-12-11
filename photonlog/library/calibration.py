@@ -113,8 +113,12 @@ def for_session(row: dict, masters: list[Master]) -> dict:
             if not fit and same:
                 gap = min(max(lo - m.temp, m.temp - hi) for m in same)
                 fit = [m for m in same if max(lo - m.temp, m.temp - hi) == gap] if gap <= NEAR_C else []
+        by_temp: dict[int, Master] = {}                 # two masters at one temperature: the one of more darks
+        for m in fit:
+            if m.temp not in by_temp or ((m.n or 0), m.made or date.min) > ((by_temp[m.temp].n or 0), by_temp[m.temp].made or date.min):
+                by_temp[m.temp] = m
         darks.append({"exp": e["exp"], "gain": e["gain"], "temps": [lo, hi] if lo is not None else None,
-                      "masters": [m.json() for m in sorted(fit, key=lambda m: (m.temp, -(m.n or 0)))]})
+                      "masters": [m.json() for m in sorted(by_temp.values(), key=lambda m: m.temp)]})
     bias = [m.json() for m in mine if m.kind == "bias"]
     flats = [m.json() for m in mine if m.kind == "flat"]
     if not (any(d["masters"] for d in darks) or bias or flats):

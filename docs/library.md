@@ -75,8 +75,10 @@ The target window has two layouts; **Catalog view** / **Classic view** at its to
 the page remembers your pick (classic is the default). The catalog view shows the same data in a different order:
 the object's type, catalog name, constellation and years as pills; the picture with its hours, nights and subframes
 and a **Make social card** button; your hours goal and telescope; the object's fact and its catalog facts; then
-**Night by night**, a tile per night with its onboard stack (click it to view it, ↗ for its social cards, the pencil
-for a note). **Capture details** (the Sessions table, calibration frames and equipment), the version comparison, the
+**Night by night**, a tile per night with its onboard stack (click it to view it, ☆ to make it the target's picture,
+**Cards**, **Note** and **AstroBin** for that night's stack). Explore and Video for a processed picture sit on it,
+beside Make social card. **Capture details** (the Sessions table without Location, equipment, calibration), the version
+comparison (processed pictures only), the
 sky-survey pictures, what else is in the frame and the stacks fold open when you click them.
 
 ## Sensor temperature and calibration frames
@@ -85,15 +87,15 @@ The Sessions table's **Sensor** column is the sensor's lowest and highest temper
 into each sub's name (`…_22C.fits`) and its run's `shotsInfo.json`; otherwise the FITS header's `DET-TEMP` or
 `CCD-TEMP`. Darks have to match it.
 
-**Calibration frames** (under the Sessions table) lists, per night:
+**Calibration** (under Equipment used) has a line per night:
 
 - **The scope's own masters.** A Dwarf keeps a `CALI_FRAME` folder beside its runs: master darks it made
   (`dark_exp_30.000000_gain_80_bin_1_23C_stack_20.fits`: 30 s, gain 80, 23 °C, 20 darks averaged) and factory bias and
   flats. Each night is matched to the darks at its exposure and gain whose temperature falls in the night's range
   (else within 2 °C). The scope doesn't record which master it applied, so this is a best match, marked ≈; hover it
   for every match and when each was made.
-- **Yours.** How many darks, flats, bias and dark-flats you shot yourself for that night, typed into the boxes. They're
-  kept in `config/calibration.yaml` (by target name and night), on this computer only.
+- **Yours.** **Add frames you shot** opens boxes for how many darks, flats, bias and dark-flats you shot yourself
+  (a Seestar, Siril, a camera; a Dwarf takes its own darks, so leave them empty for it). They're kept in `config/calibration.yaml` (by target name and night), on this computer only.
 
 ## Where the numbers come from
 

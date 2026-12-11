@@ -750,10 +750,12 @@
             <thead><tr><th>Stack</th><th>Saved</th><th>How</th><th class="r">Frames</th><th class="r">Hours</th><th>Nights used</th></tr></thead>
             <tbody>${t.stacks.slice().reverse().map(stackRow).join("")}</tbody>
           </table>${t.stacks.some((s) => !s.exact) ? `<p class="footnote">~ No record of which subs went in: the frames are shared out over the subs captured by then.</p>` : ""}</div>` : "";
+    const catalog = store.get("targetLayout") === "catalog";
+    const compact = catalog ? { place: false, stacks: ss.some((s) => (s.stacks || []).some((u) => u.frames)), labelled: true } : {};
     const sessionsHtml = `<div class="sessions-head"><h3 class="section-label dim">Sessions</h3>${weatherBtn(t, ss)}</div>
-        <div class="table-wrap"><table class="sessions">
-          <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th><th>Location</th><th>Filter</th><th class="r">Frames</th><th class="r">Shutter</th><th class="r">Gain</th><th class="r">Sensor</th><th class="r">Hours</th><th>Window</th><th>Moon</th><th>Sky</th><th>In stacks</th></tr></thead>
-          <tbody>${ss.map((s) => sessionRow(s, pickable)).join("")}</tbody>
+        <div class="table-wrap"><table class="sessions${catalog ? " compact" : ""}">
+          <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th>${compact.place === false ? "" : "<th>Location</th>"}<th>Filter</th><th class="r">Frames</th><th class="r">Shutter</th><th class="r">Gain</th><th class="r">Sensor</th><th class="r">Hours</th><th>Window</th><th>Moon</th><th>Sky</th>${compact.stacks === false ? "" : "<th>In stacks</th>"}</tr></thead>
+          <tbody>${ss.map((s) => sessionRow(s, pickable, compact)).join("")}</tbody>
         </table>${ss.some((s) => s.source === "onboard stacks") ? `<p class="footnote">* Counted from the onboard stacks: the scope stacked more frames than it saved as subs.</p>` : ""}
         ${pickable ? `<div class="stackset-bar"><button type="button" class="ghost-btn" data-stackset="${esc(key)}">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2.5" y="5.5" width="9" height="8" rx="1"/><path d="M4.5 3.5h9v8"/></svg>
@@ -764,14 +766,13 @@
     const equipHtml = `<h3 class="section-label dim">Equipment used</h3>
         <div class="equip-list">${[...equip.entries()].sort((x, y) => (x[1].kind > y[1].kind ? 1 : x[1].kind < y[1].kind ? -1 : y[1].sec - x[1].sec)).map(([name, e]) =>
           `<div class="equip-row"><span class="equip-name">${esc(name)}${e.frames ? `<small>${int(e.frames)} frames</small>` : ""}</span><span class="equip-hours">${dur(e.sec)}</span></div>`).join("")}</div>`;
-    const catalog = store.get("targetLayout") === "catalog";
     const layoutBtn = `<button type="button" class="ghost-btn layout-btn" data-win-layout title="${catalog ? "Back to the classic layout" : "A catalog-style layout: the object's facts, night by night, and the capture details folded away"}">${catalog ? "Classic view" : "Catalog view"}</button>`;
     const heroHtml = (share) => t.hero ? `<div class="modal-hero">
         <img class="modal-hero-bg" src="${t.hero.card}" alt="" aria-hidden="true">
         ${heroAt >= 0 ? `<button class="modal-hero-img" type="button" data-version="${heroAt}" aria-label="View ${esc(t.name)} full size">` : `<div class="modal-hero-img">`}
           <img src="${t.hero.large}" alt="${esc(t.name)}">${heroAt >= 0 ? "</button>" : "</div>"}
         ${statBoxes(a, t)}
-        ${share && heroAt >= 0 ? `<button type="button" class="cat-share" data-post="${heroAt}" title="Instagram cards of this picture">Make social card</button>` : ""}
+        ${share && heroAt >= 0 ? heroBtns(lbItems[heroAt].v, heroAt) : ""}
       </div>` : "";
     const backBtn = back ? `<button type="button" class="modal-back" id="modalBack" aria-label="Back to ${esc(back.name)}">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M10 3L5 8l5 5"/></svg>${esc(back.name)}</button>` : "";
@@ -799,12 +800,21 @@
         ${inFrame}
         ${stacksHtml}
         ${sessionsHtml}
-        ${calHtml}
         ${equipHtml}
+        ${calHtml}
       </div>`;
 
     /** The catalog layout (David's concept A): pills, the picture, the object's facts, night by night, and the
      *  capture details, the versions, the survey and the stacks folded away. The same data as the classic one. */
+    /** The catalog view's buttons on the picture: its social cards, and for a processed one Explore and Video. */
+    function heroBtns(v, i) {
+      const final = v.kind === "final";
+      return `<div class="cat-hero-btns">
+        ${final ? `<button type="button" class="cat-hero-btn" data-solve-v="${i}" title="${v.solved ? "What's in it: objects, star distances, HR diagram, 3D, time machine, asteroids" : "Plate-solve it first (10–20 s), then: objects, star distances, 3D, time machine, asteroids"}">Explore</button>` : ""}
+        ${final ? `<button type="button" class="cat-hero-btn" data-video-v="${i}"${v.solved ? "" : ` disabled title="Explore it first: a video needs the plate solve"`}>Video</button>` : ""}
+        <button type="button" class="cat-hero-btn primary" data-post="${i}" title="Instagram cards of this picture">Make social card</button></div>`;
+    }
+
     function catalogHtml() {
       const pill = (text, cls = "", style = "") => `<span class="cat-pill${cls}"${style}>${esc(text)}</span>`;
       const pills = [pill(t.category, " warm", ` style="color:${catColor(t.category)};border-color:${catColor(t.category)}66"`),
@@ -820,16 +830,19 @@
         const img = s.image?.card || v?.card;
         const kind = v ? `Onboard stack · ${int(v.frames)} frames` : s.exposures.length ? `${int(s.frames)} frames` : `${int(s.photos)} photo${s.photos === 1 ? "" : "s"}`;
         return `<div class="cat-night">
-          ${img ? (at >= 0 ? `<button type="button" class="cat-night-img" data-version="${at}" aria-label="View ${fmtDay(s.date)}'s stack"><img src="${img}" alt="" loading="lazy"></button>`
-            : `<div class="cat-night-img"><img src="${img}" alt="" loading="lazy"></div>`) : `<div class="cat-night-img none"></div>`}
-          <div class="cat-night-meta"><div class="cat-night-head"><strong>${fmtDay(s.date)} <span class="muted">${WD[d.getDay()]}</span></strong>
-            <span class="cat-night-btns">${noteBtn("nights", s.date, s)}${at >= 0 ? `<button type="button" class="note-btn" data-post="${at}" title="Make a social card of this night's stack" aria-label="Make a social card of ${fmtDay(s.date)}'s stack">↗</button>` : ""}</span></div>
-            <small>${dur(s.seconds)} integration${s.rating ? ` · ${starsHtml(s.rating)}` : ""}</small><span class="cat-night-kind">${kind}</span></div></div>`;
+          <div class="cat-night-pic">${img ? (at >= 0 ? `<button type="button" class="cat-night-img" data-version="${at}" aria-label="View ${fmtDay(s.date)}'s stack"><img src="${img}" alt="" loading="lazy"></button>`
+            : `<div class="cat-night-img"><img src="${img}" alt="" loading="lazy"></div>`) : `<div class="cat-night-img none"></div>`}${v ? heroStar(v) : ""}</div>
+          <div class="cat-night-meta"><div class="cat-night-head"><strong>${fmtDay(s.date)} <span class="muted">${WD[d.getDay()]}</span></strong>${s.rating ? starsHtml(s.rating) : ""}</div>
+            <small>${dur(s.seconds)} integration</small><span class="cat-night-kind">${kind}</span>
+            <div class="cat-night-btns">${at >= 0 ? `<button type="button" class="post-btn" data-post="${at}" title="Instagram cards of this night's stack">Cards</button>` : ""}
+              ${noteBtn("nights", s.date, s, true)}
+              ${at >= 0 ? `<button type="button" class="post-btn" data-astrobin="${at}" title="AstroBin's acquisition table for this night's stack, to paste or upload in AstroBin's Import CSV">AstroBin</button>` : ""}</div></div></div>`;
       };
       const sites = [...new Set(ss.map((s) => s.site).filter(Boolean))];
       const tiles = [...[...equip.entries()].sort((x, y) => (x[1].kind > y[1].kind ? 1 : x[1].kind < y[1].kind ? -1 : y[1].sec - x[1].sec)).map(([name, e]) =>
           `<div><b>${esc(name)}</b>${e.frames ? `${int(e.frames)} frames · ` : ""}${dur(e.sec)}</div>`),
         ...sites.map((k) => `<div><b>${esc(DATA.sites[k]?.name || k)}</b>Site${DATA.sites[k]?.bortle ? ` · Bortle ${esc(String(DATA.sites[k].bortle))}` : ""}</div>`)].join("");
+      const finals = lbItems.filter((it) => !it.frame && it.v.kind === "final").length;
       const survey = surveyHtml.replace(/^<h3[^]*?<\/h3>\s*/, "");
       return `
       <div class="modal-head cat-head">
@@ -842,14 +855,14 @@
       <div class="modal-body cat-body">
         ${t.hero ? "" : statBoxes(a, t)}
         <div class="cat-summary">${t.crop ? "" : goalBar(t, "window")}${scopes ? `<div class="cat-scopes">${scopes}</div>` : ""}</div>
-        ${heroAt >= 0 ? actionHub(t, lbItems[heroAt].v, heroAt) : ""}
         ${t.hero && !t.crop ? `<div class="hero-redo" id="heroRedo" hidden></div>` : ""}
         ${cropNote}
         ${t.fact ? section("About this object", `<p class="cat-about">${esc(t.fact)}</p>`) : ""}
         ${facts ? section("Catalog facts", `<div class="cat-facts">${facts}</div>`) : ""}
         ${ss.length ? section("Night by night", `<div class="cat-nights">${ss.map(nightTile).join("")}</div>`) : ""}
-        ${fold("Capture details", "Sessions, location, equipment and conditions", `${sessionsHtml}${calHtml}<div class="cat-equip">${tiles}</div>`, true)}
-        ${lbItems.length ? fold(!t.crop ? "Version comparison" : "The crop and its frame", `${lbItems.length} picture${lbItems.length === 1 ? "" : "s"}`, `<div class="version-sections">${versionsHtml}</div>`) : ""}
+        ${fold("Capture details", "Sessions, location, equipment and conditions", `${sessionsHtml}<div class="cat-equip">${tiles}</div>${calHtml}`, true)}
+        ${t.crop ? (lbItems.length ? fold("The crop and its frame", `${lbItems.length} picture${lbItems.length === 1 ? "" : "s"}`, `<div class="version-sections">${versionsHtml}</div>`) : "")
+          : finals ? fold("Version comparison", `${finals} processed picture${finals === 1 ? "" : "s"} · click one to compare`, `<div class="version-sections">${versionSections(lbItems, true)}</div>`) : ""}
         ${survey ? fold("Next to other telescopes", "the same field, star for star", survey) : ""}
         ${crops.length ? fold("Also in this frame", `${crops.filter(shownCrop).length} shown`, inFrame.replace(/^<h3[^]*?<\/h3>\s*/, "")) : ""}
         ${stacksHtml ? fold("Stacks", "what went into each one", stacksHtml.replace(/^<h3[^]*?<\/h3>\s*/, "")) : ""}
@@ -974,9 +987,9 @@ ${p.terms}`;            // what a card or a post would have to carry
   }
 
   /** Onboard stacks in a row of their own, then one block per stack of the processed images, newest processing first. */
-  function versionSections(items) {
+  function versionSections(items, processedOnly = false) {
     const col = (it, i, opts) => (it.frame ? frameColumn(it, i) : versionColumn(it.v, i, { ...opts, star: true }));
-    const onboard = items.map((it, i) => [it, i]).filter(([it]) => !it.frame && it.v.kind !== "final");
+    const onboard = processedOnly ? [] : items.map((it, i) => [it, i]).filter(([it]) => !it.frame && it.v.kind !== "final");
     const groups = new Map();
     items.forEach((it, i) => {
       if (it.frame || it.v.kind !== "final") return;
@@ -1167,47 +1180,47 @@ ${p.terms}`;            // what a card or a post would have to carry
 
   function calibrationHtml(t, ss) {
     if (t.crop || !ss.length) return "";
-    const auto = ss.some((s) => s.calibration?.darks || s.calibration?.bias || s.calibration?.flats);
-    const mastersText = (d) => {
-      if (!d.masters.length) return `<span class="muted" data-tip="${esc(`The scope's calibration folder has no master dark at ${d.exp} s and gain ${d.gain}${d.temps ? ` near ${tempSpan(...d.temps)}` : ""}`)}">no master at ${d.exp} s</span>`;
+    const auto = ss.some((s) => s.calibration?.darks?.some((d) => d.masters.length) || s.calibration?.bias?.length || s.calibration?.flats?.length);
+    const own = ss.some((s) => s.calibration?.own);
+    const darkText = (d) => {
+      const what = `${d.exp} s · gain ${d.gain}`;
+      if (!d.masters.length) return `<span class="muted" data-tip="${esc(`The scope keeps no master dark at ${what}${d.temps ? ` near ${tempSpan(...d.temps)}` : ""}`)}">no dark at ${what}</span>`;
       const best = d.masters.reduce((x, y) => ((y.n || 0) > (x.n || 0) ? y : x));
-      const tip = `Master darks the scope keeps at ${d.exp} s and gain ${d.gain}${d.temps ? `, sensor ${tempSpan(...d.temps)} this night` : ""}:\n`
-        + d.masters.map((m) => `${temp(m.temp)} · ${m.n} dark${m.n === 1 ? "" : "s"}${m.made ? ` · made ${fmtDay(m.made)}` : ""}`).join("\n")
+      const tip = `Master darks the scope keeps at ${what}${d.temps ? `, for a sensor at ${tempSpan(...d.temps)} this night` : ""}:\n`
+        + d.masters.map((m) => `${temp(m.temp)} · ${m.n} dark${m.n === 1 ? "" : "s"} averaged${m.made ? ` · made ${fmtDay(m.made)}` : ""}`).join("\n")
         + "\nThe scope doesn't record which one it used: matched by exposure, gain and temperature.";
-      return `<span data-tip="${esc(tip)}">≈ ${best.n} dark${best.n === 1 ? "" : "s"} · ${d.exp} s · ${temp(best.temp)}${d.masters.length > 1 ? ` <span class="muted">+${d.masters.length - 1}</span>` : ""}</span>`;
+      return `<span data-tip="${esc(tip)}">≈ ${best.n} darks at ${temp(best.temp)}${d.masters.length > 1 ? ` <span class="muted">(+${d.masters.length - 1} more)</span>` : ""} <span class="muted">· ${what}</span></span>`;
     };
-    const row = (s) => {
-      const c = s.calibration || {}, own = c.own || {};
-      const autoOf = {
-        darks: (c.darks || []).map(mastersText).join("<br>"),
-        flats: c.flats?.length ? `<span data-tip="${esc(c.flats.map((f) => f.file).join("\n"))}">factory masters</span>` : "",
-        bias: c.bias?.length ? `<span data-tip="${esc(c.bias.map((f) => f.file).join("\n"))}">factory master</span>` : "",
-        dark_flats: "",
-      };
-      return `<tr data-cal-night="${s.date}"><td>${fmtDay(s.date)} <span class="muted">${WD[parseDay(s.date).getDay()]}</span></td>
-        ${CAL_KINDS.map(([k, label]) => `<td><div class="cal-cell">${autoOf[k] ? `<span class="cal-auto">${autoOf[k]}</span>` : ""}
-          <label class="cal-own"><input type="number" min="0" max="10000" step="1" inputmode="numeric" data-cal-kind="${k}" value="${own[k] || ""}" placeholder="0"
-            aria-label="${label} you shot on ${fmtDay(s.date)}"><span>yours</span></label></div></td>`).join("")}</tr>`;
+    const ownText = (o) => CAL_KINDS.filter(([k]) => o[k]).map(([k, l]) => `${o[k]} ${l.toLowerCase()}`).join(", ");
+    const line = (s) => {
+      const c = s.calibration || {};
+      const parts = [(c.darks || []).map(darkText).join(" · "),
+        c.bias?.length || c.flats?.length ? `<span class="muted" data-tip="${esc([...(c.bias || []), ...(c.flats || [])].map((f) => f.file).join("\n"))}">bias and flats: factory</span>` : "",
+        c.own ? `<span class="cal-yours">yours: ${esc(ownText(c.own))}</span>` : ""].filter(Boolean);
+      return `<li><span class="cal-day">${fmtDay(s.date)} <span class="muted">${WD[parseDay(s.date).getDay()]}</span></span><span>${parts.join(" · ") || `<span class="muted">nothing found</span>`}</span></li>`;
     };
-    const ownCount = ss.filter((s) => s.calibration?.own).length;
-    return `<details class="cat-fold cal-fold"${ownCount ? " open" : ""}><summary><span>Calibration frames</span>
-        <small>${auto ? "the scope's own masters, matched to each night · " : ""}${ownCount ? `yours on ${ownCount} night${ownCount === 1 ? "" : "s"}` : "add the ones you shot"}</small></summary>
-      <div class="cat-fold-body"><div class="table-wrap"><table class="sessions cal-table">
-        <thead><tr><th>Night</th>${CAL_KINDS.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead>
-        <tbody>${ss.map(row).join("")}</tbody></table></div>
-      <p class="footnote">${auto ? "≈ The Dwarf's master darks at the night's exposure, gain and sensor temperature (it doesn't record which one it applied), and its factory bias and flats. " : ""}
-        Darks remove the sensor's own glow and hot pixels, flats the dust shadows and dark corners, bias the sensor's baseline.
-        The counts are frames you shot yourself, kept in config/calibration.yaml.</p></div></details>`;
+    const editRow = (s) => `<tr data-cal-night="${s.date}"><td>${fmtDay(s.date)}</td>${CAL_KINDS.map(([k, label]) => `<td><input type="number" min="0" max="10000" step="1" inputmode="numeric"
+        data-cal-kind="${k}" value="${s.calibration?.own?.[k] || ""}" placeholder="0" aria-label="${label} you shot on ${fmtDay(s.date)}"></td>`).join("")}</tr>`;
+    return `<div class="cal-block">
+      <div class="cal-top"><h3 class="section-label dim">Calibration <small>${auto ? "the scope's own master frames, best match per night" : "frames you shot"}</small></h3>
+        <button type="button" class="ghost-btn" data-cal-edit aria-expanded="${own}">${own ? "Edit your frames" : "Add frames you shot"}</button></div>
+      ${auto || own ? `<ul class="cal-lines">${ss.map(line).join("")}</ul>` : ""}
+      <div class="cal-edit"${own ? "" : " hidden"}><div class="table-wrap"><table class="sessions cal-table">
+        <thead><tr><th>Night</th>${CAL_KINDS.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${ss.map(editRow).join("")}</tbody></table></div>
+        <p class="footnote">For calibration frames you shoot yourself (a Seestar, Siril, a camera). A Dwarf takes its own darks; leave these empty for it. Kept in config/calibration.yaml.</p></div>
+      ${auto ? `<p class="footnote">≈ The Dwarf doesn't record which master dark it used, so this is the one that fits the night's exposure, gain and sensor temperature. Hover a line for all of them.</p>` : ""}
+    </div>`;
   }
 
+  let calChain = Promise.resolve();
   document.addEventListener("change", (e) => {
     const i = e.target.closest?.("[data-cal-kind]");
-    if (i) saveCalibration(i);
+    if (i) calChain = calChain.then(() => saveCalibration(i));      // one save at a time
   });
 
   async function saveCalibration(input) {
     const tr = input.closest("[data-cal-night]"), t = modalTarget;
-    if (!tr || !t) return;
+    if (!tr || !t || !tr.isConnected) return;
     const counts = {};
     tr.querySelectorAll("[data-cal-kind]").forEach((i) => { counts[i.dataset.calKind] = Math.max(0, Math.round(Number(i.value) || 0)); });
     input.disabled = true;
@@ -1219,9 +1232,11 @@ ${p.terms}`;            // what a card or a post would have to carry
         if (Object.keys(j.own || {}).length) c.own = j.own;
         s.calibration = Object.keys(c).length ? c : undefined;
       }
-      input.disabled = false;
-      input.classList.add("saved");
-      setTimeout(() => input.classList.remove("saved"), 900);
+      const top = $("#modal").scrollTop, kind = input.dataset.calKind, night = tr.dataset.calNight;
+      openTarget(t.key);
+      $("#modal").scrollTop = top;
+      const again = document.querySelector(`[data-cal-night="${night}"] [data-cal-kind="${kind}"]`);
+      if (again) { again.classList.add("saved"); setTimeout(() => again.classList.remove("saved"), 900); }
     } catch (err) {
       input.disabled = false;
       showTip(esc(err.message), input.getBoundingClientRect().left, input.getBoundingClientRect().bottom + 8, input);
@@ -1518,7 +1533,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     return items;
   }
 
-  function sessionRow(s, pickable = false) {
+  function sessionRow(s, pickable = false, opts = {}) {
     const d = parseDay(s.date);
     // one line per exposure length and gain, the frames beside what each was shot at
     const frames = s.exposures.length
@@ -1537,8 +1552,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     const hasSubs = s.exposures.some((e) => e.subs);
     return `<tr>
       ${pickable ? `<td>${hasSubs ? `<input type="checkbox" class="night-pick" value="${s.date}" aria-label="Pick ${fmtDay(s.date)}">` : ""}</td>` : ""}
-      <td>${fmtDay(s.date)} <span class="muted">${WD[d.getDay()]}</span>${s.rating ? ` ${starsHtml(s.rating)}` : ""}${noteBtn("nights", s.date, s)}</td>
-      <td>${esc(sessionPlace(s))}${bortle ? ` <span class="muted">· Bortle ${esc(String(bortle))}</span>` : ""}</td>
+      <td class="night-cell">${fmtDay(s.date)} <span class="muted">${WD[d.getDay()]}</span>${s.rating ? ` ${starsHtml(s.rating)}` : ""}${noteBtn("nights", s.date, s, !!opts.labelled)}</td>
+      ${opts.place === false ? "" : `<td>${esc(sessionPlace(s))}${bortle ? ` <span class="muted">· Bortle ${esc(String(bortle))}</span>` : ""}</td>`}
       <td>${esc(filters)}</td>
       <td class="r" ${why ? `data-tip="${esc(why)}"` : ""}>${frames}${why ? ` <span class="muted">*</span>` : ""}</td>
       <td class="r muted">${shutter}</td>
@@ -1548,7 +1563,7 @@ ${p.terms}`;            // what a card or a post would have to carry
       <td class="muted">${window}</td>
       ${moonCell(s.moon, T[s.target]?.name)}
       ${weatherCell(s.weather)}
-      <td class="muted">${inStacks}</td>
+      ${opts.stacks === false ? "" : `<td class="muted">${inStacks}</td>`}
     </tr>${s.note ? `<tr class="note-row"><td colspan="100"><p class="own-note">${esc(s.note)}</p></td></tr>` : ""}`;
   }
 
@@ -4385,6 +4400,8 @@ ${p.terms}`;            // what a card or a post would have to carry
       if (v) openPost(modalTarget, v);
       return;
     }
+    const calEd = e.target.closest("[data-cal-edit]");
+    if (calEd) { const box = calEd.closest(".cal-block").querySelector(".cal-edit"); box.hidden = !box.hidden; calEd.setAttribute("aria-expanded", String(!box.hidden)); return; }
     const lay = e.target.closest("[data-win-layout]");
     if (lay && modalTarget) { store.set("targetLayout", store.get("targetLayout") === "catalog" ? "classic" : "catalog"); openTarget(modalTarget.key); return; }
     const post = e.target.closest("[data-post]");
