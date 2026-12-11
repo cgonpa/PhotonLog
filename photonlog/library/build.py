@@ -200,9 +200,11 @@ def session_json(n: Night, cfg: dict, sites: dict, media: MediaCache) -> dict:
         "site": site,
         "gps": gps,
         "telescope": telescope_name(n.header, cfg),
+        # EQMODE, which Seestars and Dwarfs both write: 1 = equatorial mode (on a wedge), 0 = alt-az
+        "mount": {0: "Alt-az", 1: "EQ"}.get(int(h["EQMODE"])) if str(h.get("EQMODE", "")).strip() in ("0", "1") else None,
         "filters": list(filters.values()),
         "exposures": [{"exp": g.exp, "filter": g.filt, "frames": g.frames, "subs": g.subs, "stacked": g.stacked}
-                      for g in n.groups],
+                      | ({"gain": g.gain} if g.gain is not None else {}) for g in n.groups],
         "source": "photos" if not n.groups else ("subs" if subs >= stacked else "onboard stacks"),
         "photos": n.photos,
         "videos": n.videos,

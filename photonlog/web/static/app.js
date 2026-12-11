@@ -75,6 +75,9 @@
     const site = DATA.sites[key];
     return site ? site.name : key;
   }
+  // EQMODE in the files: how the scope was set up that night
+  const MOUNT_WORDS = { "EQ": "Equatorial (EQ) mode", "Alt-az": "Alt-az mode" };
+
   function sessionPlace(s) {
     if (s.site) return siteLabel(s.site);
     return s.gps ? `${s.gps[0].toFixed(2)}°, ${s.gps[1].toFixed(2)}°` : "—";
@@ -738,6 +741,7 @@
     for (const s of ss) {
       if (s.telescope) { const e = equip.get(s.telescope) || { sec: 0, frames: 0, kind: "" }; e.sec += s.seconds; e.frames += s.frames; equip.set(s.telescope, e); }
       for (const f of s.filters) { const e = equip.get(f.name) || { sec: 0, frames: 0, kind: "filter" }; e.sec += f.seconds; e.frames += f.frames; equip.set(f.name, e); }
+      if (s.mount) { const k = MOUNT_WORDS[s.mount] || s.mount, e = equip.get(k) || { sec: 0, frames: 0, kind: "mount" }; e.sec += s.seconds; e.frames += s.frames; equip.set(k, e); }
     }
 
     $("#modalBox").innerHTML = `
@@ -772,7 +776,7 @@
           </table>${t.stacks.some((s) => !s.exact) ? `<p class="footnote">~ No record of which subs went in: the frames are shared out over the subs captured by then.</p>` : ""}</div>` : ""}
         <h3 class="section-label dim">Sessions</h3>
         <div class="table-wrap"><table class="sessions">
-          <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th><th>Location</th><th>Filter</th><th>Frames</th><th class="r">Hours</th><th>Window</th><th>In stacks</th></tr></thead>
+          <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th><th>Location</th><th>Filter</th><th class="r">Frames</th><th class="r">Shutter</th><th class="r">Gain</th><th class="r">Hours</th><th>Window</th><th>In stacks</th></tr></thead>
           <tbody>${ss.map((s) => sessionRow(s, pickable)).join("")}</tbody>
         </table>${ss.some((s) => s.source === "onboard stacks") ? `<p class="footnote">* Counted from the onboard stacks: the scope stacked more frames than it saved as subs.</p>` : ""}
         ${pickable ? `<div class="stackset-bar"><button type="button" class="ghost-btn" data-stackset="${esc(key)}">
@@ -1097,9 +1101,13 @@ ${p.terms}`;            // what a card or a post would have to carry
 
   function sessionRow(s, pickable = false) {
     const d = parseDay(s.date);
+    // one line per exposure length and gain, the frames beside what each was shot at
     const frames = s.exposures.length
-      ? s.exposures.map((e) => `${int(e.frames)}${e.exp ? ` <span class="muted">× ${e.exp} s</span>` : ""}`).join(" · ")
+      ? s.exposures.map((e) => int(e.frames)).join("<br>")
       : `${int(s.photos)} <span class="muted">photo${s.photos === 1 ? "" : "s"}${s.videos ? ` + ${s.videos} video${s.videos === 1 ? "" : "s"}` : ""}</span>`;
+    const shutter = s.exposures.map((e) => (e.exp ? `${e.exp} s` : "—")).join("<br>") || "—";
+    const gain = s.exposures.map((e) => (e.gain != null ? e.gain : "—")).join("<br>") || "—";
+    const bortle = DATA.sites[s.site]?.bortle;
     const subs = s.exposures.reduce((n, e) => n + e.subs, 0);
     const why = s.source === "onboard stacks" ? `Counted from the onboard stacks (${int(subs)} subs on disk)` : "";
     const window = s.start && s.end ? `${hhmm(s.start)}–${hhmm(s.end)}` : s.end ? `until ${hhmm(s.end)}` : "—";
@@ -1111,9 +1119,11 @@ ${p.terms}`;            // what a card or a post would have to carry
     return `<tr>
       ${pickable ? `<td>${hasSubs ? `<input type="checkbox" class="night-pick" value="${s.date}" aria-label="Pick ${fmtDay(s.date)}">` : ""}</td>` : ""}
       <td>${fmtDay(s.date)} <span class="muted">${WD[d.getDay()]}</span></td>
-      <td>${esc(sessionPlace(s))}</td>
+      <td>${esc(sessionPlace(s))}${bortle ? ` <span class="muted">· Bortle ${esc(String(bortle))}</span>` : ""}</td>
       <td>${esc(filters)}</td>
-      <td ${why ? `data-tip="${esc(why)}"` : ""}>${frames}${why ? ` <span class="muted">*</span>` : ""}</td>
+      <td class="r" ${why ? `data-tip="${esc(why)}"` : ""}>${frames}${why ? ` <span class="muted">*</span>` : ""}</td>
+      <td class="r muted">${shutter}</td>
+      <td class="r muted">${gain}</td>
       <td class="r hl">${dur(s.seconds)}</td>
       <td class="muted">${window}</td>
       <td class="muted">${inStacks}</td>

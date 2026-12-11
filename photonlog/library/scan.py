@@ -45,14 +45,15 @@ FOLDER_SUFFIX_RE = re.compile(r"_(sub|photo|video)(?:_.*)?$", re.I)
 # DWARFLAB
 _DTS = r"(?P<ts>\d{8}-\d{9})"
 _DEXP = r"(?P<exp>\d+(?:\.\d+)?)s(?P<gain>\d+)_(?:(?P<filt>[A-Za-z0-9]*)_)?"
-DWARF_DIR_RE = re.compile(r"^DWARF_RAW_(?P<cam>TELE|WIDE)_(?:(?P<obj>.*?)_)?EXP_(?P<exp>\d+(?:\.\d+)?)_GAIN_\d+_"
+DWARF_DIR_RE = re.compile(r"^DWARF_RAW_(?P<cam>TELE|WIDE)_(?:(?P<obj>.*?)_)?EXP_(?P<exp>\d+(?:\.\d+)?)_GAIN_(?P<gain>\d+)_"
                           r"(?P<ts>\d{4}(?:-\d{2}){5}-\d{3})$", re.I)
 DWARF_SUB_RE = re.compile(rf"^(?:(?P<obj>.+?)_)??{_DEXP}{_DTS}_-?\d+C\.(?P<ext>fits?|jpg)$", re.I)
 DWARF_STACK_RE = re.compile(rf"^stacked-16_(?:(?P<obj>.+?)_)??{_DEXP}_?{_DTS}\.(?P<ext>fits?)$", re.I)
 DWARF_OTHER_DIRS = {"cali_frame", "dwarf_dark", "solving_failed", "restacked", "startrails"}
 DWARF_NO_TARGET = {"TELE": "Unnamed target", "WIDE": "Wide field"}
 
-HEADER_KEYS = ("SITELAT", "SITELONG", "TELESCOP", "CREATOR", "CAMERA", "WIDECAM", "FOCALLEN", "EXPTIME", "STACKCNT", "FILTER", "RA", "DEC")
+HEADER_KEYS = ("SITELAT", "SITELONG", "TELESCOP", "CREATOR", "CAMERA", "WIDECAM", "FOCALLEN", "EXPTIME", "STACKCNT", "FILTER", "RA", "DEC",
+               "GAIN", "EQMODE")
 
 
 def norm(s: str) -> str:
@@ -68,6 +69,7 @@ class Item:
     exp: float | None           # seconds per sub
     filt: str | None            # FILTER code as written by the scope (IRCUT, LP)
     n: int | None = None        # frames in an onboard stack
+    gain: int | None = None     # sensor gain: in a Dwarf's file names; a Seestar's comes from the night's header
     files: dict[str, Path] = field(default_factory=dict)   # "fit" / "jpg" / "mp4" -> path
 
 
@@ -87,6 +89,7 @@ class Group:
     frames: int
     subs: int                   # subs found on disk
     stacked: int                # frames the onboard stacks report
+    gain: int | None = None     # sensor gain (GAIN)
 
 
 @dataclass
@@ -173,14 +176,17 @@ def _scan_dwarf(targets: dict[str, RawTarget], entry: os.DirEntry, m: re.Match) 
         if name.lower() == "stacked.jpg":
             stack_jpg = Path(f.path)
         elif (s := DWARF_STACK_RE.match(name)):
-            stack = Item("stack", _dwarf_ts(s["ts"]), float(s["exp"]), s["filt"] or None, files={"fit": Path(f.path)})
+            stack = Item("stack", _dwarf_ts(s["ts"]), float(s["exp"]), s["filt"] or None, files={"fit": Path(f.path)},
+                         gain=int(s["gain"]))
         elif not name.lower().startswith("failed_") and (s := DWARF_SUB_RE.match(name)):
             stem = name.rsplit(".", 1)[0]
-            item = t.items.setdefault(("sub", stem), Item("sub", _dwarf_ts(s["ts"]), float(s["exp"]), s["filt"] or None))
+            item = t.items.setdefault(("sub", stem), Item("sub", _dwarf_ts(s["ts"]), float(s["exp"]), s["filt"] or None,
+                                                                      gain=int(s["gain"])))
             item.files[_ext(s["ext"])] = Path(f.path)
     if stack or stack_jpg:
         if stack is None:                   # a stack shown but not saved as FITS: the run's own name and time
-            stack = Item("stack", datetime.strptime(m["ts"][:19], "%Y-%m-%d-%H-%M-%S"), float(m["exp"]), None)
+            stack = Item("stack", datetime.strptime(m["ts"][:19], "%Y-%m-%d-%H-%M-%S"), float(m["exp"]), None,
+                         gain=int(m["gain"]))
         if stack_jpg:
             stack.files["jpg"] = stack_jpg
         stack.n = _dwarf_stack_count(entry.path, stack.files.get("fit"))
@@ -235,6 +241,7 @@ def _fill_from_headers(t: RawTarget) -> None:
         if h:
             i.exp = float(h["EXPTIME"]) if h.get("EXPTIME") else None
             i.filt = str(h["FILTER"]).strip() if h.get("FILTER") else None
+            i.gain = int(h["GAIN"]) if h.get("GAIN") is not None else None
             if i.kind == "stack" and h.get("STACKCNT"):
                 i.n = int(h["STACKCNT"])
 
@@ -272,11 +279,11 @@ def nights_for(t: RawTarget, cutoff_hour: int) -> list[Night]:
         buckets: dict[tuple, dict[str, list[Item]]] = defaultdict(lambda: {"sub": [], "stack": []})
         for it in items:
             if it.kind in ("sub", "stack"):
-                buckets[(it.exp, it.filt)][it.kind].append(it)
+                buckets[(it.exp, it.filt, it.gain)][it.kind].append(it)
         groups = []
-        for (exp, filt), b in buckets.items():
+        for (exp, filt, gain), b in buckets.items():
             subs, stacked = len(b["sub"]), stacked_frames(b["stack"])
-            groups.append(Group(exp, filt, max(subs, stacked), subs, stacked))
+            groups.append(Group(exp, filt, max(subs, stacked), subs, stacked, gain))
         groups.sort(key=lambda g: -g.frames)
 
         subs = sorted((i for i in items if i.kind == "sub"), key=lambda i: i.ts)
@@ -306,6 +313,10 @@ def nights_for(t: RawTarget, cutoff_hour: int) -> list[Night]:
                 if (where := jpg_position(s.files["jpg"])):
                     header = {**(header or dict.fromkeys(HEADER_KEYS)), "SITELAT": where[0], "SITELONG": where[1]}
                     break
+        if header and header.get("GAIN") is not None:     # a Seestar names no gain in its files: the header's
+            for g in groups:
+                if g.gain is None:
+                    g.gain = int(header["GAIN"])
         nights.append(Night(
             target=t.key, night=night, groups=groups, start=start, end=end,
             photos=sum(1 for i in media if i.kind == "photo"),
