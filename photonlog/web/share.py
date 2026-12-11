@@ -9,6 +9,11 @@ phone may ask is to render an image's cards or video on this PC, as last set up 
 move one of them to the PC's Recycle Bin or Trash (api/delete). The
 PhotonLog page and its API stay on 127.0.0.1. It needs PhotonLog running: there is no offline copy.
 
+Only a phone that has the share's key gets in (CWE-306): the QR code and the address the PC shows carry it
+(?k=…), and the first visit keeps it in a cookie, so the phone needs it only once. Anyone else on the network gets a
+page that says to scan the code. The key is random, kept in cache/share_key.txt; New key (in the Phone popover)
+makes another, and every phone then needs the new code.
+
 On or off is `phone_share` in config/library.yaml, written by the Phone popover's Share button; when on, it starts
 with PhotonLog every time.
 """
@@ -16,6 +21,8 @@ with PhotonLog every time.
 from __future__ import annotations
 
 import hashlib
+import hmac
+import secrets
 import json
 import mimetypes
 import os
@@ -27,7 +34,8 @@ import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, unquote, urlsplit
+from http.cookies import SimpleCookie
+from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 
 from . import guard, phone
 from ..core.paths import CACHE_DIR, ROOT
@@ -42,6 +50,9 @@ SOLAR = set(phone.SOLAR_FILES)
 UNIVERSE_FILES = {"universe.js", "nightsky.js", "universe.css", "lightbox.js", "lightbox.css",
                   "vendor/three.module.min.js", "vendor/sky.json", "vendor/milkyway.png", "vendor/cosmicweb.json"}
 
+KEY_PATH = CACHE_DIR / "share_key.txt"
+COOKIE = "photonlog_key"
+KEY_DAYS = 400                  # how long a phone keeps the key (the most browsers allow a cookie)
 _lock = threading.Lock()
 _state: dict = {"server": None, "error": None, "page": None, "asked": False}
 _copy: dict = {"at": 0.0, "c": None}
@@ -57,6 +68,25 @@ def port() -> int:
         return int(_config().get("share_port") or DEFAULT_PORT)
     except (TypeError, ValueError):
         return DEFAULT_PORT
+
+
+def key() -> str:
+    """The share's key: made the first time, kept in cache/share_key.txt."""
+    try:
+        k = KEY_PATH.read_text(encoding="utf-8").strip()
+        if len(k) >= 20:
+            return k
+    except OSError:
+        pass
+    return renew_key()
+
+
+def renew_key() -> str:
+    """A new key: phones that had the old one must scan the code again."""
+    k = secrets.token_urlsafe(18)
+    KEY_PATH.parent.mkdir(parents=True, exist_ok=True)
+    KEY_PATH.write_text(k, encoding="utf-8")
+    return k
 
 
 def enabled() -> bool:
@@ -296,10 +326,58 @@ def _render_status() -> dict:
     return out
 
 
+def _same(given: str, want: str) -> bool:
+    """given is the key, compared in constant time; as bytes, so a key with any characters is simply wrong (a str
+    with non-ASCII characters makes hmac.compare_digest raise)."""
+    return hmac.compare_digest(given.encode("utf-8", "surrogatepass"), want.encode("utf-8"))
+
+
 class ShareHandler(BaseHTTPRequestHandler):
     server_version = "PhotonLog"
+    # a connection that sends nothing for this long is closed: a device on the network can't hold the server's
+    # threads with connections left open (the key is only checked once a request has arrived)
+    timeout = 60
+
+    def _let_in(self, head: bool) -> bool:
+        """Whether the request carries the share's key (its cookie, or ?k= from the QR code); else answer it here:
+        the QR code's first visit is sent on with the key kept in a cookie, anyone else gets 401."""
+        want = key()
+        jar = SimpleCookie()
+        try:
+            jar.load(self.headers.get("Cookie") or "")
+        except Exception:  # noqa: BLE001 - a cookie header we can't read counts as none
+            pass
+        if COOKIE in jar and _same(jar[COOKIE].value, want):
+            return True
+        url = urlsplit(self.path)
+        q = parse_qs(url.query)
+        if _same((q.pop("k", [""]) or [""])[0], want):
+            if self.command == "POST":
+                return True
+            # keep the key on the phone, and leave it out of the address bar (and of bookmarks and screenshots)
+            self.send_response(303)
+            self.send_header("Location", url.path + (f"?{urlencode(q, doseq=True)}" if q else ""))
+            self.send_header("Set-Cookie", f"{COOKIE}={want}; Max-Age={KEY_DAYS * 86400}; Path=/; HttpOnly; SameSite=Lax")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return False
+        page = ("<!doctype html><meta charset='utf-8'><meta name='viewport' content='width=device-width'>"
+                "<title>PhotonLog</title><body style='font:16px system-ui;background:#0b0e12;color:#e8e4dc;padding:2em'>"
+                "<h2>PhotonLog</h2><p>This library opens only on a phone that has its code. On the PC, open PhotonLog, "
+                "press <b>Phone</b> and scan the code with this phone's camera.</p>").encode()
+        self.send_response(401)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(page)))
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+        if not head:
+            self.wfile.write(page)
+        return False
 
     def do_POST(self) -> None:
+        if not self._let_in(False):
+            self.close_connection = True
+            return
         path = urlsplit(self.path).path
         if path not in ("/api/render", "/api/render/cancel", "/api/delete"):
             self._body(404, b"Not here.", "text/plain; charset=utf-8", False)
@@ -325,6 +403,8 @@ class ShareHandler(BaseHTTPRequestHandler):
         self._send(head=True)
 
     def _send(self, head: bool) -> None:
+        if not self._let_in(head):
+            return
         path = unquote(urlsplit(self.path).path).lstrip("/") or "index.html"
         try:
             c = copy()
@@ -362,7 +442,10 @@ class ShareHandler(BaseHTTPRequestHandler):
             # live: the viewer offers Make on the PC and Delete
             self._body(200, phone.data_js({**c["library"], "live": True, "trash": TRASH}).encode(), "text/javascript; charset=utf-8", head)
         elif path == "manifest.webmanifest":
-            self._body(200, phone.manifest(c["library"]).encode(), "application/manifest+json", head)
+            # an app added to an iPhone's home screen keeps cookies apart from Safari: its start page carries the key
+            m = json.loads(phone.manifest(c["library"]))
+            m["start_url"] = f"./?k={key()}"
+            self._body(200, json.dumps(m).encode(), "application/manifest+json", head)
         elif path in ("icons/icon-192.png", "icons/icon-512.png"):
             self._file(phone.icons() / Path(path).name, head)
         elif path in SOLAR and c["solar"] and path in c["solar"]:
@@ -468,7 +551,7 @@ class ShareServer(ThreadingHTTPServer):
 
     def handle_error(self, request, client_address) -> None:
         # a phone that gave up or left mid-answer is no error worth a traceback in the server window
-        if isinstance(sys.exc_info()[1], ConnectionError):
+        if isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):     # or went quiet (ShareHandler.timeout)
             return
         super().handle_error(request, client_address)
 
@@ -574,7 +657,7 @@ def _qr(url: str) -> str:
 
 def status() -> dict:
     on = bool(_state["server"])
-    p = port()
+    p, k = port(), key()
     return {"on": on, "saved": enabled(), "port": p, "error": _state["error"],
-            "addresses": [{**a, "url": (u := f"http://{a['ip']}:{p}/"), "qr": _qr(u) if on else ""}
+            "addresses": [{**a, "url": (u := f"http://{a['ip']}:{p}/?k={k}"), "qr": _qr(u) if on else ""}
                           for a in addresses()]}

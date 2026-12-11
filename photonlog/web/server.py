@@ -385,7 +385,11 @@ class Handler(SimpleHTTPRequestHandler):
                 self._post(lambda post: _open_folder(post.POST_DIR / str(body.get("stem") or "")))
             elif path == "/api/share":
                 from . import share
-                self._api(lambda: {"ok": True, **share.set_on(bool(body.get("on")))})
+                if body.get("renew"):
+                    share.renew_key()
+                    self._api(lambda: {"ok": True, **share.status()})
+                else:
+                    self._api(lambda: {"ok": True, **share.set_on(bool(body.get("on")))})
             elif path == "/api/crops":
                 self._rebuilding(lambda log: {"notes": crops.save_choices(
                     str(body["target"]), str(body["frame"]), list(body.get("groups") or []),
