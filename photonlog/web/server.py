@@ -80,6 +80,52 @@ def _set_hero(key: str, file: str | None) -> dict:
     return {"ok": True, "hero": t["hero"]}
 
 
+def _set_note(key: str, kind: str, item: str, note: str, rating) -> dict:
+    """Keep a note and rating in config/notes.yaml and put them in data.json too, so they show without a rescan."""
+    from ..library import notes
+
+    data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    t = next((t for t in data["targets"] if t["key"] == key and not t.get("crop")), None)
+    if t is None:
+        raise ValueError(f"No target {key!r}.")
+    if kind == "nights":
+        rows = [s for s in data["sessions"] if s["target"] == key and s["date"] == item]
+    elif kind == "images":
+        rows = [v for v in t["versions"] if v.get("file") == item]
+    else:
+        raise ValueError("kind is nights or images.")
+    if not rows:
+        raise ValueError(f"{item} is not one of {t['name']}'s {'nights' if kind == 'nights' else 'pictures'}.")
+    try:
+        rating = int(rating or 0)
+    except (TypeError, ValueError):
+        raise ValueError("rating is a whole number from 0 to 5.") from None
+    entry = notes.save(t, kind, item, str(note or ""), rating)
+    for r in rows:
+        r.pop("note", None)
+        r.pop("rating", None)
+        r.update(entry or {})
+    tmp = DATA_PATH.with_suffix(".part")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(DATA_PATH)
+    return {"ok": True, "note": (entry or {}).get("note", ""), "rating": (entry or {}).get("rating", 0)}
+
+
+def _set_goal(key: str, hours) -> dict:
+    """Keep a target's hours goal in config/goals.yaml and put it in data.json too, so it shows without a rescan."""
+    from ..library import goals
+
+    data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    t = next((t for t in data["targets"] if t["key"] == key and not t.get("crop")), None)
+    if t is None:
+        raise ValueError(f"No target {key!r}.")
+    t["goal_hours"] = goals.save(t, hours)
+    tmp = DATA_PATH.with_suffix(".part")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(DATA_PATH)
+    return {"ok": True, "goal_hours": t["goal_hours"]}
+
+
 def _open_folder(folder: Path) -> dict:
     """Show the cards' folder in Explorer or the Finder (the page runs on this machine)."""
     from ..cards.post import POST_DIR, PostError
@@ -316,7 +362,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in ("/api/wishlist", "/api/catalog", "/api/export", "/api/solve", "/api/crops", "/api/stackset",
                     "/api/post", "/api/redo", "/api/solveall", "/api/post/open", "/api/post/preview", "/api/video", "/api/video/cancel", "/api/video/plan", "/api/video/favourite", "/api/video/delete", "/api/hero",
-                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick"):
+                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/notes", "/api/goal"):
             try:
                 body = guard.read_json(self, MAX_BODY)
             except guard.Refused as e:
@@ -339,6 +385,11 @@ class Handler(SimpleHTTPRequestHandler):
                 self._asteroids(lambda a: {"job": a.start(str(body.get("frame") or ""))})
             elif path == "/api/lightcurves":
                 self._lightcurves(lambda lc: {"job": lc.start(str(body.get("frame") or ""))})
+            elif path == "/api/notes":
+                self._locked(lambda: _set_note(str(body.get("target") or ""), str(body.get("kind") or ""),
+                                               str(body.get("item") or ""), body.get("note"), body.get("rating")))
+            elif path == "/api/goal":
+                self._locked(lambda: _set_goal(str(body.get("target") or ""), body.get("hours")))
             elif path == "/api/hero":
                 self._hero(str(body.get("target") or ""), body.get("file") or None)
             elif path == "/api/stackset":
@@ -425,6 +476,21 @@ class Handler(SimpleHTTPRequestHandler):
             setup.save(body)
             build(log=print)
             self._json(200, {"ok": True})
+        except ValueError as e:
+            self._json(400, {"ok": False, "error": str(e)})
+        except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
+            traceback.print_exc()
+            self._json(500, {"ok": False, "error": f"{type(e).__name__}: {e}"})
+        finally:
+            _build_lock.release()
+
+    def _locked(self, fn) -> None:
+        """Answer with fn(), which rewrites data.json: not while a scan is rewriting it."""
+        if not _build_lock.acquire(blocking=False):
+            self._json(409, {"ok": False, "error": "A scan is running; try again when it's done."})
+            return
+        try:
+            self._json(200, fn())
         except ValueError as e:
             self._json(400, {"ok": False, "error": str(e)})
         except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request

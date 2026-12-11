@@ -395,6 +395,7 @@
           <div><div class="tc-stat-val">${int(a.nights.size)}</div><div class="tc-stat-key">Nights</div></div>
           <div><div class="tc-stat-val">${a.frames ? int(a.frames) : "—"}</div><div class="tc-stat-key">Frames</div></div>
         </div>
+        ${goalBar(t, "card")}
         ${strip.length ? `<div class="tc-versions">${strip.map((v) => `<div class="tc-ver${v.kind === "stack" || v.kind === "photo" ? "" : " final"}" data-tip="${esc(versionTip(v))}">
             <img src="${v.card}" alt="" loading="lazy"><span>${v.kind === "final" ? "Final" : v.kind === "crop" ? "Crop" : fmtDay(v.date)}</span></div>`).join("")}</div>` : ""}
       </article>`;
@@ -490,7 +491,7 @@
     return `<button class="tl-row" type="button" data-target="${esc(t.key)}">
       <div class="tl-date">${s.date}<small>${WD[d.getDay()]}${window ? ` · ${window}` : ""}</small></div>
       <div class="tl-thumb">${s.image ? `<img src="${s.image.card}" alt="" loading="lazy">` : ""}</div>
-      <div><div class="tl-name">${esc(t.name)}</div><div class="tl-type" style="color:${catColor(t.category)}">${esc(t.category)}${t.id !== t.name ? ` · ${esc(t.id)}` : ""}</div></div>
+      <div><div class="tl-name">${esc(t.name)}${s.rating ? ` ${starsHtml(s.rating)}` : ""}</div>${s.note ? `<div class="tl-note own-note">${esc(s.note)}</div>` : ""}<div class="tl-type" style="color:${catColor(t.category)}">${esc(t.category)}${t.id !== t.name ? ` · ${esc(t.id)}` : ""}</div></div>
       <div class="tl-tags">${tags}</div>
       <div class="tl-hours">${dur(m.seconds)}<small>${m.frames ? `${int(m.frames)} fr` : "—"}</small></div>
     </button>`;
@@ -760,6 +761,7 @@
       </div>` : ""}
       <div class="modal-body">
         ${t.hero ? "" : statBoxes(a, t)}
+        ${t.crop ? "" : goalBar(t, "window")}
         ${heroAt >= 0 ? actionHub(t, lbItems[heroAt].v, heroAt) : ""}
         ${t.hero && !t.crop ? `<div class="hero-redo" id="heroRedo" hidden></div>` : ""}
         ${t.fact ? `<p class="fun-fact">${esc(t.fact)}</p>` : ""}
@@ -943,6 +945,157 @@ ${p.terms}`;            // what a card or a post would have to carry
       title="${tip}" aria-label="${on ? "The target's picture" : "Make this the target's picture"}" aria-pressed="${on}">${on ? "★" : "☆"}</button>`;
   }
 
+  // ---------- your notes and ratings (config/notes.yaml, library/notes.py) ----------
+  const starsHtml = (n) => `<span class="own-stars" title="Your rating: ${n} of 5" aria-label="${n} of 5 stars">${"★".repeat(n)}<span class="off">${"★".repeat(5 - n)}</span></span>`;
+
+  /** The button that opens the note editor for a night (its date) or a picture (its file name). */
+  function noteBtn(kind, item, x, labelled = false) {
+    const has = x.note || x.rating;
+    const tip = has ? "Edit your note and rating" : kind === "nights" ? "Add a note or rating for this night" : "Add a note or rating for this picture";
+    return `<button type="button" class="${labelled ? "post-btn" : "note-btn"}${has ? " has" : ""}" data-note-kind="${kind}" data-note-item="${esc(item)}" title="${tip}" aria-label="${tip}">${labelled ? (has ? "Note ✓" : "Note")
+      : `<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M3 13l1-3.5 6.8-6.8a1.6 1.6 0 012.3 2.3L6.3 11.8 3 13z"/><path d="M9.8 3.7l2.4 2.4"/></svg>`}</button>`;
+  }
+
+  let noteEd = null;           // the open note: {t, kind, item, x, rating, opener}
+  function openNote(t, kind, item) {
+    const x = kind === "nights" ? S.find((s) => s.target === t.key && s.date === item) : t.versions.find((v) => v.file === item);
+    if (!x) return;
+    closeNote();
+    noteEd = { t, kind, item, x, rating: x.rating || 0, opener: document.activeElement };
+    const what = kind === "nights" ? `night of ${fmtDayYear(item)}` : item;
+    const el = document.createElement("div");
+    el.id = "noteEd";
+    el.className = "note-backdrop";
+    el.innerHTML = `<div class="note-ed" role="dialog" aria-modal="true" aria-labelledby="noteEdTitle">
+      <h3 id="noteEdTitle">${esc(t.name)} <small>${esc(what)}</small></h3>
+      <div class="note-rate" role="radiogroup" aria-label="Your rating">${[1, 2, 3, 4, 5].map((n) =>
+        `<button type="button" data-rate="${n}" role="radio" aria-label="${n} of 5" title="${n} of 5 · click the same star again to clear">★</button>`).join("")}</div>
+      <textarea id="noteText" rows="5" maxlength="2000" placeholder="${kind === "nights" ? "Seeing, clouds, wind, dew, what went wrong or right…" : "How you processed it, what you'd change, why it's a favourite…"}">${esc(x.note || "")}</textarea>
+      <p class="note-msg">Kept in config/notes.yaml, on this computer only. Ctrl+Enter saves.</p>
+      <div class="note-actions"><button type="button" class="ghost-btn" data-note-cancel>Cancel</button><button type="button" class="ghost-btn primary" data-note-save>Save</button></div>
+    </div>`;
+    document.body.appendChild(el);
+    paintRating();
+    el.addEventListener("click", (e) => {
+      if (e.target === el || e.target.closest("[data-note-cancel]")) { closeNote(); return; }
+      const r = e.target.closest("[data-rate]");
+      if (r) { noteEd.rating = +r.dataset.rate === noteEd.rating ? 0 : +r.dataset.rate; paintRating(); return; }
+      if (e.target.closest("[data-note-save]")) saveNote();
+    });
+    el.querySelector("#noteText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) saveNote(); });
+    el.querySelector("#noteText").focus();
+  }
+
+  function paintRating() {
+    $$("#noteEd [data-rate]").forEach((b) => {
+      b.classList.toggle("on", +b.dataset.rate <= noteEd.rating);
+      b.setAttribute("aria-checked", String(+b.dataset.rate === noteEd.rating));
+    });
+  }
+
+  function closeNote() {
+    const el = $("#noteEd");
+    if (el) el.parentNode.removeChild(el);
+    if (noteEd?.opener?.isConnected) noteEd.opener.focus();
+    noteEd = null;
+  }
+
+  async function saveNote() {
+    const ed = noteEd, el = $("#noteEd");
+    if (!ed || !el) return;
+    const btn = el.querySelector("[data-note-save]");
+    btn.disabled = true;
+    try {
+      const j = await api("api/notes", { target: ed.t.key, kind: ed.kind, item: ed.item, note: el.querySelector("#noteText").value, rating: ed.rating });
+      // the server changed data.json too: change the page's copy instead of loading it all again
+      const rows = ed.kind === "nights" ? S.filter((s) => s.target === ed.t.key && s.date === ed.item) : ed.t.versions.filter((v) => v.file === ed.item);
+      for (const r of rows) { r.note = j.note || undefined; r.rating = j.rating || undefined; }
+      const top = $("#modal").scrollTop;
+      closeNote();
+      index();
+      render();
+      openTarget(ed.t.key);
+      $("#modal").scrollTop = top;
+    } catch (err) {
+      btn.disabled = false;
+      el.querySelector(".note-msg").textContent = err.message;
+    }
+  }
+
+  // ---------- hours goal per target (config/goals.yaml, library/goals.py) ----------
+  /** All the hours a target has, whatever the filters say: the goal is about the target, not this year. */
+  const targetSeconds = (t) => S.filter((s) => s.target === t.key).reduce((n, s) => n + metric(s).seconds, 0);
+
+  /** "3.2 of 8 h" with a bar: on a target's card (where = "card") or in its window ("window", with its button). */
+  function goalBar(t, where) {
+    const goal = t.goal_hours;
+    if (!goal) {
+      return where === "window" ? `<div class="goal-bar empty"><button type="button" class="ghost-btn" data-goal
+        title="How many hours you want on ${esc(t.name)}: its card then shows how far along you are">Set an hours goal</button></div>` : "";
+    }
+    const h = targetSeconds(t) / 3600, pct = Math.min(100, (h / goal) * 100), done = h >= goal;
+    const label = done ? `${hrs(h * 3600)} h · goal of ${nf1.format(goal)} h reached` : `${hrs(h * 3600)} of ${nf1.format(goal)} h · ${Math.floor(pct)}%`;
+    const bar = `<div class="goal-track${done ? " done" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="Hours goal"><i style="width:${pct.toFixed(1)}%"></i></div>`;
+    if (where === "card") return `<div class="tc-goal" data-tip="${esc(`Your goal: ${nf1.format(goal)} h · ${done ? "reached" : `${hrs(Math.max(0, goal - h) * 3600)} h to go`}`)}">${bar}<span>${label}</span></div>`;
+    return `<div class="goal-bar"><div class="goal-main"><div class="goal-label">Hours goal <b>${label}</b>${done ? "" : ` <span class="muted">· ${hrs(Math.max(0, goal - h) * 3600)} h to go</span>`}</div>${bar}</div>
+      <button type="button" class="ghost-btn" data-goal title="Change or remove the goal">Change</button></div>`;
+  }
+
+  let goalEd = null;
+  function openGoal(t) {
+    closeGoal();
+    goalEd = { t, opener: document.activeElement };
+    const el = document.createElement("div");
+    el.id = "goalEd";
+    el.className = "note-backdrop";
+    el.innerHTML = `<div class="note-ed" role="dialog" aria-modal="true" aria-labelledby="goalEdTitle">
+      <h3 id="goalEdTitle">${esc(t.name)} <small>Hours goal · ${hrs(targetSeconds(t))} h so far</small></h3>
+      <label class="goal-input"><input id="goalHours" type="number" min="0.5" max="1000" step="0.5" inputmode="decimal" value="${t.goal_hours || ""}" placeholder="${t.goal_suggested?.hours || 8}"> hours</label>
+      ${t.goal_suggested ? `<div class="goal-suggest"><span>Suggested: about <b>${t.goal_suggested.hours} h</b><small>${esc(t.goal_suggested.why)} · a rule of thumb</small></span>
+        <button type="button" class="ghost-btn" data-goal-use="${t.goal_suggested.hours}">Use ${t.goal_suggested.hours} h</button></div>` : ""}
+      <p class="note-msg">Kept in config/goals.yaml, on this computer only. Leave it empty to remove the goal.</p>
+      <div class="note-actions"><button type="button" class="ghost-btn" data-goal-cancel>Cancel</button><button type="button" class="ghost-btn primary" data-goal-save>Save</button></div>
+    </div>`;
+    document.body.appendChild(el);
+    el.addEventListener("click", (e) => {
+      if (e.target === el || e.target.closest("[data-goal-cancel]")) { closeGoal(); return; }
+      const use = e.target.closest("[data-goal-use]");
+      if (use) { el.querySelector("#goalHours").value = use.dataset.goalUse; el.querySelector("#goalHours").focus(); return; }
+      if (e.target.closest("[data-goal-save]")) saveGoal();
+    });
+    const input = el.querySelector("#goalHours");
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") saveGoal(); });
+    input.focus();
+    input.select();
+  }
+
+  function closeGoal() {
+    const el = $("#goalEd");
+    if (el) el.parentNode.removeChild(el);
+    if (goalEd?.opener?.isConnected) goalEd.opener.focus();
+    goalEd = null;
+  }
+
+  async function saveGoal() {
+    const ed = goalEd, el = $("#goalEd");
+    if (!ed || !el) return;
+    const btn = el.querySelector("[data-goal-save]");
+    btn.disabled = true;
+    try {
+      const raw = el.querySelector("#goalHours").value.trim().replace(",", ".");
+      const j = await api("api/goal", { target: ed.t.key, hours: raw ? Number(raw) : null });
+      ed.t.goal_hours = j.goal_hours || null;        // the server changed data.json too
+      const top = $("#modal").scrollTop;
+      closeGoal();
+      render();
+      openTarget(ed.t.key);
+      $("#modal").scrollTop = top;
+    } catch (err) {
+      btn.disabled = false;
+      el.querySelector(".note-msg").textContent = err.message;
+    }
+  }
+
   async function setHero(btn) {
     const t = modalTarget, file = btn.dataset.hero;
     const hero = t.hero;
@@ -982,10 +1135,12 @@ ${p.terms}`;            // what a card or a post would have to carry
         <div class="version-kind">${kind}${made}${v.solved ? ` <span class="solved-dot" title="Plate-solved">◎</span>` : ""}</div>
         ${stats ? `<div class="version-stats">${stats}</div>` : ""}
         ${processed && (!grouped || v.stack?.how === "guess") ? stackNote(v) : ""}
+        ${v.rating || v.note ? `<div class="version-note">${v.rating ? starsHtml(v.rating) : ""}${v.note ? `<span class="own-note" title="${esc(v.note)}">${esc(v.note)}</span>` : ""}</div>` : ""}
         ${processed ? `<div class="version-detail" title="${esc(v.file + also)}">${esc(v.kind === "crop" ? v.file : v.detail)}${v.also?.length ? ` <span class="muted">×${v.also.length + 1}</span>` : ""}</div>` : ""}
         <div class="version-btns">${v.kind === "final" ? `<button type="button" class="post-btn" data-solve-v="${i}" title="${v.solved ? "What's in this image: its objects, the stars' distances, 3D, the time machine, asteroids"
             : "Plate-solve this image with Siril to find what's in it: its objects, the stars' distances, 3D, the time machine, asteroids"}">Explore</button>` : ""}
           <button type="button" class="post-btn" data-post="${i}" title="Instagram cards of this image">Cards</button>
+          ${v.kind === "crop" ? "" : noteBtn("images", v.file, v, true)}
           ${v.kind === "final" && v.solved ? `<button type="button" class="post-btn" data-video-v="${i}" title="Videos of this image: tours of the photo, and stories (HR diagram, time machine, asteroid, stacking)">Video</button>` : ""}</div>
       </div>
     </div>`;
@@ -1118,7 +1273,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     const hasSubs = s.exposures.some((e) => e.subs);
     return `<tr>
       ${pickable ? `<td>${hasSubs ? `<input type="checkbox" class="night-pick" value="${s.date}" aria-label="Pick ${fmtDay(s.date)}">` : ""}</td>` : ""}
-      <td>${fmtDay(s.date)} <span class="muted">${WD[d.getDay()]}</span></td>
+      <td>${fmtDay(s.date)} <span class="muted">${WD[d.getDay()]}</span>${s.rating ? ` ${starsHtml(s.rating)}` : ""}${noteBtn("nights", s.date, s)}</td>
       <td>${esc(sessionPlace(s))}${bortle ? ` <span class="muted">· Bortle ${esc(String(bortle))}</span>` : ""}</td>
       <td>${esc(filters)}</td>
       <td class="r" ${why ? `data-tip="${esc(why)}"` : ""}>${frames}${why ? ` <span class="muted">*</span>` : ""}</td>
@@ -1127,7 +1282,7 @@ ${p.terms}`;            // what a card or a post would have to carry
       <td class="r hl">${dur(s.seconds)}</td>
       <td class="muted">${window}</td>
       <td class="muted">${inStacks}</td>
-    </tr>`;
+    </tr>${s.note ? `<tr class="note-row"><td colspan="100"><p class="own-note">${esc(s.note)}</p></td></tr>` : ""}`;
   }
 
   /** Back to the target this one was opened from, where it was scrolled to. */
@@ -3879,7 +4034,8 @@ ${p.terms}`;            // what a card or a post would have to carry
   function index() {
     T = {};
     for (const t of DATA.targets) {
-      t._search = [t.name, t.id, t.category, t.detail, ...(t.aliases || [])].join(" ").toLowerCase();
+      const notes = [...DATA.sessions.filter((s) => s.target === t.key), ...(t.versions || [])].map((x) => x.note).filter(Boolean);
+      t._search = [t.name, t.id, t.category, t.detail, ...(t.aliases || []), ...notes].join(" ").toLowerCase();
       t._searchFlat = norm(t._search);
       T[t.key] = t;
     }
@@ -3924,6 +4080,10 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (drop) { removeStackSet(drop); return; }
     const svOpen = e.target.closest("[data-sv-open]");
     if (svOpen) { e.preventDefault(); openSurvey(svOpen); return; }
+    const noteB = e.target.closest("[data-note-kind]");
+    if (noteB && modalTarget) { openNote(modalTarget, noteB.dataset.noteKind, noteB.dataset.noteItem); return; }
+    const goalB = e.target.closest("[data-goal]");
+    if (goalB && modalTarget) { openGoal(modalTarget); return; }
     const star = e.target.closest("[data-hero]");
     if (star && modalTarget) { setHero(star); return; }
     const again = e.target.closest("[data-hero-redo]");
@@ -3959,6 +4119,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (!$("#setup").hidden) { if (e.key === "Escape" && !su?.busy) closeSetup(); return; }
     if (!$("#poster").hidden) { if (e.key === "Escape") closePost(); return; }
     if (!$("#solver").hidden) { if (e.key === "Escape") closeSolver(); return; }
+    if ($("#noteEd") && e.key === "Escape") { closeNote(); return; }
+    if ($("#goalEd") && e.key === "Escape") { closeGoal(); return; }
     if (!$("#modal").hidden && e.key === "Escape") { closeModal(); return; }
     if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".target-card, .target-row")) {
       e.preventDefault();

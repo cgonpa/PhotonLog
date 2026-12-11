@@ -335,6 +335,25 @@ def _subtitle(sessions: list[dict], sites: dict) -> str:
     return " · ".join(parts)
 
 
+def _goal_suggestion(info: dict, rows: list[dict], sites: dict, cfg: dict) -> dict | None:
+    """A rule-of-thumb hours goal (library/goals.py) from the scope, site and filter the target was shot with most."""
+    from . import goals
+
+    def most(values: list[tuple[str | None, float]]) -> str | None:
+        tally: dict[str, float] = defaultdict(float)
+        for v, sec in values:
+            if v:
+                tally[v] += sec
+        return max(tally, key=tally.get) if tally else None
+
+    scope = telescopes.find(most([(r.get("telescope"), r["seconds"]) for r in rows]), cfg) or telescopes.find(
+        cfg.get("default_telescope"), cfg)
+    site = sites.get(most([(r.get("site"), r["seconds"]) for r in rows]) or "") or {}
+    filt = most([(f["code"], f["seconds"]) for r in rows for f in r.get("filters", [])]) or ""
+    dual = filt.upper() in ("LP", "HO") or "band" in str(cfg["filter_names"].get(filt, "")).lower()
+    return goals.suggest(info, scope.aperture_mm if scope else None, site.get("bortle"), dual)
+
+
 def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     t0 = time.perf_counter()
     cfg = load_config(config_path)
@@ -381,6 +400,10 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
         sets_by_target[s.target].append(s.json())
     confirmed = lineage.load()
     picked_heroes = heroes.load()
+    from . import notes as notes_mod
+    own_notes = notes_mod.load()
+    from . import goals as goals_mod
+    own_goals = goals_mod.load()
     also =lineage.duplicates([p.path for p in finals],
                               prefer=lambda q: (load_solution(q) is None, q.stat().st_mtime))
     copies = {x for xs in also.values() for x in xs}
@@ -396,13 +419,21 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
         for row, n in zip(rows, nights[key]):
             row["stacks"] = _stack_use(stacks_by_target[key], n.night)
             row["subs"] = _sub_marks(n, stacks_by_target[key])
+        night_notes = notes_mod.for_target(own_notes, "nights", info)
+        for row in rows:
+            row.update(night_notes.get(row["date"]) or {})
         sessions.extend(rows)
         versions = versions_for(info, nights[key], finals_by_target[key], media, stacks_by_target[key], confirmed, also)
+        image_notes = notes_mod.for_target(own_notes, "images", info)
+        for v in versions:
+            v.update(image_notes.get(v["file"]) or {})
         targets.append({**info, **sky_position(info, nights[key]), "versions": versions,
                         "stacks": [st.json() for st in stacks_by_target[key]],
                         "stacksets": sets_by_target[key],
                         # the ★ picked one (config/heroes.yaml), else the newest processed image
-                        "hero": heroes.hero_json(versions, heroes.chosen(picked_heroes, info))})
+                        "hero": heroes.hero_json(versions, heroes.chosen(picked_heroes, info)),
+                        "goal_hours": goals_mod.for_target(own_goals, info),
+                        "goal_suggested": _goal_suggestion(info, rows, sites, cfg)})
 
     # targets cut out of plate-solved frames (config/crops.yaml): no sessions of their own
     from .crops import crop_targets

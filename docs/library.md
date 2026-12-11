@@ -19,6 +19,29 @@ are, the title lines, and names/types for targets the catalog doesn't know. Site
 `config/locations.yaml`, names, types and catalog facts from `data/objects.json`. Run
 `python scripts/fetch_fonts.py` once to have the page's fonts (Manrope, DM Sans) offline.
 
+## Your notes and ratings
+
+The pencil beside a night in a target's Sessions table, and the *Note* button under a picture, open a note
+and 1 to 5 stars (click the same star again to clear them). Notes show under the night in Sessions, on the
+Timeline and under the picture, and the search box finds them. They are kept in `config/notes.yaml` by target
+name and then by night (`YYYY-MM-DD`) or file name, so a rescan or a moved library keeps them; you can edit the
+file by hand too (then press Rescan). Like the rest of `config/`, git ignores it.
+
+## Hours goals
+
+*Set an hours goal* in a target's window (under its numbers) to say how many hours you want on it. Its card on
+the Targets page then shows a bar and how far along you are (*3.2 of 8 h · 40%*), counting every night of the
+target whatever the filters show; the bar turns green once the goal is reached. Goals are kept in
+`config/goals.yaml` by target name (git ignores it); you can edit the file by hand too (then press Rescan).
+
+The goal box offers a suggestion (*Suggested: about 6 h*, with a *Use* button), a rule of thumb and never set
+for you: hours a 50 mm smart scope under a Bortle 4 sky needs for a pleasing picture of that kind of object
+(about 1 h for an open cluster, 2 for a globular or planetary nebula, 3 for an emission nebula or a galaxy, 12 for
+a dark nebula), more or less as the catalog's magnitude over its size says it is fainter or brighter than typical,
+times 50 mm over your lens's size, and up 15% a Bortle step above 4 (5% through a dual-band filter on glowing gas).
+It uses the telescope, site and filter you shot the target with most. Stars, the Solar System and wide fields
+get none.
+
 ## Where the numbers come from
 
 | Shown | Source |
