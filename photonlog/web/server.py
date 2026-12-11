@@ -16,13 +16,17 @@ import os
 import re
 import threading
 import traceback
+from datetime import date, datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+import yaml
+
 from ..library import crops, media, survey
 from . import guard, setup, universe
+from ..core import safewrite
 from ..core.paths import OUTPUT_DIR
 from ..library.build import CACHE_DIR, DATA_PATH, ROOT, build
 
@@ -124,6 +128,42 @@ def _set_goal(key: str, hours) -> dict:
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(DATA_PATH)
     return {"ok": True, "goal_hours": t["goal_hours"]}
+
+
+def _look_up_weather(key: str) -> dict:
+    """Ask Open-Meteo for the hours of a target's nights not looked up yet (core/weather.py), per site, and put each
+    session's weather in data.json, so it shows without a rescan."""
+    from ..core import weather
+    from ..library import build as lib
+
+    data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    if not any(t["key"] == key for t in data["targets"]):
+        raise ValueError(f"No target {key!r}.")
+    rows = [s for s in data["sessions"] if s["target"] == key]
+    loc = (yaml.safe_load(safewrite.read_text(lib.LOCATIONS_PATH)) or {}) if lib.LOCATIONS_PATH.exists() else {}
+    sites, tz = loc.get("sites") or {}, loc.get("timezone") or "UTC"     # positions: data.json leaves them out
+    wanted: dict[str, tuple[float, float, set]] = {}
+    for s in rows:
+        pos = lib.session_position(s, sites)
+        if pos is None:
+            continue
+        start = datetime.fromisoformat(s["start"]).replace(tzinfo=None) if s.get("start") else None
+        end = datetime.fromisoformat(s["end"]).replace(tzinfo=None) if s.get("end") else None
+        w = wanted.setdefault(weather.spot(*pos), (pos[0], pos[1], set()))
+        w[2].update(weather.days_for(start, end, date.fromisoformat(s["date"])))
+    if not wanted:
+        return {"ok": False, "error": "None of these nights has a site or a GPS position to look the weather up for."}
+    missing = 0
+    try:
+        for lat, lon, days in wanted.values():
+            missing += weather.fetch(lat, lon, days, tz)[1]
+    except (OSError, ValueError) as e:
+        return {"ok": False, "error": f"Couldn't get the weather from {weather.SOURCE} ({e})."}
+    lib.add_weather(rows, sites, weather.load())
+    tmp = DATA_PATH.with_suffix(".part")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(DATA_PATH)
+    return {"ok": True, "weather": {s["id"]: s.get("weather") for s in rows}, "missing": missing}
 
 
 def _open_folder(folder: Path) -> dict:
@@ -362,7 +402,8 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in ("/api/wishlist", "/api/catalog", "/api/export", "/api/solve", "/api/crops", "/api/stackset",
                     "/api/post", "/api/redo", "/api/solveall", "/api/post/open", "/api/post/preview", "/api/video", "/api/video/cancel", "/api/video/plan", "/api/video/favourite", "/api/video/delete", "/api/hero",
-                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/notes", "/api/goal"):
+                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/notes", "/api/goal",
+                    "/api/weather"):
             try:
                 body = guard.read_json(self, MAX_BODY)
             except guard.Refused as e:
@@ -390,6 +431,8 @@ class Handler(SimpleHTTPRequestHandler):
                                                str(body.get("item") or ""), body.get("note"), body.get("rating")))
             elif path == "/api/goal":
                 self._locked(lambda: _set_goal(str(body.get("target") or ""), body.get("hours")))
+            elif path == "/api/weather":
+                self._locked(lambda: _look_up_weather(str(body.get("target") or "")))
             elif path == "/api/hero":
                 self._hero(str(body.get("target") or ""), body.get("file") or None)
             elif path == "/api/stackset":

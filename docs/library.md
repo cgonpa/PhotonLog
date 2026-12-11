@@ -42,6 +42,19 @@ times 50 mm over your lens's size, and up 15% a Bortle step above 4 (5% through 
 It uses the telescope, site and filter you shot the target with most. Stars, the Solar System and wide fields
 get none.
 
+## The weather on your nights
+
+*Look up weather* beside a target's Sessions heading asks [Open-Meteo](https://open-meteo.com) (free, no
+account) for those nights' hourly clouds, temperature, humidity, dew point and wind. It sends the site's position
+rounded to 0.1° (about 10 km) and the dates, nothing else, and only when pressed. A night older than a week comes
+from the historical archive (ERA5), a recent one from the forecast service's record of past days; a day not in
+their records yet is asked again next time. The hours are kept in `cache/weather.json`, so each night is asked
+about once and a rescan never goes online.
+
+The **Sky** column shows the mean cloud cover over the session's window and its lowest temperature; a blue drop
+marks a night when the air came within 3 °C (5 °F) of its dew point, when optics fog without a dew heater. Hover
+for the temperature range, humidity, dew point and wind. °F and mph where the browser's language is US English.
+
 ## Where the numbers come from
 
 | Shown | Source |

@@ -1244,3 +1244,10 @@ details[open] .su-more::before { content: "▾ "; }
 .goal-suggest b { color: var(--star); font-weight: 600; }
 .goal-suggest small { display: block; font-size: 0.72rem; margin-top: 0.15rem; }
 .goal-suggest .ghost-btn { flex: none; min-height: 32px; padding: 0.4rem 0.7rem; }
+
+/* ---------- the weather on your nights ---------- */
+.sessions-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.sessions-head .section-label { margin-bottom: 0.6rem; }
+.wx-btn { min-height: 30px; padding: 0.35rem 0.75rem; margin-bottom: 0.6rem; }
+.wx-ico { width: 0.9rem; height: 0.9rem; vertical-align: -0.15rem; margin-right: 0.3rem; color: var(--fog); }
+.wx-dew { width: 0.8rem; height: 0.8rem; vertical-align: -0.1rem; fill: #7fb0d4; }
