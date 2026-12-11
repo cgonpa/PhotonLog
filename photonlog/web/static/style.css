@@ -1251,3 +1251,15 @@ details[open] .su-more::before { content: "▾ "; }
 .wx-btn { min-height: 30px; padding: 0.35rem 0.75rem; margin-bottom: 0.6rem; }
 .wx-ico { width: 0.9rem; height: 0.9rem; vertical-align: -0.15rem; margin-right: 0.3rem; color: var(--fog); }
 .wx-dew { width: 0.8rem; height: 0.8rem; vertical-align: -0.1rem; fill: #7fb0d4; }
+
+/* ---------- AstroBin acquisition CSV ---------- */
+.ab-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(8, 10, 11, 0.6); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.ab-ed { background: var(--deep); border: 1px solid var(--line); border-radius: var(--r-lg); width: min(620px, 100%); padding: 1.3rem 1.4rem; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+.ab-ed h3 { font-family: var(--font-display); font-weight: 400; font-size: 1.25rem; margin: 0 0 0.6rem; }
+.ab-ed h3 small { display: block; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fog); margin-top: 0.25rem; word-break: break-all; }
+.ab-sum { color: var(--star); font-size: 0.85rem; margin: 0 0 0.6rem; }
+.ab-ed textarea { width: 100%; box-sizing: border-box; background: var(--night); color: var(--star); border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.7rem; font-family: var(--font-mono); font-size: 0.78rem; line-height: 1.5; resize: vertical; white-space: pre; }
+.ab-hint { color: var(--fog); font-size: 0.78rem; line-height: 1.45; margin: 0.6rem 0 0.9rem; }
+.ab-hint code { font-size: 0.74rem; }
+.ab-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.ghost-btn.ab-copy { border-color: var(--warm); color: var(--warm); }
