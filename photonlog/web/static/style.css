@@ -332,7 +332,7 @@ h1.page-title { font-family: var(--font-display); font-weight: 400; font-size: 2
   position: fixed; inset: 0; z-index: 50; background: rgba(8, 10, 11, 0.72); backdrop-filter: blur(6px);
   display: flex; align-items: flex-start; justify-content: center; padding: 3vh 1rem; overflow-y: auto;
 }
-.modal { background: var(--deep); border: 1px solid var(--line); border-radius: var(--r-lg); width: min(880px, 100%); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+.modal { background: var(--deep); border: 1px solid var(--line); border-radius: var(--r-lg); width: min(1080px, 100%); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
 .modal-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; padding: 1.6rem 1.6rem 1.3rem; border-bottom: 1px solid var(--dust); }
 .modal-back {
   display: inline-flex; align-items: center; gap: 0.35rem; margin: 0 0 0.6rem -0.2rem; padding: 0.25rem 0.55rem 0.25rem 0.3rem;
@@ -445,9 +445,12 @@ h1.page-title { font-family: var(--font-display); font-weight: 400; font-size: 2
 .table-wrap { overflow-x: auto; margin-bottom: 2rem; }
 .sessions td.muted { color: var(--fog); }
 .sessions { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-.sessions th { font-family: var(--font-mono); font-weight: 400; font-size: 0.56rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fog); text-align: left; padding: 0 0.7rem 0.55rem; white-space: nowrap; }
-.sessions td { padding: 0.6rem 0.7rem; border-top: 1px solid var(--line-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sessions th { font-family: var(--font-mono); font-weight: 400; font-size: 0.56rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fog); text-align: left; padding: 0 0.55rem 0.55rem; white-space: nowrap; }
+.sessions td { padding: 0.6rem 0.55rem; border-top: 1px solid var(--line-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sessions td.r, .sessions th.r { text-align: right; }
+.moon-ico { width: 0.85rem; height: 0.85rem; vertical-align: -0.12rem; margin-right: 0.35rem; }
+.moon-ico .moon-dark { fill: none; stroke: var(--fog); stroke-width: 1; }
+.moon-ico .moon-lit { fill: #e8e4d8; }
 .sessions td.hl { color: var(--warm); font-family: var(--font-display); font-weight: 600; }
 .sessions td .muted { color: var(--fog); }
 .footnote { font-size: 0.72rem; color: var(--fog); margin: 0.6rem 0 0; }

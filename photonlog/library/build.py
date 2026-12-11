@@ -335,6 +335,22 @@ def _subtitle(sessions: list[dict], sites: dict) -> str:
     return " · ".join(parts)
 
 
+def _add_moon(sessions: list[dict], targets: dict[str, dict], sites: dict, log) -> None:
+    """Each session's Moon (core/moon.py): lit fraction, distance from the target, time above the horizon."""
+    from ..core import moon
+
+    tz = "UTC"
+    if LOCATIONS_PATH.exists():
+        tz = (yaml.safe_load(safewrite.read_text(LOCATIONS_PATH)) or {}).get("timezone") or tz
+    try:
+        found = moon.for_sessions([moon.ask_for(s, targets.get(s["target"], {}), sites) for s in sessions], tz)
+    except Exception as e:  # noqa: BLE001 - the Moon is a nicety: a scan never fails over it
+        log(f"Moon not worked out ({e})")
+        found = [None] * len(sessions)
+    for s, m in zip(sessions, found):
+        s["moon"] = m
+
+
 def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     t0 = time.perf_counter()
     cfg = load_config(config_path)
@@ -403,6 +419,8 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
                         "stacksets": sets_by_target[key],
                         # the ★ picked one (config/heroes.yaml), else the newest processed image
                         "hero": heroes.hero_json(versions, heroes.chosen(picked_heroes, info))})
+
+    _add_moon(sessions, {t["key"]: t for t in targets}, sites, log)
 
     # targets cut out of plate-solved frames (config/crops.yaml): no sessions of their own
     from .crops import crop_targets
