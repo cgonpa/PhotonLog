@@ -1195,3 +1195,29 @@ details[open] .su-more::before { content: "▾ "; }
 .su-foot { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; padding: 1rem 1.6rem 1.3rem; border-top: 1px solid var(--dust); }
 .su-err { flex: 1; font-size: 0.8rem; color: #e0b070; }
 @media (max-width: 620px) { .su-site { grid-template-columns: 1fr 1fr; } .su-where { text-align: left; } }
+
+/* ---------- your notes and ratings ---------- */
+.own-stars { color: var(--warm); font-size: 0.72rem; letter-spacing: 0.08em; white-space: nowrap; }
+.own-stars .off { color: var(--fog); opacity: 0.35; }
+.own-note { color: var(--star); font-style: italic; white-space: pre-line; }
+.note-btn { background: none; border: 0; padding: 0 0.2rem; margin-left: 0.3rem; color: var(--fog); cursor: pointer; vertical-align: -0.15rem; opacity: 0.55; }
+.note-btn svg { width: 13px; height: 13px; display: block; }
+.note-btn:hover, .note-btn:focus-visible, .note-btn.has { opacity: 1; color: var(--warm); }
+.sessions tr.note-row td { border-top: 0; padding-top: 0; white-space: normal; }
+.sessions tr.note-row .own-note { margin: 0 0 0.2rem; font-size: 0.8rem; max-width: 60rem; }
+.version-note { margin-top: 0.35rem; font-size: 0.74rem; line-height: 1.35; }
+.version-note .own-note { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; margin-top: 0.15rem; }
+.tl-note { font-size: 0.76rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 0.1rem; }
+.note-backdrop { position: fixed; inset: 0; z-index: 80; background: rgba(8, 10, 11, 0.6); display: flex; align-items: center; justify-content: center; padding: 1rem; }
+.note-ed { background: var(--deep); border: 1px solid var(--line); border-radius: var(--r-lg); width: min(480px, 100%); padding: 1.3rem 1.4rem; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); }
+.note-ed h3 { font-family: var(--font-display); font-weight: 400; font-size: 1.25rem; margin: 0 0 0.8rem; }
+.note-ed h3 small { display: block; font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fog); margin-top: 0.25rem; word-break: break-all; }
+.note-rate { display: flex; gap: 0.15rem; margin-bottom: 0.7rem; }
+.note-rate button { background: none; border: 0; font-size: 1.6rem; line-height: 1; padding: 0 0.1rem; color: var(--fog); opacity: 0.4; cursor: pointer; }
+.note-rate button.on { color: var(--warm); opacity: 1; }
+.note-rate button:hover, .note-rate button:focus-visible { opacity: 1; }
+.note-ed textarea { width: 100%; box-sizing: border-box; background: var(--night); color: var(--star); border: 1px solid var(--line); border-radius: 8px; padding: 0.6rem 0.7rem; font: inherit; font-size: 0.9rem; resize: vertical; }
+.note-ed textarea:focus { outline: none; border-color: var(--warm); }
+.note-msg { color: var(--fog); font-size: 0.74rem; margin: 0.5rem 0 0.9rem; }
+.note-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
+.ghost-btn.primary { border-color: var(--warm); color: var(--warm); }

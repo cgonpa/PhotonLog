@@ -381,6 +381,8 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
         sets_by_target[s.target].append(s.json())
     confirmed = lineage.load()
     picked_heroes = heroes.load()
+    from . import notes as notes_mod
+    own_notes = notes_mod.load()
     also =lineage.duplicates([p.path for p in finals],
                               prefer=lambda q: (load_solution(q) is None, q.stat().st_mtime))
     copies = {x for xs in also.values() for x in xs}
@@ -396,8 +398,14 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
         for row, n in zip(rows, nights[key]):
             row["stacks"] = _stack_use(stacks_by_target[key], n.night)
             row["subs"] = _sub_marks(n, stacks_by_target[key])
+        night_notes = notes_mod.for_target(own_notes, "nights", info)
+        for row in rows:
+            row.update(night_notes.get(row["date"]) or {})
         sessions.extend(rows)
         versions = versions_for(info, nights[key], finals_by_target[key], media, stacks_by_target[key], confirmed, also)
+        image_notes = notes_mod.for_target(own_notes, "images", info)
+        for v in versions:
+            v.update(image_notes.get(v["file"]) or {})
         targets.append({**info, **sky_position(info, nights[key]), "versions": versions,
                         "stacks": [st.json() for st in stacks_by_target[key]],
                         "stacksets": sets_by_target[key],
