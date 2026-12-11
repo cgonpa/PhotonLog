@@ -448,6 +448,9 @@ h1.page-title { font-family: var(--font-display); font-weight: 400; font-size: 2
 .sessions th { font-family: var(--font-mono); font-weight: 400; font-size: 0.56rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fog); text-align: left; padding: 0 0.7rem 0.55rem; white-space: nowrap; }
 .sessions td { padding: 0.6rem 0.7rem; border-top: 1px solid var(--line-soft); white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sessions td.r, .sessions th.r { text-align: right; }
+.moon-ico { width: 0.85rem; height: 0.85rem; vertical-align: -0.12rem; margin-right: 0.35rem; }
+.moon-ico .moon-dark { fill: none; stroke: var(--fog); stroke-width: 1; }
+.moon-ico .moon-lit { fill: #e8e4d8; }
 .sessions td.hl { color: var(--warm); font-family: var(--font-display); font-weight: 600; }
 .sessions td .muted { color: var(--fog); }
 .footnote { font-size: 0.72rem; color: var(--fog); margin: 0.6rem 0 0; }
