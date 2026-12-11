@@ -1341,3 +1341,8 @@ details[open] .su-more::before { content: "▾ "; }
 .cal-table input { width: 4.5rem; background: #111918; border: 1px solid var(--line); border-radius: 6px; color: var(--star); padding: 0.2rem 0.35rem; font: inherit; font-size: 0.8rem; }
 .cal-table input.saved { border-color: #72968a; }
 @media (max-width: 700px) { .cat-hero-btns { right: 1rem; bottom: auto; top: 1rem; } }
+.cal-block.cat-fold, .equip-fold { margin-top: 1rem; }
+.cal-top { justify-content: flex-end; }
+.equip-fold .equip-list { margin: 0; }
+.cat-fold > summary > span:first-child { flex: 1; }
+.cat-fold > summary small { margin-left: 0; }

@@ -763,9 +763,9 @@
           <span class="muted stackset-msg">A folder of links to those subs, to point Stacking Wizard at. No copies.</span></div>` : ""}
         ${t.stacksets?.length ? `<div class="stacksets">${t.stacksets.map(stackSetRow).join("")}</div>` : ""}</div>`;
     const calHtml = calibrationHtml(t, ss);
-    const equipHtml = `<h3 class="section-label dim">Equipment used</h3>
+    const equipHtml = `<details class="cat-fold equip-fold" open><summary><span>Equipment used</span></summary><div class="cat-fold-body">
         <div class="equip-list">${[...equip.entries()].sort((x, y) => (x[1].kind > y[1].kind ? 1 : x[1].kind < y[1].kind ? -1 : y[1].sec - x[1].sec)).map(([name, e]) =>
-          `<div class="equip-row"><span class="equip-name">${esc(name)}${e.frames ? `<small>${int(e.frames)} frames</small>` : ""}</span><span class="equip-hours">${dur(e.sec)}</span></div>`).join("")}</div>`;
+          `<div class="equip-row"><span class="equip-name">${esc(name)}${e.frames ? `<small>${int(e.frames)} frames</small>` : ""}</span><span class="equip-hours">${dur(e.sec)}</span></div>`).join("")}</div></div></details>`;
     const layoutBtn = `<button type="button" class="ghost-btn layout-btn" data-win-layout title="${catalog ? "Back to the classic layout" : "A catalog-style layout: the object's facts, night by night, and the capture details folded away"}">${catalog ? "Classic view" : "Catalog view"}</button>`;
     const heroHtml = (share) => t.hero ? `<div class="modal-hero">
         <img class="modal-hero-bg" src="${t.hero.card}" alt="" aria-hidden="true">
@@ -800,8 +800,8 @@
         ${inFrame}
         ${stacksHtml}
         ${sessionsHtml}
-        ${equipHtml}
         ${calHtml}
+        ${equipHtml}
       </div>`;
 
     /** The catalog layout (David's concept A): pills, the picture, the object's facts, night by night, and the
@@ -860,7 +860,7 @@
         ${t.fact ? section("About this object", `<p class="cat-about">${esc(t.fact)}</p>`) : ""}
         ${facts ? section("Catalog facts", `<div class="cat-facts">${facts}</div>`) : ""}
         ${ss.length ? section("Night by night", `<div class="cat-nights">${ss.map(nightTile).join("")}</div>`) : ""}
-        ${fold("Capture details", "Sessions, location, equipment and conditions", `${sessionsHtml}<div class="cat-equip">${tiles}</div>${calHtml}`, true)}
+        ${fold("Capture details", "Sessions, location, equipment and conditions", `${sessionsHtml}${calHtml}<div class="cat-equip">${tiles}</div>`, true)}
         ${t.crop ? (lbItems.length ? fold("The crop and its frame", `${lbItems.length} picture${lbItems.length === 1 ? "" : "s"}`, `<div class="version-sections">${versionsHtml}</div>`) : "")
           : finals ? fold("Version comparison", `${finals} processed picture${finals === 1 ? "" : "s"} · click one to compare`, `<div class="version-sections">${versionSections(lbItems, true)}</div>`) : ""}
         ${survey ? fold("Next to other telescopes", "the same field, star for star", survey) : ""}
@@ -1201,15 +1201,14 @@ ${p.terms}`;            // what a card or a post would have to carry
     };
     const editRow = (s) => `<tr data-cal-night="${s.date}"><td>${fmtDay(s.date)}</td>${CAL_KINDS.map(([k, label]) => `<td><input type="number" min="0" max="10000" step="1" inputmode="numeric"
         data-cal-kind="${k}" value="${s.calibration?.own?.[k] || ""}" placeholder="0" aria-label="${label} you shot on ${fmtDay(s.date)}"></td>`).join("")}</tr>`;
-    return `<div class="cal-block">
-      <div class="cal-top"><h3 class="section-label dim">Calibration <small>${auto ? "the scope's own master frames, best match per night" : "frames you shot"}</small></h3>
-        <button type="button" class="ghost-btn" data-cal-edit aria-expanded="${own}">${own ? "Edit your frames" : "Add frames you shot"}</button></div>
+    return `<details class="cat-fold cal-block"${own ? " open" : ""}><summary><span>Calibration</span><small>${auto ? "the scope's own master frames, best match per night" : "frames you shot"}</small></summary>
+      <div class="cat-fold-body"><div class="cal-top"><button type="button" class="ghost-btn" data-cal-edit aria-expanded="${own}">${own ? "Edit your frames" : "Add frames you shot"}</button></div>
       ${auto || own ? `<ul class="cal-lines">${ss.map(line).join("")}</ul>` : ""}
       <div class="cal-edit"${own ? "" : " hidden"}><div class="table-wrap"><table class="sessions cal-table">
         <thead><tr><th>Night</th>${CAL_KINDS.map(([, l]) => `<th>${l}</th>`).join("")}</tr></thead><tbody>${ss.map(editRow).join("")}</tbody></table></div>
         <p class="footnote">For calibration frames you shoot yourself (a Seestar, Siril, a camera). A Dwarf takes its own darks; leave these empty for it. Kept in config/calibration.yaml.</p></div>
       ${auto ? `<p class="footnote">≈ The Dwarf doesn't record which master dark it used, so this is the one that fits the night's exposure, gain and sensor temperature. Hover a line for all of them.</p>` : ""}
-    </div>`;
+    </div></details>`;
   }
 
   let calChain = Promise.resolve();
