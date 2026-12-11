@@ -110,7 +110,7 @@ def for_sessions(asks: list[Ask], tz_name: str) -> list[dict | None]:
             s, e = windows[i]
             minutes = max(0.0, (e - s).total_seconds() / 60)
             row["window_minutes"] = round(minutes)
-            row["up_minutes"] = round(minutes * float(np.mean(alt[i] > 0))) if minutes else None
+            row["up_minutes"] = round(minutes * float(np.mean(alt[i] > 0))) if minutes else (None if alt[i, mid] > 0 else 0)
             row["alt"] = round(float(alt[i, mid]))
         out.append(row)
     return out
