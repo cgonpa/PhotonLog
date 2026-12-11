@@ -1188,8 +1188,18 @@ ${p.terms}`;            // what a card or a post would have to carry
       caption: `<b>${esc(it.title)}</b> · ${esc(it.kind)} · ${fmtDayYear(it.date)}<br>${esc(it.file)}`,
       overlay: it.frame ? frameSvg(it.frame, "none") : "",
       cards: it.v ? () => openPost(t, it.v) : null,
+      keep: it.v?.kind === "final" ? (turns) => keepTurn(t, it.v, turns) : null,
       compare: compare && comparable(it) ? () => compareVersions(t, it) : null,
     })), i);
+  }
+
+  /** The viewer's Keep button: turn the processed picture's file for good (library/rotate.py), then show it again. */
+  async function keepTurn(t, v, turns) {
+    await api("api/rotate", { target: t.key, file: v.file, turns });
+    await load();
+    if (modalTarget) openTarget(modalTarget.key);
+    const fresh = T[t.key];
+    if (fresh) openLightbox(fresh, Math.max(0, lightboxItems(fresh).findIndex((x) => x.v?.file === v.file)));
   }
 
   /** Two images of the target as a slider (S in the viewer), each side chosen from all the plate-solved ones: the

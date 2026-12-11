@@ -19,7 +19,8 @@ into `cache/phone/`, about half the bytes), the cards rendered for it (not the 3
 
 - **Always what the PC has now**: built on the fly from the library (rebuilt at most every 20 s), with the cards,
   the videos (they can be skipped through) and the Solar System view. The page says *live from the PC*. Look-only,
-  but for *Make on the PC* (cards or a video rendered here) and *Delete* on a card or video.
+  but for *Make on the PC* (cards or a video rendered here), *Delete* on a card or video, and *Keep turn* on a
+  processed picture.
   *Make on the PC → Video* has the PC's tours and stories (HR diagram, time machine, asteroid, stacking, 3D orbit;
   the 3D ones need `<image>_starless.jpg`), and after the 3D fly-in a *Then* choice: end on the name or go on into
   the 3D orbit. *Asteroid* is greyed out, with why, until Explore → Asteroids on the PC finds one in the subs.
@@ -101,7 +102,10 @@ The code is `photonlog/web/share.py`, serving what `photonlog/web/phone.py` (`co
   `photonlog/web/phone_solve.py` into `cache/phone/solve/`, again only when the solve, the distances, the
   asteroids or `config/crops.yaml` changed.
 - **The viewer**: tap a picture or a card for the whole screen; double tap for 3×, swipe or tap the sides for the
-  next. Nothing can be changed there but for Delete (below). A video full screen has its facts under its name, as
+  next. Nothing can be changed there but for Delete and Keep turn (below). On a processed version (live only),
+  *Turn ↻* under the caption turns the picture a quarter turn clockwise; *Keep turn* then saves the turn on the PC, as
+  the PC viewer's Keep turn does (the file, its starless and stars-only copies and its plate solve; see
+  [library.md](library.md)), and the page loads again with it turned. A video full screen has its facts under its name, as
   the PC's player shows them: size, fps, length, bitrate (on a 1080 video, ✓ IG up to Instagram's 25 Mbps), MB, speed, encoder and
   when it was made.
 - **Delete** (a card or video full screen, under its caption): asks first, then moves it to the PC's Recycle Bin,

@@ -397,10 +397,11 @@
   }
 
   // ---------- the viewer ----------
-  let gallery = [], at = 0;
+  let gallery = [], at = 0, turns = 0;
   function openViewer(items, i, slider) {
     gallery = items;
     at = i;
+    turns = 0;
     $("#viewer").hidden = false;
     history.pushState({ viewer: true }, "");     // the phone's Back closes the picture, not the target
     if (slider && items.sky && items.length > 1) openSlider(i || 1);
@@ -545,6 +546,8 @@
   }
   $("#vwCap").addEventListener("click", (e) => {
     if (e.target.closest("[data-del]")) { deleteShown(); return; }
+    if (e.target.closest("[data-turn]")) { turns = (turns + 1) % 4; showViewer(); return; }
+    if (e.target.closest("[data-keep]")) { keepTurn(); return; }
     const mode = e.target.closest("[data-mode]");
     if (mode) {                                  // the slider and back, with the picture shown
       if (mode.dataset.mode === "slider") openSlider(at || 1);
@@ -616,13 +619,43 @@ It goes to the ${D.trash || "Recycle Bin"} on the PC, where it can be restored.`
     const it = gallery[at];
     $("#vwScroll").classList.remove("zoom");
     $("#vwImg").src = it.src;
-    $("#vwCap").innerHTML = `${esc(it.caption)}${gallery.length > 1 ? ` · ${at + 1} of ${gallery.length}` : ""}${delHtml(it.del)}${gallery.sky && gallery.length > 1
+    turnImg();
+    $("#vwCap").innerHTML = `${esc(it.caption)}${gallery.length > 1 ? ` · ${at + 1} of ${gallery.length}` : ""}${delHtml(it.del)}${turnHtml(it.turn)}${gallery.sky && gallery.length > 1
       ? `<div><button type="button" class="vw-mode" data-mode="slider">Slider</button></div>` : ""}`;
   }
   function step(d) {
     if (gallery.length < 2) return;
     at = (at + d + gallery.length) % gallery.length;
     showViewer();
+  }
+
+  // ---------- Turn and Keep turn (live only) ----------
+  // Turn shows the picture a quarter turn clockwise (on the phone only); Keep turn saves it to the processed
+  // picture's file on the PC, so its cards and videos are made turned too (web/share.py _rotate, library/rotate.py).
+  const turnHtml = (x) => (x ? `<div class="vw-turn"><button type="button" class="vw-mode" data-turn>Turn ↻</button>${turns
+    ? ` <button type="button" class="vw-mode vw-keep" data-keep>Keep turn</button>` : ""}<span class="vw-msg" id="vwTurnMsg"></span></div>` : "");
+  function turnImg() {
+    const img = $("#vwImg"), box = $("#vwScroll"), odd = turns % 2 === 1;
+    img.style.transform = turns ? `rotate(${turns * 90}deg)` : "";
+    img.style.maxWidth = odd ? `${box.clientHeight}px` : "";
+    img.style.maxHeight = odd ? `${box.clientWidth}px` : "";
+  }
+  async function keepTurn() {
+    const x = gallery[at]?.turn;
+    if (!x || !turns) return;
+    const msg = (s) => { const el = $("#vwTurnMsg"); if (el) el.textContent = s; };
+    document.querySelectorAll("[data-turn],[data-keep]").forEach((b) => { b.disabled = true; });
+    msg("Saving on the PC…");
+    const j = await fetch("api/rotate", { method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ target: x.t.key, file: x.v.file, turns }) })
+      .then((r) => r.json()).catch(() => ({ ok: false, error: "The PC can't be reached." }));
+    if (!j.ok) {
+      msg(j.error || "Not saved.");
+      document.querySelectorAll("[data-turn],[data-keep]").forEach((b) => { b.disabled = false; });
+      return;
+    }
+    msg("Saved. Loading the turned picture…");
+    location.reload();                           // the copy is made again on the PC, with the turned picture
   }
   $("#vwClose").addEventListener("click", closeViewer);
   window.addEventListener("popstate", (e) => { if (!e.state?.viewer) hideViewer(); });
@@ -635,6 +668,7 @@ It goes to the ${D.trash || "Recycle Bin"} on the PC, where it can be restored.`
       const fx = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), fy = Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
       box.classList.toggle("zoom");
       lastTap = 0;
+      if (turns) { box.classList.remove("zoom"); return; }   // a turned picture is only looked at whole
       if (box.classList.contains("zoom")) {
         const z = $("#vwImg").getBoundingClientRect(), b = box.getBoundingClientRect();
         box.scrollLeft = fx * z.width - (e.clientX - b.left);
@@ -703,7 +737,8 @@ It goes to the ${D.trash || "Recycle Bin"} on the PC, where it can be restored.`
       return;
     }
     if (e.target.closest("[data-view]")) {       // full screen: every version, swiping from the one shown
-      const items = t.versions.map((v) => ({ src: v.large, caption: `${t.name} · ${v.detail} · ${day(v.date)}` }));
+      const items = t.versions.map((v) => ({ src: v.large, caption: `${t.name} · ${v.detail} · ${day(v.date)}`,
+        turn: D.live && v.kind === "final" ? { t, v } : null }));
       items[sel].src = $("#pic").dataset.large;
       openViewer(items, sel);
       return;

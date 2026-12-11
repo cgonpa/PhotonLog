@@ -43,3 +43,4 @@ docs/img/stackingwizard/
 *.lnk
 # the Glass cards' example pictures (Glass stays yours: card_designs in your config/library.yaml)
 docs/examples/*glass*
+data/unrotated/

@@ -17,6 +17,8 @@
 .lb-btn:hover { border-color: var(--warm, #c47b74); color: var(--warm, #c47b74); }
 .lb-btn svg { width: 20px; height: 20px; }
 .lb-btn[hidden] { display: none; }
+.lb-keep { width: auto; padding: 0 1.1rem; font: inherit; font-size: 0.85rem; color: var(--star, #e8e4dc); border-color: var(--warm, #c47b74); }
+.lb-keep:disabled { cursor: wait; opacity: 0.7; }
 .lb-tools { position: absolute; top: 1rem; right: 1rem; z-index: 2; display: flex; gap: 0.6rem; }
 .lb-nav { position: absolute; top: 50%; transform: translateY(-50%); }
 .lb-prev { left: 1rem; }
@@ -29,7 +31,7 @@
 /* side by side (Lightbox.compare): a pane per picture, each with its caption, all zoomed and moved together */
 .lb-panes { display: none; }
 .lightbox.compare .lb-panes { display: grid; flex: none; }
-.lightbox.compare :is(.lb-stage, .lb-caption, .lb-nav, .lb-open, .lb-cards, .lb-rotate) { display: none; }
+.lightbox.compare :is(.lb-stage, .lb-caption, .lb-nav, .lb-open, .lb-cards, .lb-rotate, .lb-keep) { display: none; }
 .lb-pane { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .lb-pview { position: relative; flex: none; min-height: 0; overflow: hidden; line-height: 0; cursor: zoom-in; touch-action: none; user-select: none; }
 .lb-panes.zoomed .lb-pview { cursor: grab; }

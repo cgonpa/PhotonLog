@@ -5,8 +5,9 @@ The library as phone.collect gathers it, built on the fly and rebuilt at most ev
 always what the PC has now and nothing is copied. Look-only, with one exception: a server of its own on
 its own port (8770 unless `share_port` in config/library.yaml says otherwise) that answers GET for the copy's files
 and, live only, the Universe view (its page marked look-only, the library's data and pictures); the one thing the
-phone may ask is to render an image's cards or video on this PC, as last set up in the page (api/render), or to
-move one of them to the PC's Recycle Bin or Trash (api/delete). The
+phone may ask is to render an image's cards or video on this PC, as last set up in the page (api/render), to
+move one of them to the PC's Recycle Bin or Trash (api/delete), or to turn a processed picture for good (api/rotate,
+as the PC viewer's Keep turn). The
 PhotonLog page and its API stay on 127.0.0.1. It needs PhotonLog running: there is no offline copy.
 
 Only a phone that has the share's key gets in (CWE-306): the QR code and the address the PC shows carry it
@@ -279,6 +280,21 @@ def _delete(c: dict, body: dict) -> dict:
     return {"ok": True, "deleted": len(names)}
 
 
+def _rotate(c: dict, body: dict) -> dict:
+    """Keep turn on the phone: the same as the PC viewer's (web/server.py _rotate), for an image of the copy.
+    The copy is made again at once, so the phone's next load shows it turned."""
+    from . import server
+    key, file = str(body.get("target") or ""), str(body.get("file") or "")
+    _image(c, key, file)
+    if not server._build_lock.acquire(blocking=False):
+        raise ValueError("The PC is scanning; try again when it's done.")
+    try:
+        return server._rotate(key, file, int(body.get("turns") or 0))
+    finally:
+        server._build_lock.release()
+        _copy["at"] = 0.0
+
+
 def _name(key: str) -> str:
     t = next((t for t in ((_copy["c"] or {}).get("library") or {}).get("targets", []) if t["key"] == key), None)
     return t["name"] if t else key
@@ -379,7 +395,7 @@ class ShareHandler(BaseHTTPRequestHandler):
             self.close_connection = True
             return
         path = urlsplit(self.path).path
-        if path not in ("/api/render", "/api/render/cancel", "/api/delete"):
+        if path not in ("/api/render", "/api/render/cancel", "/api/delete", "/api/rotate"):
             self._body(404, b"Not here.", "text/plain; charset=utf-8", False)
             return
         try:
@@ -391,7 +407,7 @@ class ShareHandler(BaseHTTPRequestHandler):
             return
         try:
             out = (_render(copy(), body) if path == "/api/render" else _delete(_copy["c"] or copy(), body) if path == "/api/delete"
-                   else _cancel(body))
+                   else _rotate(_copy["c"] or copy(), body) if path == "/api/rotate" else _cancel(body))
         except Exception as e:  # noqa: BLE001 - said on the phone (a render already running, not solved, ...)
             out = {"ok": False, "error": str(e)}
         self._body(200, json.dumps(out).encode(), "application/json", False)

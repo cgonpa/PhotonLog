@@ -48,6 +48,14 @@ window says so and offers *Make the same set…* (see *The same set again* in `d
 PhotonLog makes it the first time you ask, as the photo minus the starless copy (`starsonly_photo` in
 `photonlog/library/starlight.py`, kept in `cache/starcolour/`). Neither copy shows up as a version of its own.
 
+**Turning a picture.** In the viewer, R (or the turn button) turns the picture a quarter turn clockwise, Shift+R the
+other way; that only changes the view. On a processed version a **Keep turn** button then shows up: it turns the
+file itself (its pixels, not just an EXIF flag, so the cards, the videos and the star tools all use it turned), and
+the `<image>_starless` and `<image>_starsonly` copies beside it with it. The plate solve is turned along with it, so
+nothing is solved again, and the page scans again to remake the previews. The untouched file is kept in
+`data/unrotated/` before the first turn; every later turn starts from it (a JPEG is re-saved once, with its own
+quality tables), and turning it back upright puts the original back as it was (`photonlog/library/rotate.py`).
+
 **Comparing two images.** Open any processed version, onboard stack or photo in the viewer and press S (or the button
 left of fullscreen): it becomes a **slider**. A chooser on each side, at the top, picks any image of the target
 (*Processed*, *Onboard stacks*, *Photos*; the arrows between them swap the sides), so a Seestar stack can go against a

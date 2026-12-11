@@ -3,7 +3,9 @@
    instead of in a new browser tab.
 
    Lightbox.open(items, i) shows items[i] and steps through the others with ← →. An item is
-     { src, full?, alt?, caption? (HTML), overlay? (HTML drawn over the image), cards? (a function: the Cards button) }
+     { src, full?, alt?, caption? (HTML), overlay? (HTML drawn over the image), cards? (a function: the Cards button),
+       keep? (a function of the quarter turns: once the picture is turned, a Keep button saves the turn to the file;
+       it returns a promise, and the page reopens the viewer with the turned picture when it is done) }
    src is the copy shown first; zooming in swaps it for every pixel of `full`, loaded once per item shown.
    rot is quarter turns clockwise; it stays while stepping so the items compare the same way up.
    z is the zoom over the fitted size and (x, y) where the image's centre sits from the stage's, in CSS px.
@@ -56,6 +58,7 @@
           ${SVG(`<rect x="3.5" y="5.5" width="10" height="12" rx="1.5"/><path d="M7 2.5h8a1.5 1.5 0 0 1 1.5 1.5v10"/>`)}</button>
         <button class="lb-btn lb-rotate" type="button" aria-label="Rotate 90° clockwise" title="Rotate (R, Shift+R the other way)">
           ${SVG(`<path d="M16 10a6 6 0 1 1-2-4.5M16 3v3.5h-3.5"/>`)}</button>
+        <button class="lb-btn lb-keep" type="button" hidden title="Save this turn to the picture file, so the cards and videos use it too">Keep turn</button>
         <button class="lb-btn lb-full" type="button" aria-label="Fullscreen" title="Fullscreen (F)">
           ${SVG(`<path d="M3.5 7.5v-4h4M12.5 3.5h4v4M16.5 12.5v4h-4M7.5 16.5h-4v-4"/>`)}</button>
         <button class="lb-btn lb-close" type="button" aria-label="Close" title="Close (Esc)">${SVG(`<path d="M5 5l10 10M15 5L5 15"/>`)}</button>
@@ -66,7 +69,7 @@
       <div class="lb-caption"></div>
       <button class="lb-btn lb-nav lb-next" type="button" aria-label="Next">${SVG(`<path d="M7.5 4l6 6-6 6"/>`)}</button>`;
     document.body.append(root);
-    for (const k of ["zoom", "pick", "hold", "mode", "open", "cards", "rotate", "full", "close", "prev", "next", "stage", "rot", "img",
+    for (const k of ["zoom", "pick", "hold", "mode", "open", "cards", "rotate", "keep", "full", "close", "prev", "next", "stage", "rot", "img",
       "overlay", "panes", "caption"]) {
       el[k] = root.querySelector(`.lb-${k}`);
     }
@@ -168,7 +171,27 @@
     if (cmp) { const f = refFit(); if (f) { cmp.x += dx / f.fdw; cmp.y += dy / f.fdh; applyCompare(); } return; }
     lb.x += dx; lb.y += dy; apply();
   }
-  function rotate(d) { lb.rot = (lb.rot + d + 4) % 4; layout(); }
+  function rotate(d) { lb.rot = (lb.rot + d + 4) % 4; showKeep(); layout(); }
+  /** The Keep button, while the picture is turned and the page can save the turn. */
+  function showKeep() {
+    const it = lb.items[lb.i];
+    el.keep.hidden = !it?.keep || lb.rot === 0;
+    el.keep.disabled = false;
+    el.keep.textContent = "Keep turn";
+  }
+  async function keep() {
+    const it = lb.items[lb.i];
+    if (!it?.keep || lb.rot === 0 || el.keep.disabled) return;
+    el.keep.disabled = true;
+    el.keep.textContent = "Saving…";
+    try {
+      await it.keep(lb.rot);
+    } catch (err) {
+      el.keep.disabled = false;
+      el.keep.textContent = "Keep turn";
+      el.caption.insertAdjacentHTML("beforeend", `<br>Could not save the turn: ${String(err.message || err).replace(/[<&]/g, (c) => (c === "<" ? "&lt;" : "&amp;"))}`);
+    }
+  }
   function toggleFullscreen() {
     if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     else root.requestFullscreen().catch(() => {});
@@ -216,6 +239,7 @@
     el.prev.hidden = lb.i === 0;
     el.next.hidden = lb.i === lb.items.length - 1;
     el.cards.hidden = !it.cards;
+    showKeep();
     el.open.href = it.full || it.src;
     root.classList.toggle("can-compare", !!it.compare);
     if (it.compare) setModeButton(false, "Compare with another version (S)");
@@ -647,6 +671,7 @@
     el.prev.addEventListener("click", () => go(lb.i - 1));
     el.next.addEventListener("click", () => go(lb.i + 1));
     el.rotate.addEventListener("click", (e) => rotate(e.shiftKey ? -1 : 1));
+    el.keep.addEventListener("click", keep);
     el.cards.addEventListener("click", () => { const it = lb.items[lb.i]; if (it.cards) { close(); it.cards(); } });
     if (document.fullscreenEnabled) el.full.addEventListener("click", toggleFullscreen);
     else el.full.hidden = true;

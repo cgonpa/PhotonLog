@@ -112,6 +112,8 @@ details.more .facts { margin-bottom: 0.5rem; }
 .vw-del { margin-top: 0.7rem; padding: 0.35rem 1rem; border: 1px solid #6b3a36; border-radius: 999px; font-size: 0.75rem; color: #e3a49c; }
 .vw-msg { display: block; margin-top: 0.4rem; font-size: 0.75rem; color: #e3a49c; }
 .vw-msg:empty { display: none; }
+#vwImg { transition: transform 0.2s; }
+.vw-cap .vw-keep { border-color: var(--warm, #c47b74); }
 .vw-x { position: absolute; top: calc(10px + env(safe-area-inset-top)); right: 10px; width: 40px; height: 40px;
   border-radius: 50%; display: grid; place-items: center; background: rgba(14, 18, 21, 0.75); }
 .vw-x svg { width: 20px; height: 20px; }

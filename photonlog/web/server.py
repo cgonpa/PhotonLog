@@ -80,6 +80,21 @@ def _set_hero(key: str, file: str | None) -> dict:
     return {"ok": True, "hero": t["hero"]}
 
 
+def _rotate(key: str, file: str, quarters: int) -> dict:
+    """Turn one of a target's processed pictures for good (library/rotate.py), then scan so every copy follows."""
+    from ..library import rotate
+    from ..library.crops import _frame_path
+
+    data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    t = next((t for t in data["targets"] if t["key"] == key and not t.get("crop")), None)
+    v = next((v for v in (t or {}).get("versions", []) if v.get("file") == file and v.get("kind") == "final"), None)
+    if v is None:
+        raise ValueError(f"{file} is not a processed picture of {key} (press Rescan?)")
+    out = rotate.turn(_frame_path(v["path"]), int(quarters))
+    build(log=print)
+    return out
+
+
 def _open_folder(folder: Path) -> dict:
     """Show the cards' folder in Explorer or the Finder (the page runs on this machine)."""
     from ..cards.post import POST_DIR, PostError
@@ -321,7 +336,7 @@ class Handler(SimpleHTTPRequestHandler):
             return
         path = urlsplit(self.path).path
         if path in ("/api/wishlist", "/api/catalog", "/api/export", "/api/solve", "/api/crops", "/api/stackset",
-                    "/api/post", "/api/redo", "/api/solveall", "/api/post/open", "/api/post/preview", "/api/video", "/api/video/cancel", "/api/video/plan", "/api/video/favourite", "/api/video/delete", "/api/hero",
+                    "/api/post", "/api/redo", "/api/solveall", "/api/post/open", "/api/post/preview", "/api/video", "/api/video/cancel", "/api/video/plan", "/api/video/favourite", "/api/video/delete", "/api/hero", "/api/rotate",
                     "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick"):
             try:
                 body = guard.read_json(self, MAX_BODY)
@@ -347,6 +362,9 @@ class Handler(SimpleHTTPRequestHandler):
                 self._lightcurves(lambda lc: {"job": lc.start(str(body.get("frame") or ""))})
             elif path == "/api/hero":
                 self._hero(str(body.get("target") or ""), body.get("file") or None)
+            elif path == "/api/rotate":
+                self._locked(lambda: _rotate(str(body.get("target") or ""), str(body.get("file") or ""),
+                                             int(body.get("turns") or 0)))
             elif path == "/api/stackset":
                 self._stackset_scanned(lambda: _stackset(body.get("target"), list(body.get("nights") or []),
                                                          body.get("remove")))
@@ -441,11 +459,15 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _hero(self, key: str, file: str | None) -> None:
         """Pick a target's picture; not while a scan is rewriting data.json."""
+        self._locked(lambda: _set_hero(key, str(file) if file else None))
+
+    def _locked(self, fn) -> None:
+        """Answer with fn(), not while a scan is rewriting data.json."""
         if not _build_lock.acquire(blocking=False):
             self._json(409, {"ok": False, "error": "A scan is running; try again when it's done."})
             return
         try:
-            self._json(200, _set_hero(key, str(file) if file else None))
+            self._json(200, fn())
         except ValueError as e:
             self._json(400, {"ok": False, "error": str(e)})
         except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
