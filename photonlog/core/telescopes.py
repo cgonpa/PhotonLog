@@ -31,6 +31,7 @@ from dataclasses import dataclass, replace
 
 import yaml
 
+from . import safewrite
 from .paths import CONFIG_DIR
 
 TELESCOPES_PATH = CONFIG_DIR / "telescopes.yaml"
@@ -137,7 +138,7 @@ def lookup(model: str | None, every: dict[str, Telescope]) -> Telescope | None:
 
 def _read_config() -> dict:
     path = CONFIG_DIR / "library.yaml"
-    return (yaml.safe_load(path.read_text(encoding="utf-8")) or {}) if path.exists() else {}
+    return (yaml.safe_load(safewrite.read_text(path)) or {}) if path.exists() else {}
 
 
 _mine_cache: tuple[float, dict, str] | None = None
@@ -160,7 +161,7 @@ def _read_mine() -> tuple[dict, str]:
         return {}, ""
     if _mine_cache is None or _mine_cache[0] != mtime:
         try:
-            data = yaml.safe_load(TELESCOPES_PATH.read_text(encoding="utf-8")) or {}
+            data = yaml.safe_load(safewrite.read_text(TELESCOPES_PATH)) or {}
             got = data.get("telescopes") if isinstance(data, dict) else None
             if got is not None and not isinstance(got, dict):
                 raise ValueError("telescopes: should list each scope by its model")

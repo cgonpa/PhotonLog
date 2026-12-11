@@ -22,7 +22,7 @@ from pathlib import Path
 
 import yaml
 
-from ..core import skyglow, telescopes
+from ..core import safewrite, skyglow, telescopes
 from ..core.platform import TRASH
 from ..library.build import CONFIG_PATH, DATA_PATH, LOCATIONS_PATH, WIDE_CAMERA, _resolve, load_config
 from ..library.scan import distance_km
@@ -40,7 +40,7 @@ print(filedialog.askdirectory(parent=root, title=__import__("sys").argv[1], init
 def _raw_locations() -> dict:
     if not LOCATIONS_PATH.exists():
         return {}
-    return yaml.safe_load(LOCATIONS_PATH.read_text(encoding="utf-8")) or {}
+    return yaml.safe_load(safewrite.read_text(LOCATIONS_PATH)) or {}
 
 
 def _sessions() -> list[dict]:
@@ -205,7 +205,7 @@ def _telescopes_text(rows: list, cfg: dict) -> str | None:
     bad = telescopes.problems(cfg, {m: mine[m] for m in added})
     if bad:
         raise ValueError(next(iter(bad.values())))
-    text = telescopes.TELESCOPES_PATH.read_text(encoding="utf-8") if telescopes.TELESCOPES_PATH.exists() else ""
+    text = safewrite.read_text(telescopes.TELESCOPES_PATH) if telescopes.TELESCOPES_PATH.exists() else ""
     header = []
     for line in text.splitlines():
         if line.strip() and not line.startswith("#"):
@@ -291,6 +291,13 @@ def bortle(lat: str, lon: str) -> dict:
 
 
 def save(body: dict) -> dict:
+    """Settings' Save: library.yaml, locations.yaml and telescopes.yaml, together and one Save at a time (the Phone
+    popover's Share writes library.yaml too)."""
+    with safewrite.CONFIG_LOCK:
+        return _save_settings(body)
+
+
+def _save_settings(body: dict) -> dict:
     raw_dir = str(body.get("raw_dir") or "").strip()
     if not raw_dir:
         raise ValueError("Pick the folder you copy off your telescope.")
@@ -345,14 +352,14 @@ def save(body: dict) -> dict:
     default_site = pick if pick in sites else next(
         (k for k, v in sites.items() if pick and v["name"].casefold() == pick.casefold()), None)
 
-    lib = CONFIG_PATH.read_text(encoding="utf-8") if CONFIG_PATH.exists() else ""
+    lib = safewrite.read_text(CONFIG_PATH) if CONFIG_PATH.exists() else ""
     lib = _set_key(lib, "raw_dir", f"raw_dir: {_yaml_str(raw_dir)}\n")
     lib = _set_key(lib, "processed_dirs", "processed_dirs:\n" + "".join(f"  - {_yaml_str(p)}\n" for p in processed)
                    if processed else "processed_dirs: []\n")
     lib = _set_key(lib, "handle", f"handle: {_yaml_str(handle) if handle else 'null'}\n")
     lib = _set_key(lib, "default_site", f"default_site: {_yaml_str(default_site) if default_site and len(sites) > 1 else 'null'}\n")
 
-    loc_text = LOCATIONS_PATH.read_text(encoding="utf-8") if LOCATIONS_PATH.exists() else ""
+    loc_text = safewrite.read_text(LOCATIONS_PATH) if LOCATIONS_PATH.exists() else ""
     header = []
     for line in loc_text.splitlines():
         if line.strip() and not line.startswith("#"):
@@ -376,8 +383,8 @@ def save(body: dict) -> dict:
         lib = _set_key(lib, "default_telescope", f"default_telescope: {_yaml_str(t.name)}\n")
 
     yaml.safe_load(lib), yaml.safe_load(loc)        # both must still read before either is written
-    CONFIG_PATH.write_text(lib, encoding="utf-8")
-    LOCATIONS_PATH.write_text(loc, encoding="utf-8")
+    safewrite.write_text(CONFIG_PATH, lib)
+    safewrite.write_text(LOCATIONS_PATH, loc)
     if scopes is not None:
-        telescopes.TELESCOPES_PATH.write_text(scopes, encoding="utf-8")
+        safewrite.write_text(telescopes.TELESCOPES_PATH, scopes)
     return {"ok": True}
