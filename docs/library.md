@@ -19,6 +19,14 @@ are, the title lines, and names/types for targets the catalog doesn't know. Site
 `config/locations.yaml`, names, types and catalog facts from `data/objects.json`. Run
 `python scripts/fetch_fonts.py` once to have the page's fonts (Manrope, DM Sans) offline.
 
+## Your notes and ratings
+
+The pencil beside a night in a target's Sessions table, and the *Note* button under a picture, open a note
+and 1 to 5 stars (click the same star again to clear them). Notes show under the night in Sessions, on the
+Timeline and under the picture, and the search box finds them. They are kept in `config/notes.yaml` by target
+name and then by night (`YYYY-MM-DD`) or file name, so a rescan or a moved library keeps them; you can edit the
+file by hand too (then press Rescan). Like the rest of `config/`, git ignores it.
+
 ## Where the numbers come from
 
 | Shown | Source |
