@@ -778,7 +778,7 @@
           </table>${t.stacks.some((s) => !s.exact) ? `<p class="footnote">~ No record of which subs went in: the frames are shared out over the subs captured by then.</p>` : ""}</div>` : ""}
         <h3 class="section-label dim">Sessions</h3>
         <div class="table-wrap"><table class="sessions">
-          <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th><th>Location</th><th>Filter</th><th class="r">Frames</th><th class="r">Shutter</th><th class="r">Gain</th><th class="r">Hours</th><th>Window</th><th>In stacks</th></tr></thead>
+          <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th><th>Location</th><th>Filter</th><th class="r">Frames</th><th class="r">Shutter</th><th class="r">Gain</th><th class="r">Hours</th><th>Window</th><th>Moon</th><th>In stacks</th></tr></thead>
           <tbody>${ss.map((s) => sessionRow(s, pickable)).join("")}</tbody>
         </table>${ss.some((s) => s.source === "onboard stacks") ? `<p class="footnote">* Counted from the onboard stacks: the scope stacked more frames than it saved as subs.</p>` : ""}
         ${pickable ? `<div class="stackset-bar"><button type="button" class="ghost-btn" data-stackset="${esc(key)}">
@@ -1281,8 +1281,31 @@ ${p.terms}`;            // what a card or a post would have to carry
       <td class="r muted">${gain}</td>
       <td class="r hl">${dur(s.seconds)}</td>
       <td class="muted">${window}</td>
+      ${moonCell(s.moon, T[s.target]?.name)}
       <td class="muted">${inStacks}</td>
     </tr>${s.note ? `<tr class="note-row"><td colspan="100"><p class="own-note">${esc(s.note)}</p></td></tr>` : ""}`;
+  }
+
+  /** The Moon's phase as a small disc, lit on the right while waxing (as seen from the northern hemisphere). */
+  function moonIcon(illum, waxing) {
+    const k = Math.min(1, Math.max(0, illum / 100)), r = 6, rx = Math.abs(1 - 2 * k) * r;
+    const side = waxing ? 1 : 0;                    // the lit limb's half: right while waxing
+    const term = k > 0.5 ? side : 1 - side;         // the terminator bulges toward the dark side once more than half is lit
+    const lit = k <= 0.01 ? "" : k >= 0.99 ? `<circle cx="7" cy="7" r="${r}" class="moon-lit"/>`
+      : `<path class="moon-lit" d="M7 1 A${r} ${r} 0 0 ${side} 7 13 A${rx.toFixed(2)} ${r} 0 0 ${term} 7 1Z"/>`;
+    return `<svg class="moon-ico" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="${r}" class="moon-dark"/>${lit}</svg>`;
+  }
+
+  /** A session's Moon (core/moon.py): how much was lit, how far from the target, how long it was up. */
+  function moonCell(m, name) {
+    if (!m) return `<td class="muted">—</td>`;
+    const down = m.up_minutes === 0, all = m.window_minutes && m.up_minutes >= m.window_minutes;
+    const up = m.up_minutes == null ? "" : down ? "below the horizon the whole time"
+      : all ? "up the whole time" : `up for ${dur(m.up_minutes * 60)} of ${dur(m.window_minutes * 60)}`;
+    const tip = [`${m.phase}, ${m.illum}% lit`, m.sep != null ? `${m.sep}° from ${name || "the target"}` : "", up]
+      .filter(Boolean).join(" · ");
+    return `<td class="moon-cell${down ? " muted" : ""}" data-tip="${esc(tip)}">${moonIcon(m.illum, m.waxing)}${m.illum}%${
+      down ? ` <span class="muted">· not up</span>` : m.sep != null ? ` <span class="muted">· ${m.sep}°</span>` : ""}</td>`;
   }
 
   /** Back to the target this one was opened from, where it was scrolled to. */
