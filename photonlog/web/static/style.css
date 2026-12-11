@@ -1237,3 +1237,7 @@ details[open] .su-more::before { content: "▾ "; }
 .goal-input { display: flex; align-items: center; gap: 0.6rem; color: var(--fog); }
 .goal-input input { width: 7rem; background: var(--night); color: var(--star); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.7rem; font: inherit; font-size: 1.1rem; }
 .goal-input input:focus { outline: none; border-color: var(--warm); }
+.goal-suggest { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin-top: 0.8rem; padding: 0.7rem 0.8rem; border: 1px dashed var(--line); border-radius: 8px; color: var(--fog); font-size: 0.86rem; }
+.goal-suggest b { color: var(--star); font-weight: 600; }
+.goal-suggest small { display: block; font-size: 0.72rem; margin-top: 0.15rem; }
+.goal-suggest .ghost-btn { flex: none; min-height: 32px; padding: 0.4rem 0.7rem; }

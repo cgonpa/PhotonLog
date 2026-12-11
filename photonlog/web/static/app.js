@@ -1050,13 +1050,17 @@ ${p.terms}`;            // what a card or a post would have to carry
     el.className = "note-backdrop";
     el.innerHTML = `<div class="note-ed" role="dialog" aria-modal="true" aria-labelledby="goalEdTitle">
       <h3 id="goalEdTitle">${esc(t.name)} <small>Hours goal · ${hrs(targetSeconds(t))} h so far</small></h3>
-      <label class="goal-input"><input id="goalHours" type="number" min="0.5" max="1000" step="0.5" inputmode="decimal" value="${t.goal_hours || ""}" placeholder="8"> hours</label>
+      <label class="goal-input"><input id="goalHours" type="number" min="0.5" max="1000" step="0.5" inputmode="decimal" value="${t.goal_hours || ""}" placeholder="${t.goal_suggested?.hours || 8}"> hours</label>
+      ${t.goal_suggested ? `<div class="goal-suggest"><span>Suggested: about <b>${t.goal_suggested.hours} h</b><small>${esc(t.goal_suggested.why)} · a rule of thumb</small></span>
+        <button type="button" class="ghost-btn" data-goal-use="${t.goal_suggested.hours}">Use ${t.goal_suggested.hours} h</button></div>` : ""}
       <p class="note-msg">Kept in config/goals.yaml, on this computer only. Leave it empty to remove the goal.</p>
       <div class="note-actions"><button type="button" class="ghost-btn" data-goal-cancel>Cancel</button><button type="button" class="ghost-btn primary" data-goal-save>Save</button></div>
     </div>`;
     document.body.appendChild(el);
     el.addEventListener("click", (e) => {
       if (e.target === el || e.target.closest("[data-goal-cancel]")) { closeGoal(); return; }
+      const use = e.target.closest("[data-goal-use]");
+      if (use) { el.querySelector("#goalHours").value = use.dataset.goalUse; el.querySelector("#goalHours").focus(); return; }
       if (e.target.closest("[data-goal-save]")) saveGoal();
     });
     const input = el.querySelector("#goalHours");
