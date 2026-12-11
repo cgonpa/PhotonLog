@@ -943,6 +943,90 @@ ${p.terms}`;            // what a card or a post would have to carry
       title="${tip}" aria-label="${on ? "The target's picture" : "Make this the target's picture"}" aria-pressed="${on}">${on ? "★" : "☆"}</button>`;
   }
 
+  // ---------- AstroBin's acquisition table (Edit image → Acquisition → Import CSV) ----------
+  /** One row per night and exposure: what went into this picture, as AstroBin's CSV import wants it. */
+  function astrobinRows(t, v) {
+    const sessions = S.filter((s) => s.target === t.key && !s.virtual);
+    const byNight = new Map();                 // night -> frames of it in this picture (null: all of them)
+    if (v.kind === "final" && v.stack?.keys?.length) {
+      for (const st of (t.stacks || []).filter((x) => v.stack.keys.includes(x.key))) {
+        for (const n of st.nights || []) if (n.frames) byNight.set(n.date, (byNight.get(n.date) || 0) + n.frames);
+      }
+    } else if (v.kind === "final") {
+      for (const s of sessions) if (s.date <= madeDay(v)) byNight.set(s.date, null);
+    } else {
+      byNight.set(v.date, v.frames || null);   // an onboard stack: that night's
+    }
+    const rows = [];
+    for (const s of sessions.filter((x) => byNight.has(x.date)).sort((a, b) => (a.date < b.date ? -1 : 1))) {
+      const groups = s.exposures.filter((e) => e.exp && e.frames);
+      const total = groups.reduce((n, e) => n + e.frames, 0);
+      const used = byNight.get(s.date);
+      const w = s.weather;
+      for (const e of groups) {
+        // a stack that used some of the night's frames: shared out over its exposures as they were taken
+        const number = used == null ? e.frames : Math.round((used * e.frames) / total);
+        if (!number) continue;
+        rows.push({
+          date: s.date, filter: (e.filter && DATA.astrobin_filters?.[e.filter]) || "", number, duration: e.exp,
+          gain: e.gain ?? "", bortle: DATA.sites[s.site]?.bortle || "",
+          temperature: w ? Math.round(((w.temp_min + w.temp_max) / 2) * 10) / 10 : "",
+        });
+      }
+    }
+    return rows;
+  }
+
+  function astrobinCsv(rows) {
+    const cols = ["date", "filter", "number", "duration", "gain", "bortle", "temperature"];
+    return [cols.join(","), ...rows.map((r) => cols.map((c) => r[c]).join(","))].join("\n") + "\n";
+  }
+
+  function openAstrobin(t, v) {
+    const rows = astrobinRows(t, v);
+    const csv = astrobinCsv(rows);
+    const frames = rows.reduce((n, r) => n + r.number, 0), secs = rows.reduce((n, r) => n + r.number * r.duration, 0);
+    const noFilter = rows.some((r) => !r.filter) && rows.length;
+    const el = document.createElement("div");
+    el.id = "abEd";
+    el.className = "ab-backdrop";
+    el.innerHTML = `<div class="ab-ed" role="dialog" aria-modal="true" aria-labelledby="abTitle">
+      <h3 id="abTitle">AstroBin acquisition <small>${esc(t.name)} · ${esc(v.file)}</small></h3>
+      ${rows.length ? `<p class="ab-sum">${rows.length} row${rows.length === 1 ? "" : "s"} · ${int(frames)} frames · ${dur(secs)}${v.kind === "final" && !v.stack ? " · every night up to the day it was made (no stack known)" : ""}</p>
+      <textarea id="abCsv" rows="8" readonly spellcheck="false">${esc(csv)}</textarea>
+      <p class="ab-hint">On AstroBin: edit the image → <b>Acquisition</b> → <b>Import CSV</b>, and paste or upload this.
+        ${noFilter ? "Filters are left blank: pick them there, or put their AstroBin numbers under <code>astrobin_filters</code> in config/library.yaml." : ""}
+        ${rows.some((r) => r.temperature === "") ? "Temperature comes from <i>Look up weather</i> where you've pressed it." : ""}</p>`
+        : `<p class="ab-hint">No subs with an exposure length are known for this picture, so there is nothing to put in AstroBin's table.</p>`}
+      <div class="ab-actions"><button type="button" class="ghost-btn" data-ab-close>Close</button>
+        ${rows.length ? `<button type="button" class="ghost-btn" data-ab-download>Download .csv</button><button type="button" class="ghost-btn ab-copy" data-ab-copy>Copy</button>` : ""}</div>
+    </div>`;
+    document.body.appendChild(el);
+    const opener = document.activeElement;
+    const close = () => { el.parentNode?.removeChild(el); document.removeEventListener("keydown", onKey, true); if (opener?.isConnected) opener.focus(); };
+    const onKey = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+    document.addEventListener("keydown", onKey, true);
+    el.addEventListener("click", async (e) => {
+      if (e.target === el || e.target.closest("[data-ab-close]")) { close(); return; }
+      if (e.target.closest("[data-ab-copy]")) {
+        const b = e.target.closest("[data-ab-copy]");
+        try { await navigator.clipboard.writeText(csv); b.textContent = "Copied"; }
+        catch { el.querySelector("#abCsv").select(); document.execCommand("copy"); b.textContent = "Copied"; }
+        return;
+      }
+      if (e.target.closest("[data-ab-download]")) {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(new Blob([csv], { type: "text/csv" }));
+        a.download = `${v.file.replace(/\.[^.]+$/, "")}_astrobin.csv`;
+        document.body.appendChild(a);
+        a.click();
+        a.parentNode.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      }
+    });
+    (el.querySelector("[data-ab-copy]") || el.querySelector("[data-ab-close]")).focus();
+  }
+
   async function setHero(btn) {
     const t = modalTarget, file = btn.dataset.hero;
     const hero = t.hero;
@@ -986,6 +1070,7 @@ ${p.terms}`;            // what a card or a post would have to carry
         <div class="version-btns">${v.kind === "final" ? `<button type="button" class="post-btn" data-solve-v="${i}" title="${v.solved ? "What's in this image: its objects, the stars' distances, 3D, the time machine, asteroids"
             : "Plate-solve this image with Siril to find what's in it: its objects, the stars' distances, 3D, the time machine, asteroids"}">Explore</button>` : ""}
           <button type="button" class="post-btn" data-post="${i}" title="Instagram cards of this image">Cards</button>
+          ${v.kind === "final" || v.kind === "stack" ? `<button type="button" class="post-btn" data-astrobin="${i}" title="AstroBin's acquisition table for this picture (nights, frames, exposure, gain, Bortle), to paste or upload in AstroBin's Import CSV">AstroBin</button>` : ""}
           ${v.kind === "final" && v.solved ? `<button type="button" class="post-btn" data-video-v="${i}" title="Videos of this image: tours of the photo, and stories (HR diagram, time machine, asteroid, stacking)">Video</button>` : ""}</div>
       </div>
     </div>`;
@@ -3924,6 +4009,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (drop) { removeStackSet(drop); return; }
     const svOpen = e.target.closest("[data-sv-open]");
     if (svOpen) { e.preventDefault(); openSurvey(svOpen); return; }
+    const ab = e.target.closest("[data-astrobin]");
+    if (ab && modalTarget) { openAstrobin(modalTarget, lightboxItems(modalTarget)[+ab.dataset.astrobin].v); return; }
     const star = e.target.closest("[data-hero]");
     if (star && modalTarget) { setHero(star); return; }
     const again = e.target.closest("[data-hero-redo]");
