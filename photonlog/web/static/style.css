@@ -1151,6 +1151,12 @@ h1.page-title { font-family: var(--font-display); font-weight: 400; font-size: 2
 .su-where small { font-size: 0.66rem; opacity: 0.85; }
 .su-bortle { display: flex; align-items: center; gap: 0.4rem; font-size: 0.75rem; color: var(--fog); }
 .su-bortle input { width: 3.6rem; padding: 0.4rem 0.5rem; }
+.su-find { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: -0.2rem; }
+.su-find input[type="text"] { flex: 1 1 14rem; min-width: 0; }
+.su-find select { flex: 1 1 18rem; min-width: 0; background: var(--night); border: 1px solid var(--line); border-radius: var(--r-sm);
+  padding: 0.45rem 0.6rem; color: inherit; font: inherit; font-size: 0.8rem; }
+.su-find .bad { font-size: 0.72rem; color: #e0b070; }
+.su-move { font-size: 0.66rem; margin-top: 0.15rem; align-self: flex-end; }
 .su-bortle-note { grid-column: 1 / -1; margin: -0.25rem 0 0.2rem; font-size: 0.72rem; color: var(--fog); }
 .su-bortle-note a { color: inherit; }
 .su-bortle-note .link-btn { font-size: inherit; }
