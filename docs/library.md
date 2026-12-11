@@ -74,6 +74,13 @@ the subs or the stack change.
 - *The nights, and how it is measured* folds out each night's sky (ADU/s above the camera's bias), transparency, S/N
   and growth, and whether the nights add up when stacked all together.
 
+## Hours goals
+
+*Set an hours goal* in a target's window (under its numbers) to say how many hours you want on it. Its card on
+the Targets page then shows a bar and how far along you are (*3.2 of 8 h · 40%*), counting every night of the
+target whatever the filters show; the bar turns green once the goal is reached. Goals are kept in
+`config/goals.yaml` by target name (git ignores it); you can edit the file by hand too (then press Rescan).
+
 ## Where the numbers come from
 
 | Shown | Source |
