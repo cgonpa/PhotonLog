@@ -43,6 +43,11 @@ to go back to the newest). The pick is kept by file name in `config/heroes.yaml`
 (then Rescan). When the ★ picture has no cards or videos yet while an older version has, a line at the top of the
 window says so and offers *Make the same set…* (see *The same set again* in `docs/cards.md`).
 
+**With or without the stars.** When `<image>_starless.jpg` sits beside the ★ picture, a switch over it reads
+*Photo · Starless · Stars only*. *Stars only* is your own `<image>_starsonly.jpg` when you saved one; otherwise
+PhotonLog makes it the first time you ask, as the photo minus the starless copy (`starsonly_photo` in
+`photonlog/library/starlight.py`, kept in `cache/starcolour/`). Neither copy shows up as a version of its own.
+
 **Comparing two images.** Open any processed version, onboard stack or photo in the viewer and press S (or the button
 left of fullscreen): it becomes a **slider**. A chooser on each side, at the top, picks any image of the target
 (*Processed*, *Onboard stacks*, *Photos*; the arrows between them swap the sides), so a Seestar stack can go against a

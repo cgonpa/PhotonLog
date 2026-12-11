@@ -311,9 +311,23 @@ def versions_for(info: dict, nights: list[Night], finals: list[Processed], media
             "path": rel_path(p.path),
             "solved": load_solution(p.path) is not None,
             **media.pair(p.path),
+            **_without_stars(media, p.path),
         })
     out.sort(key=lambda v: (v["date"], v["kind"] == "final", (v.get("stack") or {}).get("label", ""), v.get("made", "")))
     return out
+
+
+def _without_stars(media: MediaCache, path: Path) -> dict:
+    """The target page's *Starless* and *Stars only* switch: your <image>_starless.jpg and <image>_starsonly.jpg
+    beside the image (their "large" copies). With a starless copy but no stars-only one, "starsonly": "make": the
+    page asks the server for the photo minus the starless copy (starlight.starsonly_photo)."""
+    from .starlight import starless_of, starsonly_of
+
+    bare = starless_of(path)
+    if bare is None:
+        return {}
+    own = starsonly_of(path)
+    return {"starless": media.url(bare, "large"), "starsonly": media.url(own, "large") if own else "make"}
 
 
 def _subtitle(sessions: list[dict], sites: dict) -> str:

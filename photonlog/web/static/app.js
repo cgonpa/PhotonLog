@@ -756,6 +756,7 @@
         <img class="modal-hero-bg" src="${t.hero.card}" alt="" aria-hidden="true">
         ${heroAt >= 0 ? `<button class="modal-hero-img" type="button" data-version="${heroAt}" aria-label="View ${esc(t.name)} full size">` : `<div class="modal-hero-img">`}
           <img src="${t.hero.large}" alt="${esc(t.name)}">${heroAt >= 0 ? "</button>" : "</div>"}
+        ${heroAt >= 0 ? starSwitch(lbItems[heroAt].v) : ""}
         ${statBoxes(a, t)}
       </div>` : ""}
       <div class="modal-body">
@@ -820,6 +821,32 @@
           ${final ? btn("data-video-v", ICON.video, "Video", "Tours of the photo, and stories: HR diagram, time machine, asteroid, stacking",
             v.solved ? "" : "Explore it first: a video needs the plate solve") : ""}
         </div></div>`;
+  }
+
+  /** Photo · Starless · Stars only over the ★ picture, when <image>_starless.jpg sits beside it: the stars-only one is
+   *  your own <image>_starsonly.jpg, else the photo minus the starless copy, made on the PC the first time. */
+  function starSwitch(v) {
+    if (!v.starless) return "";
+    const b = (k, label, on) => `<button type="button" class="hs-btn${on ? " on" : ""}" data-hero-stars="${k}" aria-pressed="${on}">${label}</button>`;
+    return `<div class="hero-stars" role="group" aria-label="With or without the stars">
+        ${b("photo", "Photo", true)}${b("starless", "Starless", false)}${b("starsonly", "Stars only", false)}</div>`;
+  }
+
+  async function showHeroStars(btn) {
+    const t = modalTarget, v = t.versions.find((x) => x.file === t.hero?.file);
+    const box = btn.closest(".hero-stars"), img = $(".modal-hero-img img");
+    if (!v || !box || !img) return;
+    const k = btn.dataset.heroStars;
+    let src = k === "starless" ? v.starless : k === "starsonly" ? v.starsonly : t.hero.large;
+    if (src === "make") {
+      btn.disabled = true; btn.textContent = "Making…";
+      try { src = (await api(`api/starsonly?${new URLSearchParams({ frame: v.path })}`)).url; }
+      catch (err) { btn.title = err.message; return; }
+      finally { btn.disabled = false; btn.textContent = "Stars only"; }
+      if (modalTarget !== t || !box.isConnected) return;
+    }
+    for (const x of box.querySelectorAll(".hs-btn")) { x.classList.toggle("on", x === btn); x.setAttribute("aria-pressed", x === btn); }
+    img.src = src;
   }
 
   /** The ★ picture of a target has no cards or videos yet while an older one does: say so, and offer the same set. */
@@ -3926,6 +3953,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (svOpen) { e.preventDefault(); openSurvey(svOpen); return; }
     const star = e.target.closest("[data-hero]");
     if (star && modalTarget) { setHero(star); return; }
+    const heroStars = e.target.closest("[data-hero-stars]");
+    if (heroStars && modalTarget) { showHeroStars(heroStars); return; }
     const again = e.target.closest("[data-hero-redo]");
     if (again && modalTarget) {
       const v = modalTarget.versions.find((x) => x.file === modalTarget.hero?.file);

@@ -285,6 +285,12 @@ class Handler(SimpleHTTPRequestHandler):
             q = parse_qs(url.query)
             self._starcolour((q.get("frame") or [""])[0], (q.get("band") or [""])[0])
             return
+        if url.path == "/api/starsonly":
+            from ..library import starlight
+            q = parse_qs(url.query)
+            self._api(lambda: {"ok": True, "url": "starcolour/" + starlight.starsonly_photo(
+                crops._frame_path((q.get("frame") or [""])[0]))["name"]})
+            return
         if url.path == "/api/frames":
             q = parse_qs(url.query)
             self._api(lambda: {"ok": True, **crops.page_state((q.get("target") or [""])[0],

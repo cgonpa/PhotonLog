@@ -92,14 +92,48 @@ LONG_SIDE = 2400         # px: as the page's "large" copy of the photo, which it
 
 def starless_of(image: Path) -> Path | None:
     """The same image without its stars, beside it as <image>_starless.jpg (or _nostars, any image type)."""
-    from ..cards.post import STARLESS_WORDS
-
-    for word in STARLESS_WORDS:
+    for word in ("starless", "nostars"):         # as cards/post.py STARLESS_WORDS, without loading the card renderer
         for ext in (".jpg", ".jpeg", ".png", ".tif", ".tiff"):
             for c in (image.with_name(f"{image.stem}_{word}{ext}"), image.with_name(f"{image.stem}_{word}{ext.upper()}")):
                 if c.is_file():
                     return c
     return None
+
+
+def starsonly_of(image: Path) -> Path | None:
+    """Your own stars-only copy, beside the image as <image>_starsonly.jpg (any image type)."""
+    for ext in (".jpg", ".jpeg", ".png", ".tif", ".tiff"):
+        for c in (image.with_name(f"{image.stem}_starsonly{ext}"), image.with_name(f"{image.stem}_starsonly{ext.upper()}")):
+            if c.is_file():
+                return c
+    return None
+
+
+def starsonly_photo(image: Path) -> dict:
+    """The stars alone on black, worked out as the photo minus its starless copy, for the target page's
+    *Stars only* when there is no <image>_starsonly.jpg of your own: made once per image at the size of the page's
+    photo, kept in cache/starcolour/. {"path", "name"}."""
+    from PIL import Image
+
+    bare_path = starless_of(image)
+    if bare_path is None:
+        raise ValueError(f"No starless copy of {image.name}: save it beside it as {image.stem}_starless.jpg.")
+    name = f"{image.stem}_starsonly_{int(image.stat().st_mtime)}_{int(bare_path.stat().st_mtime)}.jpg"
+    out = STARCOLOUR_DIR / name
+    if not out.exists():
+        with Image.open(image) as im:
+            photo = im.convert("RGB")
+        k = LONG_SIDE / max(photo.size) if max(photo.size) > LONG_SIDE else 1.0
+        if k != 1.0:
+            photo = photo.resize((round(photo.width * k), round(photo.height * k)), Image.Resampling.LANCZOS)
+        with Image.open(bare_path) as im:
+            bare = im.convert("RGB").resize(photo.size, Image.Resampling.LANCZOS)
+        stars = np.clip(np.asarray(photo, np.int16) - np.asarray(bare, np.int16), 0, 255).astype(np.uint8)
+        STARCOLOUR_DIR.mkdir(parents=True, exist_ok=True)
+        for old in STARCOLOUR_DIR.glob(f"{image.stem}_starsonly_*.jpg"):
+            old.unlink(missing_ok=True)
+        Image.fromarray(stars).save(out, "JPEG", quality=92)
+    return {"path": out, "name": name}
 
 
 def colour_photo(image: Path, band: str) -> dict:

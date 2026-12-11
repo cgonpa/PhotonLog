@@ -358,7 +358,7 @@ h1.page-title { font-family: var(--font-display); font-weight: 400; font-size: 2
 .icon-btn svg { width: 20px; height: 20px; }
 .modal-body { padding: 1.6rem; }
 /* the target's picture at the top: the whole photo over a blurred copy of itself, its numbers on glass at the foot */
-.modal-hero { position: relative; height: clamp(280px, 58vh, 560px); overflow: hidden; background: #0c1015; border-bottom: 1px solid var(--line); }
+.modal-hero { position: relative; height: clamp(280px, 58vh, 560px); overflow: hidden; overflow: clip; background: #0c1015; border-bottom: 1px solid var(--line); }
 .modal-hero-bg { position: absolute; inset: -40px; width: calc(100% + 80px); max-width: none; height: calc(100% + 80px); object-fit: cover; filter: blur(28px) brightness(0.45) saturate(1.2); }
 .modal-hero-img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
 .modal-hero-img img { width: 100%; height: 100%; object-fit: contain; }
@@ -366,6 +366,11 @@ h1.page-title { font-family: var(--font-display); font-weight: 400; font-size: 2
 .modal-hero .stat-boxes { position: absolute; left: 1.6rem; right: 1.6rem; bottom: 1.3rem; z-index: 1; margin: 0; pointer-events: none; grid-template-columns: repeat(3, auto); justify-content: start; gap: 0.6rem; }
 .modal-hero .stat-box { background: rgba(26, 30, 31, 0.55); border: 1px solid rgba(232, 228, 220, 0.14); backdrop-filter: blur(10px); padding: 0.7rem 1.1rem; }
 .modal-hero .stat-box-val { font-size: 1.7rem; }
+.hero-stars { position: absolute; top: 1rem; right: 1.2rem; z-index: 2; display: flex; align-items: center; gap: 2px; padding: 3px;
+  background: rgba(26, 30, 31, 0.6); border: 1px solid rgba(232, 228, 220, 0.14); border-radius: 999px; backdrop-filter: blur(10px); }
+.hs-btn { padding: 0.3rem 0.8rem; border: 0; border-radius: 999px; background: none; color: var(--fog); font: inherit; font-size: 0.82rem; cursor: pointer; text-decoration: none; }
+.hs-btn:hover { color: var(--star); }
+.hs-btn.on { background: rgba(232, 228, 220, 0.16); color: var(--star); }
 .stat-boxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; margin-bottom: 1.4rem; }
 .stat-box { background: var(--slate); border-radius: var(--r-md); padding: 1.2rem 1.4rem; }
 .stat-box-val { font-family: var(--font-display); font-weight: 600; font-size: 2.1rem; color: var(--star); line-height: 1.1; }
