@@ -774,9 +774,9 @@
             <thead><tr><th>Stack</th><th>Saved</th><th>How</th><th class="r">Frames</th><th class="r">Hours</th><th>Nights used</th></tr></thead>
             <tbody>${t.stacks.slice().reverse().map(stackRow).join("")}</tbody>
           </table>${t.stacks.some((s) => !s.exact) ? `<p class="footnote">~ No record of which subs went in: the frames are shared out over the subs captured by then.</p>` : ""}</div>` : ""}
-        <h3 class="section-label dim">Sessions</h3>
+        <div class="sessions-head"><h3 class="section-label dim">Sessions</h3>${weatherBtn(t, ss)}</div>
         <div class="table-wrap"><table class="sessions">
-          <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th><th>Location</th><th>Filter</th><th class="r">Frames</th><th class="r">Shutter</th><th class="r">Gain</th><th class="r">Hours</th><th>Window</th><th>In stacks</th></tr></thead>
+          <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th><th>Location</th><th>Filter</th><th class="r">Frames</th><th class="r">Shutter</th><th class="r">Gain</th><th class="r">Hours</th><th>Window</th><th>Sky</th><th>In stacks</th></tr></thead>
           <tbody>${ss.map((s) => sessionRow(s, pickable)).join("")}</tbody>
         </table>${ss.some((s) => s.source === "onboard stacks") ? `<p class="footnote">* Counted from the onboard stacks: the scope stacked more frames than it saved as subs.</p>` : ""}
         ${pickable ? `<div class="stackset-bar"><button type="button" class="ghost-btn" data-stackset="${esc(key)}">
@@ -941,6 +941,53 @@ ${p.terms}`;            // what a card or a post would have to carry
       : "Your pick for the target's picture · click to go back to the newest processed image";
     return `<button type="button" class="hero-star${on ? " on picked" : ""}" data-hero="${esc(v.file)}"
       title="${tip}" aria-label="${on ? "The target's picture" : "Make this the target's picture"}" aria-pressed="${on}">${on ? "★" : "☆"}</button>`;
+  }
+
+  // ---------- the weather on your nights (Open-Meteo, on request: core/weather.py) ----------
+  const US_UNITS = /^en-US\b/i.test(navigator.language || "");
+  const temp = (c) => (US_UNITS ? `${Math.round(c * 9 / 5 + 32)} °F` : `${Math.round(c)} °C`);
+  const tempDiff = (c) => (US_UNITS ? `${Math.round(c * 9 / 5)} °F` : `${Math.round(c)} °C`);
+  const speed = (kmh) => (US_UNITS ? `${Math.round(kmh / 1.609)} mph` : `${Math.round(kmh)} km/h`);
+
+  /** The Sessions table's Sky cell: mean cloud cover, a drop when the air came close to its dew point. */
+  function weatherCell(w) {
+    if (!w) return `<td class="muted">—</td>`;
+    const tip = [`Clouds ${w.cloud}% on average`,
+      w.temp_min === w.temp_max ? temp(w.temp_min) : `${temp(w.temp_max)} to ${temp(w.temp_min)}`,
+      `humidity up to ${w.humidity}%`,
+      `dew point ${temp(w.dew_point)}, the air came within ${tempDiff(Math.max(0, w.spread))} of it${w.dew_risk ? ": dew likely" : ""}`,
+      `wind up to ${speed(w.wind)}`, "Open-Meteo"].join(" · ");
+    const cloud = `<svg class="wx-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4.5 12.5h7a2.8 2.8 0 00.4-5.6A4 4 0 004.3 7.6 2.5 2.5 0 004.5 12.5z"/></svg>`;
+    const drop = w.dew_risk ? ` <svg class="wx-dew" viewBox="0 0 16 16" aria-label="dew likely"><path d="M8 2.5C6 5.5 4.5 7.6 4.5 9.6a3.5 3.5 0 007 0c0-2-1.5-4.1-3.5-7.1z"/></svg>` : "";
+    return `<td class="wx-cell" data-tip="${esc(tip)}">${cloud}${w.cloud}% <span class="muted">· ${temp(w.temp_min)}</span>${drop}</td>`;
+  }
+
+  /** "Look up weather" beside the Sessions heading, while some night with a position has none yet. */
+  function weatherBtn(t, sessions) {
+    if (t.crop || !sessions.some((s) => !s.weather && s.virtual !== true)) return "";
+    return `<button type="button" class="ghost-btn wx-btn" data-weather
+      title="Asks Open-Meteo for these nights' clouds, temperature, humidity, dew point and wind. It sends your site's position, rounded to about 10 km, and the dates; nothing else. Each night is asked about once.">Look up weather</button>`;
+  }
+
+  async function lookUpWeather(t, btn) {
+    btn.disabled = true;
+    btn.textContent = "Asking Open-Meteo…";
+    try {
+      const j = await api("api/weather", { target: t.key });
+      for (const s of S) if (s.target === t.key && j.weather[s.id]) s.weather = j.weather[s.id];   // data.json has it too
+      const top = $("#modal").scrollTop;
+      openTarget(t.key);
+      $("#modal").scrollTop = top;
+      if (j.missing) {
+        const b = $("[data-weather]");
+        if (b) b.title = `${j.missing} day${j.missing === 1 ? " isn't" : "s aren't"} in Open-Meteo's records yet; try again in a few days.`;
+      }
+    } catch (err) {
+      btn.disabled = false;
+      btn.textContent = "Look up weather";
+      btn.title = err.message;
+      showTip(esc(err.message), btn.getBoundingClientRect().left, btn.getBoundingClientRect().bottom + 8, btn);
+    }
   }
 
   async function setHero(btn) {
@@ -1126,6 +1173,7 @@ ${p.terms}`;            // what a card or a post would have to carry
       <td class="r muted">${gain}</td>
       <td class="r hl">${dur(s.seconds)}</td>
       <td class="muted">${window}</td>
+      ${weatherCell(s.weather)}
       <td class="muted">${inStacks}</td>
     </tr>`;
   }
@@ -3924,6 +3972,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (drop) { removeStackSet(drop); return; }
     const svOpen = e.target.closest("[data-sv-open]");
     if (svOpen) { e.preventDefault(); openSurvey(svOpen); return; }
+    const wx = e.target.closest("[data-weather]");
+    if (wx && modalTarget) { lookUpWeather(modalTarget, wx); return; }
     const star = e.target.closest("[data-hero]");
     if (star && modalTarget) { setHero(star); return; }
     const again = e.target.closest("[data-hero-redo]");

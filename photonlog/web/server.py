@@ -16,13 +16,17 @@ import os
 import re
 import threading
 import traceback
+from datetime import date, datetime
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
+import yaml
+
 from ..library import crops, media, survey
 from . import guard, setup, universe
+from ..core import safewrite
 from ..core.paths import OUTPUT_DIR
 from ..library.build import CACHE_DIR, DATA_PATH, ROOT, build
 
@@ -78,6 +82,42 @@ def _set_hero(key: str, file: str | None) -> dict:
     tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
     tmp.replace(DATA_PATH)
     return {"ok": True, "hero": t["hero"]}
+
+
+def _look_up_weather(key: str) -> dict:
+    """Ask Open-Meteo for the hours of a target's nights not looked up yet (core/weather.py), per site, and put each
+    session's weather in data.json, so it shows without a rescan."""
+    from ..core import weather
+    from ..library import build as lib
+
+    data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+    if not any(t["key"] == key for t in data["targets"]):
+        raise ValueError(f"No target {key!r}.")
+    rows = [s for s in data["sessions"] if s["target"] == key]
+    loc = (yaml.safe_load(safewrite.read_text(lib.LOCATIONS_PATH)) or {}) if lib.LOCATIONS_PATH.exists() else {}
+    sites, tz = loc.get("sites") or {}, loc.get("timezone") or "UTC"     # positions: data.json leaves them out
+    wanted: dict[str, tuple[float, float, set]] = {}
+    for s in rows:
+        pos = lib.session_position(s, sites)
+        if pos is None:
+            continue
+        start = datetime.fromisoformat(s["start"]).replace(tzinfo=None) if s.get("start") else None
+        end = datetime.fromisoformat(s["end"]).replace(tzinfo=None) if s.get("end") else None
+        w = wanted.setdefault(weather.spot(*pos), (pos[0], pos[1], set()))
+        w[2].update(weather.days_for(start, end, date.fromisoformat(s["date"])))
+    if not wanted:
+        return {"ok": False, "error": "None of these nights has a site or a GPS position to look the weather up for."}
+    missing = 0
+    try:
+        for lat, lon, days in wanted.values():
+            missing += weather.fetch(lat, lon, days, tz)[1]
+    except (OSError, ValueError) as e:
+        return {"ok": False, "error": f"Couldn't get the weather from {weather.SOURCE} ({e})."}
+    lib.add_weather(rows, sites, weather.load())
+    tmp = DATA_PATH.with_suffix(".part")
+    tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(DATA_PATH)
+    return {"ok": True, "weather": {s["id"]: s.get("weather") for s in rows}, "missing": missing}
 
 
 def _open_folder(folder: Path) -> dict:
@@ -316,7 +356,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in ("/api/wishlist", "/api/catalog", "/api/export", "/api/solve", "/api/crops", "/api/stackset",
                     "/api/post", "/api/redo", "/api/solveall", "/api/post/open", "/api/post/preview", "/api/video", "/api/video/cancel", "/api/video/plan", "/api/video/favourite", "/api/video/delete", "/api/hero",
-                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick"):
+                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/weather"):
             try:
                 body = guard.read_json(self, MAX_BODY)
             except guard.Refused as e:
@@ -339,6 +379,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self._asteroids(lambda a: {"job": a.start(str(body.get("frame") or ""))})
             elif path == "/api/lightcurves":
                 self._lightcurves(lambda lc: {"job": lc.start(str(body.get("frame") or ""))})
+            elif path == "/api/weather":
+                self._locked(lambda: _look_up_weather(str(body.get("target") or "")))
             elif path == "/api/hero":
                 self._hero(str(body.get("target") or ""), body.get("file") or None)
             elif path == "/api/stackset":
@@ -425,6 +467,21 @@ class Handler(SimpleHTTPRequestHandler):
             setup.save(body)
             build(log=print)
             self._json(200, {"ok": True})
+        except ValueError as e:
+            self._json(400, {"ok": False, "error": str(e)})
+        except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
+            traceback.print_exc()
+            self._json(500, {"ok": False, "error": f"{type(e).__name__}: {e}"})
+        finally:
+            _build_lock.release()
+
+    def _locked(self, fn) -> None:
+        """Answer with fn(), which rewrites data.json: not while a scan is rewriting it."""
+        if not _build_lock.acquire(blocking=False):
+            self._json(409, {"ok": False, "error": "A scan is running; try again when it's done."})
+            return
+        try:
+            self._json(200, fn())
         except ValueError as e:
             self._json(400, {"ok": False, "error": str(e)})
         except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request

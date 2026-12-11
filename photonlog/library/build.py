@@ -335,6 +335,30 @@ def _subtitle(sessions: list[dict], sites: dict) -> str:
     return " · ".join(parts)
 
 
+def session_position(row: dict, sites: dict) -> tuple[float, float] | None:
+    """Where a session was: its site's position, else the GPS position its files carry."""
+    site = sites.get(row.get("site") or "") or {}
+    if site.get("lat") is not None and site.get("lon") is not None:
+        return float(site["lat"]), float(site["lon"])
+    return (float(row["gps"][0]), float(row["gps"][1])) if row.get("gps") else None
+
+
+def add_weather(sessions: list[dict], sites: dict, cache: dict | None = None) -> None:
+    """Each session's weather (core/weather.py) from what was looked up before: never goes online."""
+    from ..core import weather
+
+    cache = weather.load() if cache is None else cache
+    if not cache:
+        return
+    for s in sessions:
+        pos = session_position(s, sites)
+        start = datetime.fromisoformat(s["start"]).replace(tzinfo=None) if s.get("start") else None
+        end = datetime.fromisoformat(s["end"]).replace(tzinfo=None) if s.get("end") else None
+        w = weather.summary(cache, *pos, start, end) if pos else None
+        if w:
+            s["weather"] = w
+
+
 def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     t0 = time.perf_counter()
     cfg = load_config(config_path)
@@ -403,6 +427,8 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
                         "stacksets": sets_by_target[key],
                         # the ★ picked one (config/heroes.yaml), else the newest processed image
                         "hero": heroes.hero_json(versions, heroes.chosen(picked_heroes, info))})
+
+    add_weather(sessions, sites)
 
     # targets cut out of plate-solved frames (config/crops.yaml): no sessions of their own
     from .crops import crop_targets

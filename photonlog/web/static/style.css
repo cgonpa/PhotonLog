@@ -1195,3 +1195,10 @@ details[open] .su-more::before { content: "▾ "; }
 .su-foot { display: flex; justify-content: flex-end; align-items: center; gap: 1rem; padding: 1rem 1.6rem 1.3rem; border-top: 1px solid var(--dust); }
 .su-err { flex: 1; font-size: 0.8rem; color: #e0b070; }
 @media (max-width: 620px) { .su-site { grid-template-columns: 1fr 1fr; } .su-where { text-align: left; } }
+
+/* ---------- the weather on your nights ---------- */
+.sessions-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+.sessions-head .section-label { margin-bottom: 0.6rem; }
+.wx-btn { min-height: 30px; padding: 0.35rem 0.75rem; margin-bottom: 0.6rem; }
+.wx-ico { width: 0.9rem; height: 0.9rem; vertical-align: -0.15rem; margin-right: 0.3rem; color: var(--fog); }
+.wx-dew { width: 0.8rem; height: 0.8rem; vertical-align: -0.1rem; fill: #7fb0d4; }
