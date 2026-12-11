@@ -110,6 +110,11 @@ This makes `../STACKING/NGC 7331_2026-09-11+2026-10-12/` (`stacking_dir` in `con
 stack and receipt land in the set's folder. The scan reads receipts there too. Hard links need the set on the
 same drive as `Raw_Seestar`. `--exposure 20` keeps one sub length; `--dry-run` only lists.
 
+Hard links don't work across drives, on disks formatted exFAT or FAT, or on most network shares (SMB).
+`stacking_links` in `config/library.yaml` says what a set holds instead: `hard` (the default), `symlink` (links that
+point at the subs, across drives too; Windows needs Developer Mode for them) or `copy` (copies of the subs: works
+anywhere and takes their space).
+
 **Afterwards:** move the stack and its receipt, together, to `PROCESSED` (Rescan finds them there), then remove
 the set: *Remove* next to it in the target's window, or
 
@@ -117,10 +122,24 @@ the set: *Remove* next to it in the target's window, or
 python -m photonlog stackset --remove "NGC 7331_2026-09-11+2026-10-12"
 ```
 
-Remove deletes only the files that are hard links to a sub still in `Raw_Seestar` (checked file by file), and
-refuses while the set holds a stack (`.fits`) or a receipt. Anything else (the wizard's sketch, a cache left by
+Remove deletes only the files that are links to a sub still in `Raw_Seestar`, or copies of one with the same
+bytes (checked file by file), and refuses while the set holds a stack (`.fits`) or a receipt. Anything else (the wizard's sketch, a cache left by
 a crash) stays and is listed; the folder goes once it is empty. `python -m photonlog stackset --list` shows every
 set with its nights. Explorer shows a set's folder at the full size of its subs, but it takes no extra space.
+
+## Drives and network shares
+
+Your folders can be on an external drive or a NAS. Two things keep a drive that isn't there from costing you
+anything:
+
+- **A scan never forgets a folder that went missing.** Each scan notes how many nights and images it found in each
+  folder. If a folder that held some is missing or empty at the next scan (a drive unplugged, a share that didn't
+  mount), the scan stops before changing anything, and says which folder: the page, its previews and the last
+  scan stay as they were. Connect it and press Rescan. A folder you take out of Settings or point elsewhere isn't
+  checked; to scan an emptied folder anyway, `python -m photonlog build --allow-missing`.
+- **Stacking sets on a share:** set `stacking_links` to `symlink` or `copy` (above).
+
+Keep `cache/` on the computer itself: previews are read often, and a share is slower.
 
 ## Names that say which stack an image came from
 
