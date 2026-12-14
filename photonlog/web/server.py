@@ -343,6 +343,10 @@ class Handler(SimpleHTTPRequestHandler):
             q = parse_qs(url.query)
             self._stardist((q.get("frame") or [""])[0], bool(q.get("kept")))
             return
+        if url.path == "/api/snr":
+            q = parse_qs(url.query)
+            self._snr((q.get("target") or [""])[0])
+            return
         if url.path == "/api/motion":
             q = parse_qs(url.query)
             self._motion((q.get("frame") or [""])[0])
@@ -408,14 +412,16 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in ("/api/wishlist", "/api/catalog", "/api/export", "/api/solve", "/api/crops", "/api/stackset",
                     "/api/post", "/api/redo", "/api/solveall", "/api/post/open", "/api/post/preview", "/api/video", "/api/video/cancel", "/api/video/plan", "/api/video/favourite", "/api/video/delete", "/api/hero", "/api/rotate",
-                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/weather", "/api/notes"):
+                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/weather", "/api/notes", "/api/snr"):
             try:
                 body = guard.read_json(self, MAX_BODY)
             except guard.Refused as e:
                 self._json(e.status, {"ok": False, "error": str(e)})
                 self.close_connection = True       # what is left of a refused body is not read
                 return
-            if path == "/api/setup":
+            if path == "/api/snr":
+                self._snr(str(body.get("target") or ""), start=True)
+            elif path == "/api/setup":
                 self._setup_save(body)
             elif path == "/api/setup/pick":
                 self._api(lambda: setup.pick_folder(str(body.get("title") or "Pick a folder"), str(body.get("start") or "")))
@@ -713,6 +719,45 @@ class Handler(SimpleHTTPRequestHandler):
                              # the photo can show one colour's stars alone with a starless copy beside it
                              "starless": starlight.starless_of(image) is not None, "bands": starlight.BANDS})
         except stardist.StarDistError as e:
+            self._json(400, {"ok": False, "error": str(e)})
+        except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
+            traceback.print_exc()
+            self._json(500, {"ok": False, "error": f"{type(e).__name__}: {e}"})
+
+    def _snr_plan(self, key: str):
+        from ..library import snr
+        from ..library.build import _resolve, load_config
+        cfg = load_config()
+        data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+        t = next((x for x in data["targets"] if x["key"] == key), None)
+        if t is None:
+            return None, None, data
+        index = snr.fits_index([_resolve(p) for p in cfg.get("processed_dirs") or []] + [_resolve(cfg["stacking_dir"])])
+        return t, snr.plan(t, _resolve(cfg["raw_dir"]), int(cfg["night_cutoff_hour"]), index), data
+
+    def _snr(self, key: str, start: bool = False) -> None:
+        """A nebula's or a galaxy's signal to noise from its raw subs (library/snr.py): what was measured before, or
+        how far the measuring has got; `start` (POST) sets it going. {"possible": false, "why": …} where there is
+        nothing to measure (not a nebula or a galaxy, a mosaic, no final, the subs of a night of it gone)."""
+        from ..library import snr
+        try:
+            t, p, data = self._snr_plan(key)
+            if t is None or not p["possible"]:
+                self._json(200, {"ok": True, "possible": False, **({k: v for k, v in (p or {}).items() if k != "possible"})})
+                return
+            kept = snr.known(t, p)
+            job = snr.job(key)
+            if kept is not None and not (job and job["state"] == "running"):
+                self._json(200, {"ok": True, "possible": True, **{k: v for k, v in kept.items() if k != "stamp"}})
+                return
+            if start:
+                job = snr.start(t, p, data["sessions"], data.get("sites") or {})
+            if job and job["state"] in ("running", "failed"):
+                self._json(200, {"ok": True, "possible": True, "job": job})
+                return
+            self._json(200, {"ok": True, "possible": True, "none": True, "subs": p["subs"],
+                             "nights": len(p["nights"]), "final": p["final"][1].name})
+        except snr.SnrError as e:
             self._json(400, {"ok": False, "error": str(e)})
         except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
             traceback.print_exc()

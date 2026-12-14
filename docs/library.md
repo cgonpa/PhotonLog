@@ -54,6 +54,26 @@ Timeline and under the picture, and the search box finds them. They are kept in 
 name and then by night (`YYYY-MM-DD`) or file name, so a rescan or a moved library keeps them; you can edit the
 file by hand too (then press Rescan). Like the rest of `config/`, git ignores it.
 
+## Signal to noise: what more hours would buy
+
+On the page of a nebula or a galaxy, *Measure from the subs* works out how clean the faint parts of the target are in
+the stack behind its ★ picture, and how much more integration would help. It needs every night of that stack's raw
+subs in the target's `_sub` folder (a stack whose subs were deleted, or a mosaic, says so and shows nothing). It
+reads each sub once, a minute or two for a thousand subs, and keeps the result in `cache/snr/<target>.json` until
+the subs or the stack change.
+
+- **S/N** is the faint light (the parts of the target between 3 and 30 times the sky's noise) against the noise of
+  the sky round it, measured on the stack's own pixels, binned to about 9″.
+- **The nights:** each sub is set on the stack by its stars and the subs of a night are averaged plainly; how much of
+  the faint light a night caught comes from how bright the stack's stars came out in it (its transparency: haze or
+  dew on the window show here), its noise from its own sky.
+- **Ahead:** S/N grows as t<sup>p</sup>. p is measured from how S/N grew within your nights (1/16, 1/4 and all of a
+  night, hours-weighted); 0.5 is the ideal √t, less means some noise doesn't average away (often for want of
+  dithering). The tiles and the dashed line use your p; the shaded band runs up to √t.
+- **Nights on disk not in the stack** show as a hollow point: what stacking them in would give.
+- *The nights, and how it is measured* folds out each night's sky (ADU/s above the camera's bias), transparency, S/N
+  and growth, and whether the nights add up when stacked all together.
+
 ## Where the numbers come from
 
 | Shown | Source |

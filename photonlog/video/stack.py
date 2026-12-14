@@ -37,6 +37,7 @@ import cv2
 import numpy as np
 
 from ..cards import i18n, post, render as cards_render
+from ..library import snr as snr_measure
 from . import frames as fr
 from . import tour as tr
 from .encode import Encoder, VideoError, find_ffmpeg
@@ -209,36 +210,8 @@ def _means(frames: list, cat: np.ndarray, tangent: tuple[float, float], tangent_
     return out, counts, secs, sorted(exps), cov / used
 
 
-def _sky_off(m: np.ndarray) -> np.ndarray:
-    """A mean with its sky taken off, colour by colour (a smooth background from a 24× smaller median)."""
-    out = np.empty_like(m)
-    for c in range(m.shape[2]):
-        ch = m[..., c]
-        small = cv2.resize(ch, (max(ch.shape[1] // 24, 8), max(ch.shape[0] // 24, 8)), interpolation=cv2.INTER_AREA)
-        out[..., c] = ch - cv2.resize(cv2.medianBlur(small, 5), (ch.shape[1], ch.shape[0]), interpolation=cv2.INTER_LINEAR)
-    return out
-
-
-def _snr(means: list[np.ndarray], cover: np.ndarray) -> list[float]:
-    """The faint light's signal to noise in each mean (see the module's words)."""
-    inside = cover > 0.5
-    grey = lambda m: _sky_off(m.astype(np.float32)).sum(axis=2)        # noqa: E731
-    d = grey(means[-1])
-    # the noise on the darkest part of the deepest mean's sky only: no star, no nebula there to count as noise
-    # (picked on a blurred copy, so the pick doesn't favour the pixels whose own noise happens to be low there)
-    ds = cv2.GaussianBlur(d, (0, 0), 4)
-    sky = inside & (ds < np.percentile(ds[inside][::5], 40))
-
-    def noise(g: np.ndarray) -> float:
-        v = g[sky][::3]
-        return 1.4826 * float(np.median(np.abs(v - np.median(v)))) + 1e-6
-
-    nd = noise(d)
-    faint = inside & (d > 3 * nd) & (d < 30 * nd)
-    if faint.sum() < 200:                          # hardly any: the brightest part there is, stars aside
-        faint = inside & (d > np.percentile(d[inside], 97)) & (d < np.percentile(d[inside], 99.5))
-    signal = float(np.median(d[faint]))
-    return [signal / noise(grey(m)) for m in means]
+_sky_off = snr_measure.sky_off       # the measure is shared with the target page's signal to noise (library/snr.py)
+_snr = snr_measure.faint_snr
 
 
 def _stretch(means: list[np.ndarray], cover: np.ndarray) -> list[np.ndarray]:

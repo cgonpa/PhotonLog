@@ -775,6 +775,7 @@
             <thead><tr><th>Stack</th><th>Saved</th><th>How</th><th class="r">Frames</th><th class="r">Hours</th><th>Nights used</th></tr></thead>
             <tbody>${t.stacks.slice().reverse().map(stackRow).join("")}</tbody>
           </table>${t.stacks.some((s) => !s.exact) ? `<p class="footnote">~ No record of which subs went in: the frames are shared out over the subs captured by then.</p>` : ""}</div>` : ""}
+        ${snrShown(t) ? `<section class="snr" id="snrBox"></section>` : ""}
         <div class="sessions-head"><h3 class="section-label dim">Sessions</h3>${weatherBtn(t, ss)}</div>
         <div class="table-wrap"><table class="sessions">
           <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th><th>Location</th><th>Filter</th><th class="r">Frames</th><th class="r">Shutter</th><th class="r">Gain</th><th class="r">Hours</th><th>Window</th><th>Moon</th><th>Sky</th><th>In stacks</th></tr></thead>
@@ -795,6 +796,7 @@
     ($("#modalBack") || $("#modalClose")).focus();
     history.replaceState(null, "", `#t=${encodeURIComponent(key)}`);
     if (sv) loadSurvey(t, sv);
+    if (snrShown(t)) loadSnr(t);
     if (t.hero && !t.crop) heroRedoHint(t);
   }
 
@@ -875,6 +877,156 @@
       <div class="stat-box"><div class="stat-box-val">${int(a.nights.size)}</div><div class="stat-box-key">Nights</div></div>
       <div class="stat-box"><div class="stat-box-val">${a.frames ? int(a.frames) : "—"}</div><div class="stat-box-key">Subframes</div></div>
     </div>`;
+  }
+
+  // ---------- signal to noise: what more hours would buy, from the raw subs (library/snr.py) ----------
+  const SNR_KINDS = new Set(["Galaxy", "Emission Nebula", "Reflection Nebula", "Planetary Nebula", "Dark Nebula", "Supernova Remnant"]);
+  const SNR_STEPS = [1, 2, 5];                       // the hours marked on the forecast
+  const SNR_SEC_PER_SUB = 0.1;                       // about how long a sub takes to read and set on the final
+  const snrShown = (t) => SNR_KINDS.has(t.category) && !t.crop && !t.mosaic;
+  const hLabel = (h) => (h >= 10 ? nf0.format(h) : nf1.format(h)) + " h";
+  const pctRange = (a, b) => (Math.round(a) === Math.round(b) ? `${nf0.format(a)}` : `${nf0.format(Math.min(a, b))}–${nf0.format(Math.max(a, b))}`);
+
+  /** The page's section: what was measured before, else a button to measure (reads every sub, a few minutes), and
+   *  the measuring followed while it runs. Nothing is saved by the page itself: the PC keeps what it measured. */
+  async function loadSnr(t) {
+    const box = $("#snrBox");
+    const here = () => modalTarget === t && box.isConnected;
+    const head = `<h3 class="section-label dim">Signal to noise <small>what more hours would buy</small></h3>`;
+    const url = `api/snr?target=${encodeURIComponent(t.key)}`;
+    const show = (j) => {
+      if (!here()) return;
+      if (!j.possible) {
+        box.innerHTML = j.why === "subs missing" ? `${head}<p class="muted">Measured from the raw subs only: the subs of
+          ${j.missing.map(fmtDayYear).join(", ")} aren't on disk, so this one can't be.</p>` : "";
+        if (j.why !== "subs missing") box.remove();
+        return;
+      }
+      if (j.job?.state === "running") {
+        const pct = j.job.total ? Math.round(100 * j.job.done / j.job.total) : 0;
+        box.innerHTML = `${head}<p class="muted">Reading the subs and setting each one on the stack… ${int(j.job.done)} of ${int(j.job.total)}</p>
+          <div class="snr-progress"><div style="width:${pct}%"></div></div>`;
+        setTimeout(() => here() && api(url).then(show, fail), 2000);
+        return;
+      }
+      if (j.none || j.job?.state === "failed") {
+        const mins = Math.max(1, Math.round(j.subs * SNR_SEC_PER_SUB / 60));
+        box.innerHTML = `${head}${j.job?.error ? `<p class="muted">${esc(j.job.error)}</p>` : ""}
+          <p class="snr-lead">Measured from your raw subs, never from a finished stack: ${int(j.subs || 0)} subs over ${j.nights} night${j.nights === 1 ? "" : "s"},
+          each set on ${esc(j.final || "the stack")}. It reads every sub once (about ${mins} min) and keeps the result.</p>
+          <button type="button" class="ghost-btn" data-snr-measure>Measure from the subs</button>`;
+        box.querySelector("[data-snr-measure]").addEventListener("click", () =>
+          api("api/snr", { target: t.key }).then(show, fail));
+        return;
+      }
+      box.innerHTML = head + snrHtml(j);
+    };
+    const fail = (err) => { if (here()) box.innerHTML = `${head}<p class="muted">${esc(err.message)}</p>`; };
+    api(url).then(show, fail);
+  }
+
+  function snrHtml(j) {
+    const f = j.final, T = f.hours, p = j.growth.low, ideal = j.growth.ideal, S = f.snr;
+    const after = (h, q) => S * Math.pow((T + h) / T, q);
+    const tiles = SNR_STEPS.map((h) => `<div class="snr-tile"><div class="snr-tile-v">${snrRange(after(h, p), after(h, ideal))}</div>
+      <div class="snr-tile-d">+${pctRange(100 * (after(h, p) / S - 1), 100 * (after(h, ideal) / S - 1))} %</div>
+      <div class="snr-tile-k">S/N after +${h} h</div></div>`).join("") +
+      `<div class="snr-tile"><div class="snr-tile-v">+${pctRange(T * (Math.pow(2, 1 / ideal) - 1), T * (Math.pow(2, 1 / p) - 1))}<small>h</small></div>
+      <div class="snr-tile-d">to S/N ${nf1.format(2 * S)}</div><div class="snr-tile-k">to double the S/N</div></div>`;
+    const outside = j.nights.filter((n) => !f.nights.some((x) => x.date === n.date));
+    const spare = outside.length ? ` · ${outside.map((n) => shortDay(n.date)).join(", ")} on disk, not stacked: S/N ≈ ${nf1.format(Math.sqrt(S * S + outside.reduce((a, n) => a + n.snr * n.snr, 0)))} with ${outside.length === 1 ? "it" : "them"}` : "";
+    const lead = `<p class="snr-lead"><b>${hLabel(T)}</b> stacked · S/N <b>${nf1.format(S)}</b>${spare}</p>`;
+    return `${lead}<div class="snr-tiles">${tiles}</div>${snrChart(j)}${snrNights(j)}`;
+  }
+
+  const snrRange = (a, b) => (nf1.format(a) === nf1.format(b) ? nf1.format(a) : `${nf1.format(Math.min(a, b))}–${nf1.format(Math.max(a, b))}`);
+  const shortDay = (iso) => new Date(iso + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+
+  /** S/N against hours: the stack's nights added up one by one (each point named), carried on ahead as your subs
+   *  grew (dashed) within a band up to the ideal √t, and the nights on disk not in the stack yet. */
+  function snrChart(j) {
+    const f = j.final, T = f.hours, p = j.growth.low, ideal = j.growth.ideal, S = f.snr, end = T + SNR_STEPS[SNR_STEPS.length - 1];
+    // the path so far: the stack's nights in order, each by the share of its subs the stack used
+    let hSum = 0, s2 = 0;
+    const share = (n) => { const fn = f.nights.find((x) => x.date === n.date); return fn ? Math.min(1, fn.frames / Math.max(n.subs, 1)) : 0; };
+    const path = [{ x: 0, y: 0 }, ...j.nights.filter((n) => share(n) > 0).map((n) => {
+      hSum += f.nights.find((x) => x.date === n.date).hours;
+      s2 += n.snr * n.snr * share(n);
+      return { n, x: hSum, y: Math.sqrt(s2) };
+    })];
+    path[path.length - 1] = { ...path[path.length - 1], x: T, y: S };         // the last night's point is today
+    const outside = j.nights.filter((n) => !f.nights.some((x) => x.date === n.date));
+    const spare = outside.length ? { x: T + outside.reduce((a, n) => a + n.hours, 0), y: Math.sqrt(S * S + outside.reduce((a, n) => a + n.snr * n.snr, 0)) } : null;
+    const ahead = (q) => (h) => S * Math.pow(h / T, q);
+    const yMax = Math.max(ahead(ideal)(end), spare ? spare.y : 0) * 1.12;
+    const W = 640, H = 280, L = 40, R = 132, TP = 22, B = 34;
+    const X = (h) => L + (h / end) * (W - L - R), Y = (v) => TP + (1 - v / yMax) * (H - TP - B);
+    const curve = (fn, a, b) => { const pts = []; for (let i = 0; i <= 60; i++) { const h = a + (b - a) * i / 60; pts.push([X(h), Y(fn(h))]); } return pts; };
+    const d = (pts) => "M" + pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L");
+    const hiPts = curve(ahead(ideal), T, end), loPts = curve(ahead(p), T, end);
+    const band = `${d(hiPts)}L${loPts.reverse().map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L")}Z`;
+    const yStep = yMax > 24 ? 5 : yMax > 10 ? 2 : 1;
+    const yTicks = []; for (let v = 0; v <= yMax; v += yStep) yTicks.push(v);
+    const xStep = end > 12 ? 4 : end > 6 ? 2 : 1;
+    const xTicks = []; for (let h = 0; h <= end + 1e-9; h += xStep) xTicks.push(h);
+    const grid = yTicks.map((v) => `<line class="snr-grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/>
+      <text class="snr-ax" x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${v}</text>`).join("") +
+      xTicks.map((h) => `<text class="snr-ax" x="${X(h)}" y="${H - B + 18}" text-anchor="middle">${h} h</text>`).join("");
+    const marks = SNR_STEPS.map((h) => {
+      const x = X(T + h), yi = Y(ahead(ideal)(T + h)), yp = Y(ahead(p)(T + h));
+      const tip = `<div class="tip-k">+${h} h · ${hLabel(T + h)} in all</div>S/N <span class="tip-v">${snrRange(ahead(p)(T + h), ahead(ideal)(T + h))}</span>
+        <br>t<sup>${nf1.format(p)}</sup> as your subs grew, up to the ideal √t`;
+      return `<line class="snr-tick" x1="${x}" x2="${x}" y1="${yp}" y2="${yi}"/>
+        <rect class="snr-hit" x="${x - 12}" y="${yi - 12}" width="24" height="${yp - yi + 24}" data-tip="${esc(tip)}"/>`;
+    }).join("");
+    const nightTip = (n, y, last) => `<div class="tip-k">${last ? "Today · " : "After "}${fmtDayYear(n.date)}</div>${esc(n.site_name || "?")}${n.bortle ? ` (Bortle ${n.bortle})` : ""}${n.moon_illum != null ? ` · Moon ${n.moon_illum} %` : ""}
+      <br>Sky ${nf1.format(n.sky_adu_s)} ADU/s · transparency ${n.transparency_pct} %<br>That night alone: S/N ${nf1.format(n.snr)}
+      <br>The stack's nights up to here: S/N <span class="tip-v">${nf1.format(y)}</span>`;
+    const points = path.slice(1).map((pt, i, all) => {
+      const last = i === all.length - 1;
+      const label = last ? `Today · ${hLabel(T)} · S/N ${nf1.format(S)}` : shortDay(pt.n.date);
+      return `<circle class="${last ? "snr-now" : "snr-dot"}" cx="${X(pt.x)}" cy="${Y(pt.y)}" r="${last ? 6 : 5}"/>
+        <text class="${last ? "snr-now-t" : "snr-dot-t"}" x="${X(pt.x) - 9}" y="${Y(pt.y) - 9}" text-anchor="end">${label}</text>
+        <circle class="snr-hit" cx="${X(pt.x)}" cy="${Y(pt.y)}" r="13" data-tip="${esc(nightTip(pt.n, pt.y, last))}"/>`;
+    }).join("");
+    const spareMark = spare ? `<line class="snr-spare-l" x1="${X(T)}" y1="${Y(S)}" x2="${X(spare.x)}" y2="${Y(spare.y)}"/>
+      <circle class="snr-spare" cx="${X(spare.x)}" cy="${Y(spare.y)}" r="5"/>
+      <text class="snr-dot-t" x="${X(spare.x) - 6}" y="${Y(spare.y) - 11}" text-anchor="end">+ ${outside.map((n) => shortDay(n.date)).join(", ")}, on disk</text>
+      <circle class="snr-hit" cx="${X(spare.x)}" cy="${Y(spare.y)}" r="13" data-tip="${esc(`<div class="tip-k">Already on disk, not in the stack</div>${outside.map((n) => `${fmtDayYear(n.date)} · ${hLabel(n.hours)} · S/N ${nf1.format(n.snr)} alone`).join("<br>")}<br>Stacked in: S/N <span class="tip-v">${nf1.format(spare.y)}</span>`)}"/>` : "";
+    return `<figure class="snr-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Signal to noise against hours: today ${nf1.format(S)} at ${hLabel(T)}. ${SNR_STEPS.map((h) => `+${h} h: ${snrRange(ahead(p)(T + h), ahead(ideal)(T + h))}`).join(", ")}">
+      ${grid}<line class="snr-base" x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}"/>
+      <text class="snr-ax snr-ax-t" x="${L}" y="${TP - 8}">S/N of the faint light</text>
+      <path class="snr-band" d="${band}"/>
+      <path class="snr-curve" d="${d(path.map((pt) => [X(pt.x), Y(pt.y)]))}"/>
+      <path class="snr-curve ahead" d="${d(curve(ahead(p), T, end))}"/>
+      <text class="snr-dot-t" x="${X(end) + 8}" y="${Y(ahead(p)(end)) + 4}">${hLabel(end)} · S/N ${snrRange(ahead(p)(end), ahead(ideal)(end))}</text>
+      ${marks}${spareMark}${points}</svg>
+      <figcaption>Dashed: S/N ∝ t<sup>${nf1.format(p)}</sup>, as your subs grew · shaded: up to the ideal √t</figcaption></figure>`;
+  }
+
+  /** Whether the nights added up as they should when stacked all together. */
+  function snrTogether(j) {
+    const tg = j.together;
+    return `<p class="snr-check">Stacked all together, your nights reach ${nf0.format(100 * tg.ratio)} % of what they promise one by one
+      (S/N ${nf1.format(tg.measured)} of ${nf1.format(tg.predicted)})${tg.ratio >= 0.9 ? ": they add up as they should." : tg.ratio >= 0.75 ? ": the same story as within a night, a little less than √t." :
+      ": clearly short. Something besides the hours holds this one back, so more hours will buy less than even the dashed line says."}</p>`;
+  }
+
+  function snrNights(j) {
+    const rows = j.nights.map((n) => `<tr><td>${fmtDayYear(n.date)}</td>
+      <td>${esc(n.site_name || "—")}${n.bortle ? ` <small>B${n.bortle}</small>` : ""}</td><td class="r">${n.moon_illum != null ? `${n.moon_illum} %` : "—"}</td>
+      <td class="r">${nf1.format(n.sky_adu_s)}</td><td class="r">${n.transparency_pct} %</td>
+      <td class="r">${n.exposures.map((e) => `${nf0.format(e)} s`).join(" + ")}</td><td class="r">${hrs(n.hours * 3600)}</td>
+      <td class="r">${nf1.format(n.snr)}</td><td class="r">${nf1.format(n.snr2_per_hour)}</td><td class="r">${n.growth != null ? `t<sup>${nf1.format(n.growth)}</sup>` : "—"}</td></tr>`).join("");
+    return `<details class="snr-table"><summary>The nights, and how it is measured</summary><div class="table-wrap"><table class="sessions">
+      <thead><tr><th>Night</th><th>Location</th><th class="r">Moon</th><th class="r" title="The sky's light above the camera's bias, per second">Sky ADU/s</th>
+      <th class="r" title="How bright the same stars came out, per second of exposure; the best night 100 %">Transparency</th><th class="r">Shutter</th><th class="r">Hours</th>
+      <th class="r">S/N</th><th class="r">S/N² an hour</th><th class="r" title="How S/N grew within the night">Grew as</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>${snrTogether(j)}
+      <p class="footnote">S/N: the faint parts of the target against the noise of the sky round them, ${nf1.format(j.scale_arcsec)}″ a pixel. From
+      ${int(j.nights.reduce((a, n) => a + n.subs, 0))} raw subs, each set on ${esc(j.final.file)} by its stars and averaged plainly night by night; each
+      night's share of the faint light by how bright the same stars came out (its transparency). Ahead, S/N grows as t<sup>p</sup>: p measured within your
+      nights (hours-weighted), the ideal √t being p = 0.5.</p></details>`;
   }
 
   function loadSurvey(t, v) {
