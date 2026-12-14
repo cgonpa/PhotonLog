@@ -59,7 +59,8 @@ Run it again if you move the PhotonLog folder.
   `siril_settings` in `config/library.yaml`. If PhotonLog can't find `siril-cli`, set `siril_cli` to it, for
   example `/Applications/Siril.app/Contents/MacOS/siril-cli`.
 - **Stacking sets** are hard links, so `stacking_dir` must be on the same disk as `raw_dir`, as on Windows.
-  Disks formatted exFAT or FAT (many external drives) can't hold hard links at all: keep stacking sets on
-  an APFS or ext4 disk.
+  Disks formatted exFAT or FAT (many external drives) and most network shares can't hold hard links at all: keep
+  stacking sets on an APFS or ext4 disk, or set `stacking_links` to `symlink` or `copy`
+  ([docs/library.md](library.md#drives-and-network-shares)).
 - **Folder and file names** are case-sensitive on Linux (and on case-sensitive Mac volumes): `M 31_sub` and
   `m 31_sub` are two folders there.
