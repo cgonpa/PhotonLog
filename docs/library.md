@@ -46,6 +46,14 @@ The **Sky** column shows the mean cloud cover over the session's window and its 
 marks a night when the air came within 3 °C (5 °F) of its dew point, when optics fog without a dew heater. Hover
 for the temperature range, humidity, dew point and wind. °F and mph where the browser's language is US English.
 
+## Your notes and ratings
+
+The pencil beside a night in a target's Sessions table, and the *Note* button under a picture, open a note
+and 1 to 5 stars (click the same star again to clear them). Notes show under the night in Sessions, on the
+Timeline and under the picture, and the search box finds them. They are kept in `config/notes.yaml` by target
+name and then by night (`YYYY-MM-DD`) or file name, so a rescan or a moved library keeps them; you can edit the
+file by hand too (then press Rescan). Like the rest of `config/`, git ignores it.
+
 ## Where the numbers come from
 
 | Shown | Source |
