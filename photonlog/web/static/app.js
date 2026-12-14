@@ -933,18 +933,10 @@
       <div class="snr-tile-k">S/N after +${h} h</div></div>`).join("") +
       `<div class="snr-tile"><div class="snr-tile-v">+${pctRange(T * (Math.pow(2, 1 / ideal) - 1), T * (Math.pow(2, 1 / p) - 1))}<small>h</small></div>
       <div class="snr-tile-d">to S/N ${nf1.format(2 * S)}</div><div class="snr-tile-k">to double the S/N</div></div>`;
-    const grows = j.growth.measured != null
-      ? `Within a night your subs grew it as t<sup>${nf1.format(j.growth.measured).replace(/0$/, "")}</sup>${j.growth.measured < 0.5 ? ", a little slower than the ideal √t (some noise doesn't average away without dithering)" : ", as the ideal √t"},
-         so each range runs from what your subs did to the ideal.` : "";
     const outside = j.nights.filter((n) => !f.nights.some((x) => x.date === n.date));
-    const spare = outside.length ? ` Not in it yet: ${outside.map((n) => `${fmtDayYear(n.date)} (${hLabel(n.hours)})`).join(", ")},
-      already on disk; stacked in, the S/N would be about ${nf1.format(Math.sqrt(S * S + outside.reduce((a, n) => a + n.snr * n.snr, 0)))}.` : "";
-    const lead = `<p class="snr-lead">The stack behind the picture holds <b>${hLabel(T)}</b> at an S/N of <b>${nf1.format(S)}</b>: the faint parts of the target
-      against the noise of the sky around them.${spare} Each hour buys less than the one before: at best the S/N grows as the square root of the hours. ${grows}</p>`;
-    return `${lead}<div class="snr-tiles">${tiles}</div>${snrChart(j)}${snrTogether(j)}${snrNights(j)}
-      <p class="footnote">From ${int(j.nights.reduce((a, n) => a + n.subs, 0))} raw subs, each set on ${esc(f.file)} by its stars and the subs of each night
-      averaged plainly; the faint light measured once on all the nights together, each night's share of it by how bright the same stars came out (its
-      transparency), the noise of each night on its own; ${nf1.format(j.scale_arcsec)}″ a pixel.</p>`;
+    const spare = outside.length ? ` · ${outside.map((n) => shortDay(n.date)).join(", ")} on disk, not stacked: S/N ≈ ${nf1.format(Math.sqrt(S * S + outside.reduce((a, n) => a + n.snr * n.snr, 0)))} with ${outside.length === 1 ? "it" : "them"}` : "";
+    const lead = `<p class="snr-lead"><b>${hLabel(T)}</b> stacked · S/N <b>${nf1.format(S)}</b>${spare}</p>`;
+    return `${lead}<div class="snr-tiles">${tiles}</div>${snrChart(j)}${snrNights(j)}`;
   }
 
   const snrRange = (a, b) => (nf1.format(a) === nf1.format(b) ? nf1.format(a) : `${nf1.format(Math.min(a, b))}–${nf1.format(Math.max(a, b))}`);
@@ -1009,8 +1001,7 @@
       <path class="snr-curve ahead" d="${d(curve(ahead(p), T, end))}"/>
       <text class="snr-dot-t" x="${X(end) + 8}" y="${Y(ahead(p)(end)) + 4}">${hLabel(end)} · S/N ${snrRange(ahead(p)(end), ahead(ideal)(end))}</text>
       ${marks}${spareMark}${points}</svg>
-      <figcaption>Solid: the nights of the stack, added up one by one. Dashed: more nights like those, the S/N growing as t<sup>${nf1.format(p)}</sup> as your subs did;
-      shaded up to the ideal √t. Ticks at +${SNR_STEPS.join(", +")} h.</figcaption></figure>`;
+      <figcaption>Dashed: S/N ∝ t<sup>${nf1.format(p)}</sup>, as your subs grew · shaded: up to the ideal √t</figcaption></figure>`;
   }
 
   /** Whether the nights added up as they should when stacked all together. */
@@ -1027,11 +1018,15 @@
       <td class="r">${nf1.format(n.sky_adu_s)}</td><td class="r">${n.transparency_pct} %</td>
       <td class="r">${n.exposures.map((e) => `${nf0.format(e)} s`).join(" + ")}</td><td class="r">${hrs(n.hours * 3600)}</td>
       <td class="r">${nf1.format(n.snr)}</td><td class="r">${nf1.format(n.snr2_per_hour)}</td><td class="r">${n.growth != null ? `t<sup>${nf1.format(n.growth)}</sup>` : "—"}</td></tr>`).join("");
-    return `<details class="snr-table"><summary>The nights, one by one</summary><div class="table-wrap"><table class="sessions">
+    return `<details class="snr-table"><summary>The nights, and how it is measured</summary><div class="table-wrap"><table class="sessions">
       <thead><tr><th>Night</th><th>Location</th><th class="r">Moon</th><th class="r" title="The sky's light above the camera's bias, per second">Sky ADU/s</th>
       <th class="r" title="How bright the same stars came out, per second of exposure; the best night 100 %">Transparency</th><th class="r">Shutter</th><th class="r">Hours</th>
       <th class="r">S/N</th><th class="r">S/N² an hour</th><th class="r" title="How S/N grew within the night">Grew as</th></tr></thead>
-      <tbody>${rows}</tbody></table></div></details>`;
+      <tbody>${rows}</tbody></table></div>${snrTogether(j)}
+      <p class="footnote">S/N: the faint parts of the target against the noise of the sky round them, ${nf1.format(j.scale_arcsec)}″ a pixel. From
+      ${int(j.nights.reduce((a, n) => a + n.subs, 0))} raw subs, each set on ${esc(j.final.file)} by its stars and averaged plainly night by night; each
+      night's share of the faint light by how bright the same stars came out (its transparency). Ahead, S/N grows as t<sup>p</sup>: p measured within your
+      nights (hours-weighted), the ideal √t being p = 0.5.</p></details>`;
   }
 
   function loadSurvey(t, v) {
