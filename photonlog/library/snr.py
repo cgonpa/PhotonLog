@@ -6,24 +6,29 @@ signal is their median, the noise the spread of the darkest 40 % of the referenc
 nebula to count as noise), both after each image's own smooth sky is taken off (sky_off). Every image is measured on
 the reference's pixels: measured on its own, each stack would read about the same, as the band moves with its noise.
 
-A target's signal to noise (the target page, nebulae and galaxies only):
-  - the final: the linear stack behind the target's ★ picture (its Siril or StackingWizard FITS, never a processed
-    copy), else the biggest stack of the target still on disk. Its pixels are the reference.
-  - the nights: the Seestar's own stack of each session (Raw_Seestar/<target>/Stacked_*.fit), linear and carrying
-    the scope's plate solve. A night of two sessions has two; together they are the night.
-All are binned to the Bayer cell's size (2×2 camera pixels, a drizzled stack 4× or 6×), the final set on the sky by
-its stars matched to the deepest night's (asteroids.sky_map), each night set on the final by its own plate solve,
-nearest pixel (no interpolation, so a night's noise is what it is), then measured binned 2×2 once more (9.2"/px on
-the S50 Pro): finer than that, how each stacker interpolates its subs shows in the noise. Stacked from the same subs,
-Siril's stack and the Seestar's measure within 3 % of each other.
+A target's signal to noise (the target page: nebulae and galaxies, not mosaics, with the subs of every night of the
+stack behind the ★ picture still on disk), worked out from the raw subs, never from a stack someone else made:
+  - every sub of every night is set on the final's pixels (the final binned to the Bayer cell's size; its stars are
+    the catalogue each sub is matched to, its rotation carried from one sub to the next through the night) and the
+    subs of each night averaged plainly, nearest pixel, so a night's noise is what it is;
+  - the noise of each night is measured on its own mean (it follows the sky's brightness as photon noise should);
+  - the signal of each night is NOT measured on its own mean: what is left of the faint light once the sky is taken
+    off moves with the Moon's and the town's gradients from night to night. The faint light is measured once, on all
+    the nights together, and each night's share of it follows its stars: how bright the same stars come out in its
+    subs (its transparency and its exposures: the final's own stars in a fixed aperture, the sky round each taken
+    off, so how sharp the stars are doesn't count). Dew on the window or haze shows here: on M 33's Sep 11 night
+    the stars lost 60 % of their light after midnight while the sky stayed as dark;
+  - the check: for sky-limited subs S/N² per hour goes as transparency² / sky, and the nights follow it;
+  - each night's sky: the middle of its subs above the camera's BIAS, per second.
+From the nights: the S/N each gives per hour (alone and per site), how S/N grows within a night (measured at a
+sixteenth, a quarter and all of its subs: t^p, p = 0.5 for pure photon noise) and how the nights add up together.
 
-The forecast is from hours alone: the noise falls as 1/√t, so T + Δ hours leave √(T / (T + Δ)) of today's noise,
-and halving it takes 3 T more. The nights are its check: added up as √(Σ S/N²), each night counted by the share of
-its frames the final used, they should give the final's own S/N. Where they give clearly more (M 33: the galaxy fills
-the frame, its faint halo and each night's gradients don't average away), more hours buy less than √t says, and the
-page says so.
+The forecast for T + Δ hours: today's noise × (T / (T + Δ))^p, a band from the ideal p = 0.5 to the p your subs
+grew by (about 0.4 with the Seestar: some noise doesn't average away without dithering). Per site, the hours at
+that site's rate: noise × (S² / (S² + r Δ))^p, S today's S/N, r the site's S/N² per hour.
 
-Kept in cache/snr/<target>.json, measured again when a stack it read changes.
+Kept in cache/snr/<target>.json, measured again when the subs or the final change. Measuring reads every sub (a few
+minutes a target), so the page asks for it with a button and follows it while it runs.
 """
 
 from __future__ import annotations
@@ -32,7 +37,9 @@ import json
 import math
 import re
 import threading
+import time
 import warnings
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
@@ -42,18 +49,17 @@ import numpy as np
 from ..core.paths import CACHE_DIR
 
 SNR_DIR = CACHE_DIR / "snr"
-VERSION = 1
+VERSION = 2
 KINDS = ("Galaxy", "Emission Nebula", "Reflection Nebula", "Planetary Nebula", "Dark Nebula", "Supernova Remnant")
-MEASURE_BIN = 2             # the cell grid binned once more before measuring (see the module's words)
-MIN_OVERLAP = 0.5           # a night with less of its own frame than this on the final is left out (framed elsewhere)
-SHORT = 0.85                # the nights add up to this much more than the final measures, or worse: said on the page
+MEASURE_BIN = 2             # the cell grid binned once more before measuring (9.2"/px on the S50 Pro)
+TURN = (0, 8, -8, 16, -16, 24, -24)     # degrees tried round the last rotation that matched (as the stacking video)
+CHECKPOINTS = (16, 4)       # a night's mean also kept at 1/16 and 1/4 of its subs, for how S/N grows
+COVER = 0.8                 # a pixel counts where at least this share of a night's subs reach it, every night
+P_RANGE = (0.25, 0.5)       # the growth exponent kept within this
+APERTURE = (4.0, 7.0, 11.0)  # star photometry, Bayer-cell pixels (4.6"): the aperture, and the sky ring round it
+PHOT_STARS = (10, 160)      # the final's stars measured for transparency: its 10 brightest left out (saturated)
+SATURATED = 0.85 * 65535    # a sub's star with a pixel above this is left out of its transparency
 PROCESSED_RE = re.compile(r"_AW\d|_v\d+\b|preastrowizard|_pcc|stre?t?ched|starless|starsonly", re.I)
-
-_lock = threading.Lock()
-
-
-class SnrError(RuntimeError):
-    """Something to say in plain words."""
 
 
 # --- the measure ---------------------------------------------------------------------------------------------------
@@ -101,16 +107,20 @@ def faint_snr(means: list[np.ndarray], cover: np.ndarray) -> list[float]:
     return [signal / noise(grey(m), sky) for m in means]
 
 
-# --- a target's stacks ---------------------------------------------------------------------------------------------
+# --- a target's subs and its final ---------------------------------------------------------------------------------
 
-def _load(path: Path, factor: int) -> tuple[np.ndarray, "fits.Header"]:
+class SnrError(RuntimeError):
+    """Something to say in plain words."""
+
+
+def _load(path: Path, factor: int) -> np.ndarray:
     """A linear stack as H×W×3 float32, binned factor×factor (channel by channel: a drizzled stack is big)."""
     from astropy.io import fits
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
         with fits.open(path, memmap=True, do_not_scale_image_data=True) as hdul:
-            hd = hdul[0].header.copy()
+            hd = hdul[0].header
             raw = hdul[0].data
             zero, scale = float(hd.get("BZERO") or 0), float(hd.get("BSCALE") or 1)
             planes = [raw[c] for c in range(raw.shape[0])] if raw.ndim == 3 else [raw]
@@ -119,7 +129,17 @@ def _load(path: Path, factor: int) -> tuple[np.ndarray, "fits.Header"]:
                 h, w = p.shape[0] // factor * factor, p.shape[1] // factor * factor
                 b = np.asarray(p[:h, :w], dtype=np.float32).reshape(h // factor, factor, w // factor, factor).mean(axis=(1, 3))
                 out.append(b * scale + zero)
-    return np.stack(out, axis=-1), hd
+    return np.stack(out, axis=-1)
+
+
+def _drizzle(path: Path) -> int:
+    from astropy.io import fits
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        drizzle = fits.getheader(path).get("DRIZZLE")
+    m = re.search(r"drizzle(\d)x", path.name, re.I)        # StackingWizard says it in the name only
+    return int(drizzle or (m and m[1]) or 1)
 
 
 def _bin(a: np.ndarray, k: int) -> np.ndarray:
@@ -132,53 +152,37 @@ def _bin_all(m: np.ndarray, k: int) -> np.ndarray:
     return m[:h, :w].reshape(h // k, k, w // k, k).all(axis=(1, 3))
 
 
-def _untangent(xi, eta, ra0: float, dec0: float) -> tuple[np.ndarray, np.ndarray]:
-    """asteroids._tangent turned round: arcseconds on the tangent plane about (ra0, dec0) -> RA, Dec in degrees."""
-    x, y = np.radians(np.asarray(xi, float) / 3600), np.radians(np.asarray(eta, float) / 3600)
-    r0, d0 = math.radians(ra0), math.radians(dec0)
-    den = np.cos(d0) - y * np.sin(d0)
-    return (np.degrees(r0 + np.arctan2(x, den)) % 360,
-            np.degrees(np.arctan2(np.sin(d0) + y * np.cos(d0), np.hypot(x, den))))
-
-
-def _fine(coarse: np.ndarray, h: int, w: int, step: int) -> np.ndarray:
-    """A map worked out every step pixels, at every pixel (bilinear)."""
-    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-    return cv2.remap(coarse.astype(np.float32), xx / step, yy / step, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
-
-
-def raw_folder(raw_dir: Path, key: str) -> Path | None:
-    """The target's folder of onboard stacks in Raw_Seestar ('M 31', 'IC 1805_mosaic'), not its _sub folder."""
+def raw_folder(raw_dir: Path, key: str, sub: bool = False) -> Path | None:
+    """The target's folder in Raw_Seestar ('M 31', 'IC 1805_mosaic'), or its _sub folder of subs."""
     from .scan import norm
 
     if not raw_dir.is_dir():
         return None
     for d in raw_dir.iterdir():
-        if d.is_dir() and not d.name.lower().endswith("_sub") and norm(re.sub(r"_mosaic$", "", d.name, flags=re.I)) == key:
+        name = d.name
+        if not d.is_dir() or name.lower().endswith("_sub") != sub:
+            continue
+        base = re.sub(r"_sub$", "", name, flags=re.I)
+        if norm(re.sub(r"_mosaic$", "", base, flags=re.I)) == key:
             return d
     return None
 
 
-def night_stacks(raw_dir: Path, key: str, cutoff_hour: int) -> list[dict]:
-    """The Seestar's own stacks of the target: file, night, frames, exposure; oldest first."""
-    from .stacks import ONBOARD_RE, night_of
+def night_subs(raw_dir: Path, key: str, cutoff_hour: int) -> dict[str, list[Path]]:
+    """The target's subs on disk, night by night, in time order."""
+    from .stacks import SUB_RE, night_of
 
-    folder = raw_folder(raw_dir, key)
-    out, seen = [], set()
-    for p in sorted(folder.glob("Stacked_*.fit*")) if folder else []:
-        m = ONBOARD_RE.match(p.name)
-        if not m:
-            continue
-        night = night_of(m["ts"], cutoff_hour).isoformat()
-        if (night, m["n"], p.stat().st_size) in seen:      # the same stack saved twice
-            continue
-        seen.add((night, m["n"], p.stat().st_size))
-        out.append({"path": p, "file": p.name, "night": night, "frames": int(m["n"]), "exp": float(m["exp"]),
-                    "ts": m["ts"]})
-    return sorted(out, key=lambda s: s["ts"])
+    folder = raw_folder(raw_dir, key, sub=True)
+    out: dict[str, list[tuple[str, Path]]] = {}
+    for p in folder.glob("Light_*.fit*") if folder else []:
+        m = SUB_RE.match(p.name)
+        if m:
+            out.setdefault(night_of(m["ts"], cutoff_hour).isoformat(), []).append((m["ts"], p))
+    return {n: [p for _, p in sorted(v)] for n, v in sorted(out.items())}
 
 
-def _fits_index(dirs: list[Path]) -> dict[str, Path]:
+def fits_index(dirs: list[Path]) -> dict[str, Path]:
+    """Every FITS under the processed and stacking folders by file name (subs' folders left out)."""
     idx: dict[str, Path] = {}
     for root in dirs:
         if root.is_dir():
@@ -209,194 +213,328 @@ def final_stack(t: dict, index: dict[str, Path]) -> tuple[dict, Path] | None:
     return None
 
 
-def _stamp(paths: list[Path], final_key: str | None) -> list:
-    return [VERSION, final_key, [[p.name, p.stat().st_size, int(p.stat().st_mtime)] for p in paths]]
-
-
 def _path(key: str) -> Path:
     return SNR_DIR / f"{key}.json"
 
 
-def possible(t: dict, raw_dir: Path) -> bool:
-    """Whether the page can show the target's signal to noise: a nebula or a galaxy with the Seestar's stacks on disk."""
-    return t.get("category") in KINDS and not t.get("crop") and raw_folder(raw_dir, t["key"]) is not None
+def _stamp(nights: dict[str, list[Path]], final: Path) -> list:
+    subs = [p for ps in nights.values() for p in ps]
+    st = final.stat()
+    return [VERSION, final.name, st.st_size, int(st.st_mtime), len(subs), sum(p.stat().st_size for p in subs)]
 
 
-def known(t: dict, raw_dir: Path, cutoff_hour: int, index: dict[str, Path]) -> dict | None:
-    """The study worked out before, if nothing it read has changed since."""
-    p = _path(t["key"])
-    if not p.exists():
-        return None
-    kept = json.loads(p.read_text(encoding="utf-8"))
+def plan(t: dict, raw_dir: Path, cutoff_hour: int, index: dict[str, Path]) -> dict:
+    """What the page can show for the target: {"possible": False, "why": …} or the final and its nights' subs."""
+    if t.get("category") not in KINDS or t.get("crop"):
+        return {"possible": False, "why": "kind"}
+    if t.get("mosaic"):
+        return {"possible": False, "why": "mosaic"}
     fin = final_stack(t, index)
-    paths = [s["path"] for s in night_stacks(raw_dir, t["key"], cutoff_hour)] + ([fin[1]] if fin else [])
+    if not fin:
+        return {"possible": False, "why": "no final"}
+    nights = night_subs(raw_dir, t["key"], cutoff_hour)
+    if not nights:
+        return {"possible": False, "why": "no subs"}
+    used = [n["date"] for n in fin[0].get("nights") or []]
+    missing = [d for d in used if d not in nights]
+    if missing:
+        return {"possible": False, "why": "subs missing", "missing": missing}
+    return {"possible": True, "final": fin, "nights": nights, "subs": sum(len(v) for v in nights.values())}
+
+
+def known(t: dict, p: dict) -> dict | None:
+    """The study worked out before, if nothing it read has changed since."""
+    f = _path(t["key"])
+    if not f.exists():
+        return None
+    kept = json.loads(f.read_text(encoding="utf-8"))
     try:
-        stamp = _stamp(paths, fin[0]["key"] if fin else None)
+        stamp = _stamp(p["nights"], p["final"][1])
     except OSError:
         return None
-    return kept if kept.get("stamp") == json.loads(json.dumps(stamp)) else None
+    return kept if kept.get("stamp") == stamp else None
 
 
-def study(t: dict, sessions: list[dict], sites: dict, raw_dir: Path, cutoff_hour: int, index: dict[str, Path],
-          log=print) -> dict:
-    """Measure the target's final and each of its nights on the same pixels, and keep it (see the module's words)."""
-    from astropy.wcs import WCS
+# --- measuring ------------------------------------------------------------------------------------------------------
 
+def _raw(path: Path) -> tuple[np.ndarray, float, float]:
+    """A sub as the stacking video reads it (one Bayer cell to a pixel, hot pixels out), its exposure and its sky:
+    the middle half's median above BIAS, per second."""
+    from astropy.io import fits
+
+    from ..video.stack import _raw as cells
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        hd = fits.getheader(path)
+    rgb = cells(path)
+    h, w = rgb.shape[:2]
+    exp = float(hd.get("EXPTIME") or 0) or 1.0
+    sky = (float(np.median(rgb[h // 4:3 * h // 4:2, w // 4:3 * w // 4:2])) - float(hd.get("BIAS") or 0)) / exp
+    return rgb, exp, sky
+
+
+def _aperture(img: np.ndarray, xs, ys, r: float = APERTURE[0], r1: float = APERTURE[1], r2: float = APERTURE[2]
+              ) -> tuple[np.ndarray, np.ndarray]:
+    """Each star's light in a fixed aperture, less its ring's median sky (so the stars' sharpness doesn't count), and
+    the brightest pixel in the aperture; NaN for a star too near the edge."""
+    q = int(math.ceil(r2))
+    yy, xx = np.mgrid[-q:q + 1, -q:q + 1]
+    rr = np.hypot(xx, yy)
+    ap, ring = rr <= r, (rr >= r1) & (rr <= r2)
+    h, w = img.shape[:2]
+    flux, peak = np.full(len(xs), np.nan), np.full(len(xs), np.nan)
+    for i, (x, y) in enumerate(zip(xs, ys)):
+        xi, yi = int(round(float(x))), int(round(float(y)))
+        if xi - q < 0 or yi - q < 0 or xi + q >= w or yi + q >= h:
+            continue
+        c = img[yi - q:yi + q + 1, xi - q:xi + q + 1]
+        g = c.sum(axis=2) if c.ndim == 3 else c
+        flux[i] = float(g[ap].sum() - np.median(g[ring]) * ap.sum())
+        peak[i] = float(c[ap].max())
+    return flux, peak
+
+
+def _growth(points: list[tuple[float, float]]) -> float | None:
+    """The exponent p of S/N ∝ t^p through (hours, S/N) points (least squares in log-log)."""
+    pts = [(math.log(h), math.log(s)) for h, s in points if h > 0 and s > 0]
+    if len(pts) < 3:
+        return None
+    xs, ys = np.array([p[0] for p in pts]), np.array([p[1] for p in pts])
+    return float(np.polyfit(xs, ys, 1)[0])
+
+
+def study(t: dict, p: dict, sessions: list[dict], sites: dict, progress=None, log=print) -> dict:
+    """Measure the target's nights from their subs on the final's pixels, and keep it (see the module's words)."""
     from . import asteroids as ast
 
+    t0 = time.time()
     key = t["key"]
-    stacks = night_stacks(raw_dir, key, cutoff_hour)
-    if not stacks:
-        raise SnrError(f"No stacks of the Seestar's own for {t.get('name', key)} in the raw folder.")
-    fin = final_stack(t, index)
-    if t.get("mosaic"):
-        # the Seestar's mosaic stacks are deep in one part of the frame and shallow in another: no night measures
-        # like the next, so only the hours speak
-        out = {"v": VERSION, "stamp": _stamp([s["path"] for s in stacks] + ([fin[1]] if fin else []),
-                                             fin[0]["key"] if fin else None),
-               "target": key, "measured": datetime.now().isoformat(timespec="seconds"), "mosaic": True,
-               "final": _final_out(fin, None), "nights": [], "check": None, "left_out": []}
-        SNR_DIR.mkdir(parents=True, exist_ok=True)
-        from ..core import safewrite
-        safewrite.write_text(_path(key), json.dumps(out, indent=1))
-        return out
-    with _lock:
-        t0 = datetime.now()
-        for s in stacks:
-            s["img"], s["hd"] = _load(s["path"], 2)
-            if "CTYPE1" not in s["hd"]:
-                raise SnrError(f"{s['file']} carries no plate solve.")
-        deep = max(stacks, key=lambda s: s["frames"] * s["exp"])
-        w0 = WCS(deep["hd"], naxis=2)
-        ra0, dec0 = float(deep["hd"]["CRVAL1"]), float(deep["hd"]["CRVAL2"])
+    st, final_path = p["final"]
+    nights = p["nights"]
+    total_subs = p["subs"]
+    S = ast.SCALE
 
-        # the reference grid: the final's pixels, set on the sky by its stars; no final on disk: the deepest night's
-        if fin:
-            ref, fh = _load(fin[1], 2 * _drizzle(fin[1]))
-            g = deep["img"].sum(axis=2)
-            res = g - ast._background(g)
-            det = ast._stars(res, ast._sigma(res), top=400)
-            ra, dec = w0.all_pix2world(det[:, 0] * 2 + 0.5, det[:, 1] * 2 + 0.5, 0)
-            xi, eta = ast._tangent(ra, dec, ra0, dec0)
-            cat = np.column_stack([xi, eta, -2.5 * np.log10(np.maximum(det[:, 2], 1))])
-            point = ast._tangent(fh["RA"], fh["DEC"], ra0, dec0) if "RA" in fh and "DEC" in fh else (0.0, 0.0)
+    ref = _load(final_path, 2 * _drizzle(final_path))
+    g = ref.sum(axis=2)
+    res = g - ast._background(g)
+    det = ast._stars(res, ast._sigma(res), top=500)
+    if len(det) < 30:
+        raise SnrError(f"Too few stars in {final_path.name} to set the subs on it.")
+    # the catalogue: the final's own stars, in arcseconds on its pixels; magnitudes from their flux there, so a sub's
+    # zero point is how bright the same stars come out in it
+    cat = np.column_stack([det[:, 0] * S, det[:, 1] * S, -2.5 * np.log10(np.maximum(det[:, 2], 1e-9))])
+    H, W = g.shape
+    centre = (W / 2 * S, H / 2 * S)
+    # the stars whose light each sub is compared with: the final's, in the same aperture
+    phot = det[PHOT_STARS[0]:PHOT_STARS[1]]
+    ref_flux, _ = _aperture(g, phot[:, 0], phot[:, 1])
+    keep = np.isfinite(ref_flux) & (ref_flux > 0)
+    phot_xy, ref_flux = phot[keep, :2] * S, ref_flux[keep]
+    if len(ref_flux) < 15:
+        raise SnrError(f"Too few clean stars in {final_path.name} to measure each night's transparency.")
+    del ref, g, res
+
+    def place(rgb: np.ndarray, prior):
+        # the binned sum scaled so asteroids.sky_map's saturation level (4 Bayer pixels) sits where three colours do
+        sm = ast.sky_map(rgb.sum(axis=2) * (4 / 3), cat, centre, prior=prior)
+        m = sm.a @ np.diag([S, S, 1.0])
+        out = cv2.warpAffine(rgb, m, (W, H), flags=cv2.INTER_NEAREST | cv2.WARP_INVERSE_MAP,
+                             borderMode=cv2.BORDER_CONSTANT, borderValue=(np.nan, np.nan, np.nan))
+        return out, sm
+
+    def work(path: Path, prior):
+        try:
+            rgb, exp, sky = _raw(path)
+        except Exception:  # noqa: BLE001 - a sub that can't be read is left out
+            return None
+        th, sc, f = prior
+        for turn in TURN:
             try:
-                sm = ast.sky_map(ref.sum(axis=2), cat, (float(point[0]), float(point[1])))
-            except ast.AsteroidError as e:
-                raise SnrError(f"The stars of {fin[1].name} didn't match the Seestar's: {e}") from None
-            back = np.linalg.inv(np.vstack([sm.a, [0, 0, 1]]))
+                out, sm = place(rgb, (th + math.radians(turn), sc, f))
+            except ast.AsteroidError:
+                continue
+            if sm.matched >= 20 and sm.rms_px <= 1.5:
+                at = sm.pixel(phot_xy[:, 0], phot_xy[:, 1])
+                flux, peak = _aperture(rgb, at[:, 0], at[:, 1])
+                ok = np.isfinite(flux) & (peak < SATURATED)
+                if ok.sum() < 10:
+                    return None
+                return out, exp, sky, float(np.median(flux[ok] / ref_flux[ok])), sm.prior
+        return None
 
-            def to_sky(x, y):
-                p = np.column_stack([x, y, np.ones(np.size(x))]) @ back.T
-                return _untangent(p[:, 0], p[:, 1], ra0, dec0)
-            ref_valid = np.abs(ref.sum(axis=2)) > 0
-        else:
-            ref = deep["img"]
+    done = 0
+    acc: dict[str, dict] = {}
+    for night, paths in nights.items():
+        mid = paths[len(paths) // 2]
+        try:
+            first = place(_raw(mid)[0], None)[1]
+        except ast.AsteroidError:
+            log(f"S/N · {key} {night}: its middle sub didn't match the final's stars; night left out")
+            done += len(paths)
+            continue
+        total = np.zeros((H, W, 3))
+        count = np.zeros((H, W), np.int32)
+        n, secs, taus, rates, skies, snaps = 0, [], [], [], [], []
+        marks = {max(1, len(paths) // k) for k in CHECKPOINTS}
+        with ThreadPoolExecutor(6) as ex:
+            # from the middle sub outward both ways, 6 at a time, each batch from the last rotation that matched;
+            # added up as they come (the growth's checkpoints are then the subs nearest the middle of the night)
+            for seq in (paths[len(paths) // 2:], paths[:len(paths) // 2][::-1]):
+                prior = first.prior
+                for i in range(0, len(seq), 6):
+                    batch = seq[i:i + 6]
+                    for r in ex.map(lambda x: work(x, prior), batch):
+                        if r is None:
+                            continue
+                        prior = r[4]
+                        out, exp, sky, tau, _ = r
+                        count += ~np.isnan(out[..., 0])
+                        total += np.nan_to_num(out, copy=False)        # outside the sub: NaN, adds nothing
+                        n += 1
+                        secs.append(exp)
+                        taus.append(tau)
+                        rates.append(tau / exp)
+                        skies.append(sky)
+                        if n in marks:
+                            snaps.append(((total / np.maximum(count, 1)[..., None]).astype(np.float32), n, sum(secs),
+                                          float(np.mean(taus))))
+                    done += len(batch)
+                    if progress:
+                        progress(done, total_subs)
+        if n < 10:
+            log(f"S/N · {key} {night}: only {n} subs matched; night left out")
+            continue
+        acc[night] = {"total": total, "count": count, "n": n, "of": len(paths), "seconds": sum(secs),
+                      "exposures": sorted(set(secs)), "tau": float(np.mean(taus)), "tau_rate": float(np.median(rates)),
+                      "sky": float(np.median(skies)),
+                      "snaps": snaps}
+    if not acc:
+        raise SnrError("No night's subs matched the final's stars.")
 
-            def to_sky(x, y):
-                return w0.all_pix2world(np.asarray(x) * 2 + 0.5, np.asarray(y) * 2 + 0.5, 0)
-            ref_valid = np.ones(ref.shape[:2], bool)
-        h, w = ref.shape[:2]
-        step = 16
-        ys, xs = np.mgrid[0:h + step:step, 0:w + step:step].astype(np.float64)
-        rr, dd = to_sky(xs.ravel(), ys.ravel())
+    # the faint light, once, on all the nights together; every mean measured on the same pixels
+    all_total = sum(a["total"] for a in acc.values())
+    all_count = sum(a["count"] for a in acc.values())
+    cover = np.logical_and.reduce([a["count"] >= COVER * a["n"] for a in acc.values()])
+    k = MEASURE_BIN
+    inside = _bin_all(cover, k)
+    if inside.mean() < 0.1:
+        raise SnrError("The nights overlap too little to be measured on the same pixels.")
+    mean = lambda tot, cnt: (tot / np.maximum(cnt, 1)[..., None]).astype(np.float32)   # noqa: E731
+    d = _bin(grey(mean(all_total, all_count)), k)
+    sky_px, faint = regions(d, inside)
+    signal_all = float(np.median(d[faint]))
+    tau_all = sum(a["tau"] * a["n"] for a in acc.values()) / sum(a["n"] for a in acc.values())
+    s0 = signal_all / tau_all                               # the faint light for a sub of transparency 1
+    snr_all = signal_all / noise(d, sky_px)
 
-        # each night's stack on the reference's pixels, nearest pixel
-        left_out = []
-        for s in stacks:
-            px, py = WCS(s["hd"], naxis=2).all_world2pix(rr, dd, 0)
-            mx = _fine(((px - 0.5) / 2).reshape(xs.shape), h, w, step)
-            my = _fine(((py - 0.5) / 2).reshape(xs.shape), h, w, step)
-            ih, iw = s["img"].shape[:2]
-            s["cover"] = (mx > 8) & (my > 8) & (mx < iw - 8) & (my < ih - 8) & ref_valid
-            s["on_ref"] = cv2.remap(grey(s["img"]), mx, my, cv2.INTER_NEAREST)
-            del s["img"]
-            if s["cover"].sum() < MIN_OVERLAP * (ih - 16) * (iw - 16):     # most of its own frame off the final
-                left_out.append({"file": s["file"], "night": s["night"], "why": "framed elsewhere: most of it is off the final"})
-        used = [s for s in stacks if not any(x["file"] == s["file"] for x in left_out)]
-        if not used:
-            raise SnrError("None of the Seestar's stacks covers enough of the final.")
-        inside = np.logical_and.reduce([s["cover"] for s in used])
-        k = MEASURE_BIN
-        inside_b = _bin_all(inside, k)
-        if inside_b.mean() < 0.1:
-            raise SnrError("The nights overlap too little to be measured on the same pixels.")
-        d = _bin(grey(ref), k)
-        sky, faint = regions(d, inside_b)
+    def snr_of(m: np.ndarray, tau: float) -> float:
+        return s0 * tau / noise(_bin(grey(m), k), sky_px)
 
-        def measure(g):
-            return float(np.median(g[faint])) / noise(g, sky)
-        final_snr = measure(d)
-        for s in used:
-            s["snr"] = measure(_bin(s["on_ref"], k))
-
-    # the nights: each session's stack measured, a night the sum of its sessions' S/N²
-    final_nights = {n["date"]: n for n in (fin[0].get("nights") or [])} if fin else {}
     by_id = {s["id"]: s for s in sessions}
-    nights: dict[str, dict] = {}
-    for s in used:
-        n = nights.setdefault(s["night"], {"date": s["night"], "frames": 0, "seconds": 0.0, "snr2": 0.0, "stacks": []})
-        n["frames"] += s["frames"]
-        n["seconds"] += s["frames"] * s["exp"]
-        n["snr2"] += s["snr"] ** 2
-        n["stacks"].append({"file": s["file"], "frames": s["frames"], "exp": s["exp"], "snr": round(s["snr"], 2)})
-    out_nights = []
-    for date in sorted(nights):
-        n = nights[date]
-        sess = by_id.get(f"{key}-{date}") or {}
+    out_nights, exps = [], []
+    for night, a in acc.items():
+        v = snr_of(mean(a["total"], a["count"]), a["tau"])
+        hours = a["seconds"] / 3600
+        points = [(h_ / 3600, snr_of(m, tau)) for m, _, h_, tau in a["snaps"]] + [(hours, v)]
+        p_n = _growth(points)
+        if p_n is not None and hours >= 0.25:
+            exps.append((p_n, hours))
+        sess = by_id.get(f"{key}-{night}") or {}
         site = sites.get(sess.get("site") or "") or {}
         moon = sess.get("moon") or {}
-        inf = final_nights.get(date)
         out_nights.append({
-            "date": date, "frames": n["frames"], "hours": round(n["seconds"] / 3600, 3),
-            "exposures": sorted({x["exp"] for x in n["stacks"]}), "snr": round(math.sqrt(n["snr2"]), 2),
-            "snr_per_hour": round(n["snr2"] / max(n["seconds"] / 3600, 1e-6), 1),
+            "date": night, "subs": a["n"], "of": a["of"], "hours": round(hours, 3), "exposures": a["exposures"],
+            "snr": round(v, 2), "snr2_per_hour": round(v * v / hours, 2), "transparency": a["tau_rate"],
+            "sky_adu_s": round(a["sky"], 1), "growth": round(p_n, 2) if p_n is not None else None,
             "site": sess.get("site"), "site_name": site.get("name"), "bortle": site.get("bortle"),
-            "moon_illum": moon.get("illum"), "moon_alt": moon.get("alt"),
-            "in_final": {"frames": inf["frames"], "hours": inf["hours"]} if inf else None,
-            "stacks": n["stacks"]})
+            "moon_illum": moon.get("illum"), "moon_alt": moon.get("alt")})
+    # transparency: the stars' light per second against the final's own, the best night 100 %
+    best = max(n.pop("transparency") for n in out_nights) if out_nights else 1
+    for n, a in zip(out_nights, acc.values()):
+        n["transparency_pct"] = round(100 * a["tau_rate"] / best)
 
-    check = None
-    if fin:
-        share = [(n, min(1.0, n["in_final"]["frames"] / max(n["frames"], 1))) for n in out_nights if n["in_final"]]
-        if share:
-            predicted = math.sqrt(sum(n["snr"] ** 2 * f for n, f in share))
-            ratio = final_snr / predicted
-            missing = [d for d in final_nights if d not in nights]
-            check = {"predicted": round(predicted, 2), "measured": round(final_snr, 2), "ratio": round(ratio, 2),
-                     "short": ratio < SHORT, "nights_missing": missing}
+    p_meas = sum(pn * h for pn, h in exps) / sum(h for _, h in exps) if exps else None
+    p_low = min(P_RANGE[1], max(P_RANGE[0], p_meas)) if p_meas is not None else P_RANGE[1]
+    predicted = math.sqrt(sum(n["snr"] ** 2 for n in out_nights))
 
-    paths = [s["path"] for s in stacks] + ([fin[1]] if fin else [])
+    # today: the nights of the final, each by the share of its subs the final used
+    fin_nights = {n["date"]: n for n in st.get("nights") or []}
+    today2 = sum(n["snr"] ** 2 * min(1.0, fin_nights[n["date"]]["frames"] / max(n["subs"], 1))
+                 for n in out_nights if n["date"] in fin_nights)
+
+    # the sites: S/N² per hour over their nights
+    per_site: dict[str, dict] = {}
+    for n in out_nights:
+        s = per_site.setdefault(n["site"] or "?", {"site": n["site"], "name": n["site_name"], "bortle": n["bortle"],
+                                                   "hours": 0.0, "snr2": 0.0, "nights": 0, "skies": [], "tr": []})
+        s["hours"] += n["hours"]
+        s["snr2"] += n["snr"] ** 2
+        s["nights"] += 1
+        s["skies"].append(n["sky_adu_s"])
+        s["tr"].append(n["transparency_pct"])
+    sites_out = [{"site": s["site"], "name": s["name"], "bortle": s["bortle"], "nights": s["nights"],
+                  "hours": round(s["hours"], 2), "rate": round(s["snr2"] / s["hours"], 2),
+                  "sky_adu_s": round(float(np.median(s["skies"])), 1),
+                  "transparency_pct": round(float(np.median(s["tr"])))} for s in per_site.values()]
+
     out = {
-        "v": VERSION, "stamp": _stamp(paths, fin[0]["key"] if fin else None), "target": key,
-        "measured": datetime.now().isoformat(timespec="seconds"),
-        "scale_arcsec": round(ast.SCALE * MEASURE_BIN, 1),
-        "final": _final_out(fin, final_snr),
-        "nights": out_nights, "check": check, "left_out": left_out,
-        "faint_px": int(faint.sum()), "overlap": round(float(inside_b.mean()), 2),
+        "v": VERSION, "stamp": _stamp(nights, final_path), "target": key,
+        "measured": datetime.now().isoformat(timespec="seconds"), "seconds_taken": round(time.time() - t0),
+        "scale_arcsec": round(S * k, 1),
+        "final": {"key": st["key"], "label": st.get("label"), "file": final_path.name, "frames": st.get("frames"),
+                  "hours": st.get("hours"), "snr": round(math.sqrt(today2), 2),
+                  "nights": [{"date": n["date"], "frames": n["frames"], "hours": n["hours"]} for n in st.get("nights") or []]},
+        "nights": out_nights, "sites": sorted(sites_out, key=lambda s: (s["bortle"] or 99)),
+        "growth": {"measured": round(p_meas, 2) if p_meas is not None else None, "low": round(p_low, 2), "ideal": 0.5},
+        "together": {"measured": round(snr_all, 2), "predicted": round(predicted, 2), "ratio": round(snr_all / predicted, 2)},
     }
     SNR_DIR.mkdir(parents=True, exist_ok=True)
     from ..core import safewrite
     safewrite.write_text(_path(key), json.dumps(out, indent=1))
-    log(f"S/N · {t.get('name', key)}: final {out['final']['snr'] if fin else '—'}, {len(out_nights)} nights, "
-        f"{(datetime.now() - t0).total_seconds():.0f} s")
+    log(f"S/N · {t.get('name', key)}: {len(out_nights)} nights from {sum(n['subs'] for n in out_nights)} subs, "
+        f"grows t^{out['growth']['measured']}, nights together {out['together']['ratio']}, {out['seconds_taken']} s")
     return out
 
 
-def _final_out(fin: tuple[dict, Path] | None, snr: float | None) -> dict | None:
-    if not fin:
-        return None
-    st, path = fin
-    return {"key": st["key"], "label": st.get("label"), "file": path.name, "frames": st.get("frames"),
-            "hours": st.get("hours"), "snr": round(snr, 2) if snr is not None else None,
-            "nights": [{"date": n["date"], "frames": n["frames"], "hours": n["hours"]} for n in st.get("nights") or []]}
+# --- measuring while the page waits ---------------------------------------------------------------------------------
+
+_jobs: dict[str, dict] = {}
+_jobs_lock = threading.Lock()
 
 
-def _drizzle(path: Path) -> int:
-    from astropy.io import fits
+def job(key: str) -> dict | None:
+    with _jobs_lock:
+        j = _jobs.get(key)
+        return dict(j) if j else None
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        drizzle = fits.getheader(path).get("DRIZZLE")
-    m = re.search(r"drizzle(\d)x", path.name, re.I)        # StackingWizard says it in the name only
-    return int(drizzle or (m and m[1]) or 1)
+
+def start(t: dict, p: dict, sessions: list[dict], sites: dict) -> dict:
+    """Measure in the background (one target at a time: it reads every sub); the page follows job(key)."""
+    with _jobs_lock:
+        if any(j["state"] == "running" for j in _jobs.values()):
+            running = next(k for k, j in _jobs.items() if j["state"] == "running")
+            if running != t["key"]:
+                raise SnrError("Another target is being measured; try again when it is done.")
+            return dict(_jobs[running])
+        _jobs[t["key"]] = {"state": "running", "done": 0, "total": p["subs"], "error": None}
+
+    def progress(done: int, total: int) -> None:
+        with _jobs_lock:
+            _jobs[t["key"]].update(done=done, total=total)
+
+    def run() -> None:
+        try:
+            study(t, p, sessions, sites, progress)
+            state, err = "done", None
+        except SnrError as e:
+            state, err = "failed", str(e)
+        except Exception as e:  # noqa: BLE001 - said on the page
+            import traceback
+            traceback.print_exc()
+            state, err = "failed", f"{type(e).__name__}: {e}"
+        with _jobs_lock:
+            _jobs[t["key"]].update(state=state, error=err)
+
+    threading.Thread(target=run, daemon=True).start()
+    return job(t["key"])

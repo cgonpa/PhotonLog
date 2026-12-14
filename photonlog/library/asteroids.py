@@ -354,14 +354,17 @@ def _stars(res: np.ndarray, sigma: float, top: int = 250) -> np.ndarray:
     n, lab, stats, _ = cv2.connectedComponentsWithStats(mask, connectivity=8)
     if n < 2:
         return np.zeros((0, 4))
-    w = np.where(lab > 0, np.clip(res, 0, None), 0).ravel()
-    ys, xs = np.indices(res.shape)
-    lab = lab.ravel()
+    # only the stars' own pixels (a few per cent of the frame) are summed: the rest add nothing
+    ys, xs = np.nonzero(lab)
+    lab, v = lab[ys, xs], res[ys, xs]
+    w = np.clip(v, 0, None)
     f = np.bincount(lab, weights=w, minlength=n)
-    x = np.bincount(lab, weights=w * xs.ravel(), minlength=n) / np.maximum(f, 1e-9)
-    y = np.bincount(lab, weights=w * ys.ravel(), minlength=n) / np.maximum(f, 1e-9)
+    x = np.bincount(lab, weights=w * xs, minlength=n) / np.maximum(f, 1e-9)
+    y = np.bincount(lab, weights=w * ys, minlength=n) / np.maximum(f, 1e-9)
     peak = np.zeros(n)
-    np.maximum.at(peak, lab, res.ravel())
+    order = np.lexsort((v, lab))                    # by star, brightest pixel last: that one is its peak
+    last = np.r_[lab[order][1:] != lab[order][:-1], True]
+    peak[lab[order][last]] = v[order][last]
     ok = (stats[:, cv2.CC_STAT_AREA] >= 2) & (stats[:, cv2.CC_STAT_AREA] <= 600)
     ok[0] = False
     idx = np.flatnonzero(ok)

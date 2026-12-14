@@ -1264,18 +1264,24 @@ details[open] .su-more::before { content: "▾ "; }
 .snr-ax { fill: var(--fog); font-family: var(--font-body); font-size: 11px; }
 .snr-ax-t { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; }
 .snr-curve { fill: none; stroke: var(--star); stroke-width: 2; stroke-linecap: round; }
-.snr-curve.ahead { stroke: var(--fog); stroke-dasharray: 5 5; }
 .snr-dot { fill: var(--star); stroke: var(--night); stroke-width: 2; }
-.snr-mark { fill: var(--night); stroke: var(--fog); stroke-width: 2; }
 .snr-mark-t { fill: var(--star); font-family: var(--font-body); font-size: 11px; }
 .snr-now { fill: var(--warm); stroke: var(--night); stroke-width: 2; }
 .snr-now-t { fill: var(--star); font-family: var(--font-body); font-size: 11.5px; font-weight: 600; }
 .snr-hit { fill: transparent; cursor: default; }
 .snr-check { color: var(--fog); font-size: 0.84rem; line-height: 1.55; max-width: 46rem; margin: 0 0 0.8rem; }
-.snr-check.short { color: var(--star); }
-.snr-ok { color: var(--star); margin-right: 0.2rem; }
-.snr-warn { margin-right: 0.2rem; }
 .snr-table summary { cursor: pointer; color: var(--fog); font-size: 0.8rem; margin: 0 0 0.5rem; }
-.snr-table tr.dim td { color: var(--fog); }
 .snr .footnote { max-width: 46rem; }
 @media (max-width: 640px) { .snr-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.snr-band { fill: var(--fog); opacity: 0.18; }
+.snr-tick { stroke: var(--fog); stroke-width: 2; stroke-linecap: round; }
+.snr-site { fill: none; stroke-width: 2; stroke-linecap: round; }
+.snr-site.s0, .snr-site-end.s0 { stroke: #5aa2e6; }
+.snr-site.s1, .snr-site-end.s1 { stroke: #c4902c; }
+.snr-site-end { fill: var(--night); stroke-width: 2; }
+.snr-site-t { fill: var(--star); font-family: var(--font-body); font-size: 11px; }
+.snr-swatch { display: inline-block; width: 0.9em; height: 2px; vertical-align: middle; margin-right: 0.35rem; }
+.snr-swatch.s0 { background: #5aa2e6; }
+.snr-swatch.s1 { background: #c4902c; }
+.snr-progress { height: 3px; background: var(--line-soft); border-radius: 2px; max-width: 30rem; overflow: hidden; }
+.snr-progress div { height: 100%; background: var(--star); transition: width 0.6s; }
