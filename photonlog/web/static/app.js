@@ -941,7 +941,7 @@
       already on disk; stacked in, the S/N would be about ${nf1.format(Math.sqrt(S * S + outside.reduce((a, n) => a + n.snr * n.snr, 0)))}.` : "";
     const lead = `<p class="snr-lead">The stack behind the picture holds <b>${hLabel(T)}</b> at an S/N of <b>${nf1.format(S)}</b>: the faint parts of the target
       against the noise of the sky around them.${spare} Each hour buys less than the one before: at best the S/N grows as the square root of the hours. ${grows}</p>`;
-    return `${lead}<div class="snr-tiles">${tiles}</div>${snrChart(j)}${snrSites(j)}${snrNights(j)}
+    return `${lead}<div class="snr-tiles">${tiles}</div>${snrChart(j)}${snrTogether(j)}${snrNights(j)}
       <p class="footnote">From ${int(j.nights.reduce((a, n) => a + n.subs, 0))} raw subs, each set on ${esc(f.file)} by its stars and the subs of each night
       averaged plainly; the faint light measured once on all the nights together, each night's share of it by how bright the same stars came out (its
       transparency), the noise of each night on its own; ${nf1.format(j.scale_arcsec)}″ a pixel.</p>`;
@@ -950,13 +950,10 @@
   const snrRange = (a, b) => (nf1.format(a) === nf1.format(b) ? nf1.format(a) : `${nf1.format(Math.min(a, b))}–${nf1.format(Math.max(a, b))}`);
   const shortDay = (iso) => new Date(iso + "T12:00").toLocaleDateString("en-GB", { day: "numeric", month: "short" });
 
-  /** S/N against hours: the stack's nights added up one by one (each point named), the band ahead from your subs'
-   *  growth to the ideal √t, the nights on disk not in the stack yet, and with nights at two sites or more a line for
-   *  the darkest and for the brightest at its own measured rate. */
+  /** S/N against hours: the stack's nights added up one by one (each point named), carried on ahead as your subs
+   *  grew (dashed) within a band up to the ideal √t, and the nights on disk not in the stack yet. */
   function snrChart(j) {
     const f = j.final, T = f.hours, p = j.growth.low, ideal = j.growth.ideal, S = f.snr, end = T + SNR_STEPS[SNR_STEPS.length - 1];
-    const rates = j.sites.filter((s) => s.rate > 0);
-    const pair = rates.length >= 2 ? [rates[0], rates[rates.length - 1]] : [];     // sorted darkest first
     // the path so far: the stack's nights in order, each by the share of its subs the stack used
     let hSum = 0, s2 = 0;
     const share = (n) => { const fn = f.nights.find((x) => x.date === n.date); return fn ? Math.min(1, fn.frames / Math.max(n.subs, 1)) : 0; };
@@ -969,8 +966,7 @@
     const outside = j.nights.filter((n) => !f.nights.some((x) => x.date === n.date));
     const spare = outside.length ? { x: T + outside.reduce((a, n) => a + n.hours, 0), y: Math.sqrt(S * S + outside.reduce((a, n) => a + n.snr * n.snr, 0)) } : null;
     const ahead = (q) => (h) => S * Math.pow(h / T, q);
-    const siteFn = (s) => (h) => S * Math.pow(1 + s.rate * (h - T) / (S * S), p);
-    const yMax = Math.max(ahead(ideal)(end), ...pair.map((s) => siteFn(s)(end)), spare ? spare.y : 0) * 1.12;
+    const yMax = Math.max(ahead(ideal)(end), spare ? spare.y : 0) * 1.12;
     const W = 640, H = 280, L = 40, R = 132, TP = 22, B = 34;
     const X = (h) => L + (h / end) * (W - L - R), Y = (v) => TP + (1 - v / yMax) * (H - TP - B);
     const curve = (fn, a, b) => { const pts = []; for (let i = 0; i <= 60; i++) { const h = a + (b - a) * i / 60; pts.push([X(h), Y(fn(h))]); } return pts; };
@@ -991,19 +987,6 @@
       return `<line class="snr-tick" x1="${x}" x2="${x}" y1="${yp}" y2="${yi}"/>
         <rect class="snr-hit" x="${x - 12}" y="${yi - 12}" width="24" height="${yp - yi + 24}" data-tip="${esc(tip)}"/>`;
     }).join("");
-    const ends = pair.map((s) => Y(siteFn(s)(end)));
-    if (ends.length === 2 && Math.abs(ends[0] - ends[1]) < 14) {       // the two names apart
-      const mid = (ends[0] + ends[1]) / 2, up = ends[0] <= ends[1] ? 0 : 1;
-      ends[up] = mid - 7; ends[1 - up] = mid + 7;
-    }
-    const siteLines = pair.map((s, i) => {
-      const fn = siteFn(s), pts = curve(fn, T, end), [ex, ey] = pts[pts.length - 1];
-      const tip = `<div class="tip-k">More hours at ${esc(s.name || "?")}${s.bortle ? ` · Bortle ${s.bortle}` : ""}</div>S/N² <span class="tip-v">${nf1.format(s.rate)}</span> an hour over its
-        ${s.nights} night${s.nights === 1 ? "" : "s"} · sky ${nf1.format(s.sky_adu_s)} ADU/s · transparency ${s.transparency_pct} %<br>+2 h there: S/N ${nf1.format(fn(T + 2))}`;
-      return `<path class="snr-site s${i}" d="${d(pts)}"/><circle class="snr-site-end s${i}" cx="${ex}" cy="${ey}" r="4"/>
-        <text class="snr-site-t" x="${ex + 8}" y="${ends[i] + 4}">${esc(s.name || "?")}${s.bortle ? ` · B${s.bortle}` : ""}</text>
-        <path class="snr-hit" d="${d(pts)}" data-tip="${esc(tip)}" style="stroke:transparent;stroke-width:14;fill:none"/>`;
-    }).join("");
     const nightTip = (n, y, last) => `<div class="tip-k">${last ? "Today · " : "After "}${fmtDayYear(n.date)}</div>${esc(n.site_name || "?")}${n.bortle ? ` (Bortle ${n.bortle})` : ""}${n.moon_illum != null ? ` · Moon ${n.moon_illum} %` : ""}
       <br>Sky ${nf1.format(n.sky_adu_s)} ADU/s · transparency ${n.transparency_pct} %<br>That night alone: S/N ${nf1.format(n.snr)}
       <br>The stack's nights up to here: S/N <span class="tip-v">${nf1.format(y)}</span>`;
@@ -1023,30 +1006,19 @@
       <text class="snr-ax snr-ax-t" x="${L}" y="${TP - 8}">S/N of the faint light</text>
       <path class="snr-band" d="${band}"/>
       <path class="snr-curve" d="${d(path.map((pt) => [X(pt.x), Y(pt.y)]))}"/>
-      ${siteLines}${marks}${spareMark}${points}</svg>
-      <figcaption>Solid: the nights of the stack, added up one by one. Shaded: more nights like those, from t<sup>${nf1.format(p)}</sup> (as your subs grew) up to the ideal √t; ticks at +${SNR_STEPS.join(", +")} h.
-      ${pair.length ? "Lines: more hours at your darkest and at your brightest site, each at its own measured rate." : ""}</figcaption></figure>`;
+      <path class="snr-curve ahead" d="${d(curve(ahead(p), T, end))}"/>
+      <text class="snr-dot-t" x="${X(end) + 8}" y="${Y(ahead(p)(end)) + 4}">${hLabel(end)} · S/N ${snrRange(ahead(p)(end), ahead(ideal)(end))}</text>
+      ${marks}${spareMark}${points}</svg>
+      <figcaption>Solid: the nights of the stack, added up one by one. Dashed: more nights like those, the S/N growing as t<sup>${nf1.format(p)}</sup> as your subs did;
+      shaded up to the ideal √t. Ticks at +${SNR_STEPS.join(", +")} h.</figcaption></figure>`;
   }
 
-  /** The sites side by side, and what the nights say about them (darker isn't darker when the Moon is up). */
-  function snrSites(j) {
+  /** Whether the nights added up as they should when stacked all together. */
+  function snrTogether(j) {
     const tg = j.together;
-    const together = `<p class="snr-check">Stacked all together, your nights reach ${nf0.format(100 * tg.ratio)} % of what they promise one by one
+    return `<p class="snr-check">Stacked all together, your nights reach ${nf0.format(100 * tg.ratio)} % of what they promise one by one
       (S/N ${nf1.format(tg.measured)} of ${nf1.format(tg.predicted)})${tg.ratio >= 0.9 ? ": they add up as they should." : tg.ratio >= 0.75 ? ": the same story as within a night, a little less than √t." :
-      ": clearly short. Something besides the hours holds this one back, so more hours will buy less than even the shaded band says."}</p>`;
-    const rates = j.sites.filter((s) => s.rate > 0);
-    if (rates.length < 2) return together;
-    const dark = rates[0], bright = rates[rates.length - 1];
-    const ratio = dark.rate / bright.rate;
-    const swatch = (i) => `<span class="snr-swatch s${i}" aria-hidden="true"></span>`;
-    const verdict = ratio >= 1.25 ? `an hour at ${esc(dark.name)} was worth ${nf1.format(ratio)} at ${esc(bright.name)}`
-      : ratio <= 0.8 ? `an hour at ${esc(dark.name)} gave less than one at ${esc(bright.name)} (${nf0.format(100 * ratio)} %)`
-      : `an hour gave about the same at both`;
-    const darker = dark.sky_adu_s < bright.sky_adu_s * 0.8;
-    const dimmer = dark.transparency_pct < bright.transparency_pct * 0.75;
-    return `${together}<p class="snr-check">${swatch(0)}<b>${esc(dark.name)}</b>${dark.bortle ? ` (Bortle ${dark.bortle})` : ""}: S/N² ${nf1.format(dark.rate)} an hour, sky ${nf1.format(dark.sky_adu_s)} ADU/s
-      · ${swatch(1)}<b>${esc(bright.name)}</b>${bright.bortle ? ` (Bortle ${bright.bortle})` : ""}: ${nf1.format(bright.rate)} an hour, sky ${nf1.format(bright.sky_adu_s)} ADU/s.
-      On your nights so far ${verdict}.${dimmer ? ` Its nights let through less light: the stars came out at ${dark.transparency_pct} % against ${bright.transparency_pct} % (dew on the window, or haze).` : ""}${darker ? "" : ` Its sky wasn't darker on those nights (the Moon, haze, how high the target stood).`}${dimmer || !darker ? " A clear, Moon-free night there will say more." : ""}</p>`;
+      ": clearly short. Something besides the hours holds this one back, so more hours will buy less than even the dashed line says."}</p>`;
   }
 
   function snrNights(j) {
