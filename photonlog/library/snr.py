@@ -257,9 +257,9 @@ def known(t: dict, p: dict) -> dict | None:
 
 # --- measuring ------------------------------------------------------------------------------------------------------
 
-def _raw(path: Path) -> tuple[np.ndarray, float, float]:
+def _raw(path: Path) -> tuple[np.ndarray, float, float, float]:
     """A sub as the stacking video reads it (one Bayer cell to a pixel, hot pixels out), its exposure and its sky:
-    the middle half's median above BIAS, per second."""
+    the middle half's median above BIAS, per second; and its arcseconds per pixel, from its telescope."""
     from astropy.io import fits
 
     from ..video.stack import _raw as cells
@@ -271,7 +271,8 @@ def _raw(path: Path) -> tuple[np.ndarray, float, float]:
     h, w = rgb.shape[:2]
     exp = float(hd.get("EXPTIME") or 0) or 1.0
     sky = (float(np.median(rgb[h // 4:3 * h // 4:2, w // 4:3 * w // 4:2])) - float(hd.get("BIAS") or 0)) / exp
-    return rgb, exp, sky
+    from .asteroids import FOCAL_MM, PIXEL_UM, binned_scale
+    return rgb, exp, sky, binned_scale(float(hd.get("XPIXSZ") or PIXEL_UM), float(hd.get("FOCALLEN") or FOCAL_MM))
 
 
 def _aperture(img: np.ndarray, xs, ys, r: float = APERTURE[0], r1: float = APERTURE[1], r2: float = APERTURE[2]
@@ -313,7 +314,8 @@ def study(t: dict, p: dict, sessions: list[dict], sites: dict, progress=None, lo
     st, final_path = p["final"]
     nights = p["nights"]
     total_subs = p["subs"]
-    S = ast.SCALE
+    # the final's pixels in arcseconds: those of the telescope that took the subs (the first night's)
+    S = _raw(next(iter(nights.values()))[0])[3]
 
     ref = _load(final_path, 2 * _drizzle(final_path))
     g = ref.sum(axis=2)
@@ -335,9 +337,9 @@ def study(t: dict, p: dict, sessions: list[dict], sites: dict, progress=None, lo
         raise SnrError(f"Too few clean stars in {final_path.name} to measure each night's transparency.")
     del ref, g, res
 
-    def place(rgb: np.ndarray, prior):
+    def place(rgb: np.ndarray, prior, scale: float):
         # the binned sum scaled so asteroids.sky_map's saturation level (4 Bayer pixels) sits where three colours do
-        sm = ast.sky_map(rgb.sum(axis=2) * (4 / 3), cat, centre, prior=prior)
+        sm = ast.sky_map(rgb.sum(axis=2) * (4 / 3), cat, centre, prior=prior, scale=scale)
         m = sm.a @ np.diag([S, S, 1.0])
         out = cv2.warpAffine(rgb, m, (W, H), flags=cv2.INTER_NEAREST | cv2.WARP_INVERSE_MAP,
                              borderMode=cv2.BORDER_CONSTANT, borderValue=(np.nan, np.nan, np.nan))
@@ -345,13 +347,13 @@ def study(t: dict, p: dict, sessions: list[dict], sites: dict, progress=None, lo
 
     def work(path: Path, prior):
         try:
-            rgb, exp, sky = _raw(path)
+            rgb, exp, sky, scale = _raw(path)
         except Exception:  # noqa: BLE001 - a sub that can't be read is left out
             return None
         th, sc, f = prior
         for turn in TURN:
             try:
-                out, sm = place(rgb, (th + math.radians(turn), sc, f))
+                out, sm = place(rgb, (th + math.radians(turn), sc, f), scale)
             except ast.AsteroidError:
                 continue
             if sm.matched >= 20 and sm.rms_px <= 1.5:
@@ -368,7 +370,8 @@ def study(t: dict, p: dict, sessions: list[dict], sites: dict, progress=None, lo
     for night, paths in nights.items():
         mid = paths[len(paths) // 2]
         try:
-            first = place(_raw(mid)[0], None)[1]
+            r0 = _raw(mid)
+            first = place(r0[0], None, r0[3])[1]
         except ast.AsteroidError:
             log(f"S/N · {key} {night}: its middle sub didn't match the final's stars; night left out")
             done += len(paths)
