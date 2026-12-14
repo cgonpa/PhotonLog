@@ -775,6 +775,7 @@
             <thead><tr><th>Stack</th><th>Saved</th><th>How</th><th class="r">Frames</th><th class="r">Hours</th><th>Nights used</th></tr></thead>
             <tbody>${t.stacks.slice().reverse().map(stackRow).join("")}</tbody>
           </table>${t.stacks.some((s) => !s.exact) ? `<p class="footnote">~ No record of which subs went in: the frames are shared out over the subs captured by then.</p>` : ""}</div>` : ""}
+        ${snrShown(t) ? `<section class="snr" id="snrBox"></section>` : ""}
         <div class="sessions-head"><h3 class="section-label dim">Sessions</h3>${weatherBtn(t, ss)}</div>
         <div class="table-wrap"><table class="sessions">
           <thead><tr>${pickable ? `<th aria-label="Pick nights"></th>` : ""}<th>Night</th><th>Location</th><th>Filter</th><th class="r">Frames</th><th class="r">Shutter</th><th class="r">Gain</th><th class="r">Hours</th><th>Window</th><th>Moon</th><th>Sky</th><th>In stacks</th></tr></thead>
@@ -795,6 +796,7 @@
     ($("#modalBack") || $("#modalClose")).focus();
     history.replaceState(null, "", `#t=${encodeURIComponent(key)}`);
     if (sv) loadSurvey(t, sv);
+    if (snrShown(t)) loadSnr(t);
     if (t.hero && !t.crop) heroRedoHint(t);
   }
 
@@ -875,6 +877,125 @@
       <div class="stat-box"><div class="stat-box-val">${int(a.nights.size)}</div><div class="stat-box-key">Nights</div></div>
       <div class="stat-box"><div class="stat-box-val">${a.frames ? int(a.frames) : "—"}</div><div class="stat-box-key">Subframes</div></div>
     </div>`;
+  }
+
+  // ---------- signal to noise: what more hours would buy (library/snr.py) ----------
+  const SNR_KINDS = new Set(["Galaxy", "Emission Nebula", "Reflection Nebula", "Planetary Nebula", "Dark Nebula", "Supernova Remnant"]);
+  const SNR_STEPS = [1, 2, 5];                       // the hours marked on the forecast
+  const snrShown = (t) => SNR_KINDS.has(t.category) && !t.crop;
+  const lessNoise = (T, add) => 100 * (1 - Math.sqrt(T / (T + add)));   // % less noise after `add` more hours
+  const hLabel = (h) => (h >= 10 ? nf0.format(h) : nf1.format(h)) + " h";
+
+  /** The page's section: asked first for what was measured before; nothing yet, it measures (about 10 s, once). */
+  async function loadSnr(t) {
+    const box = $("#snrBox");
+    const here = () => modalTarget === t && box.isConnected;
+    const head = `<h3 class="section-label dim">Signal to noise <small>what more hours would buy</small></h3>`;
+    let j;
+    try {
+      j = await api(`api/snr?target=${encodeURIComponent(t.key)}&kept=1`);
+      if (!here()) return;
+      if (!j.possible) { box.remove(); return; }
+      if (j.none) {
+        box.innerHTML = `${head}<p class="muted snr-wait">Measuring the nights on the Seestar's own stacks… about 10 s, once.</p>`;
+        j = await api(`api/snr?target=${encodeURIComponent(t.key)}`);
+        if (!here()) return;
+      }
+    } catch (err) {
+      if (here()) box.innerHTML = `${head}<p class="muted">${esc(err.message)}</p>`;
+      return;
+    }
+    box.innerHTML = head + snrHtml(j);
+  }
+
+  function snrHtml(j) {
+    const f = j.final;
+    if (!f || !f.hours) return `<p class="muted">No stack of this target with its hours on disk.</p>`;
+    const T = f.hours;
+    const tiles = SNR_STEPS.map((h) => `<div class="snr-tile"><div class="snr-tile-v">−${nf0.format(lessNoise(T, h))}<small>%</small></div>
+      <div class="snr-tile-k">noise after +${h} h</div></div>`).join("") +
+      `<div class="snr-tile"><div class="snr-tile-v">+${hLabel(3 * T).replace(" h", "")}<small>h</small></div><div class="snr-tile-k">to halve the noise</div></div>`;
+    const lead = `<p class="snr-lead">The stack behind the picture holds <b>${hLabel(T)}</b>. Noise falls as one over the square root
+      of the hours, so each hour buys less than the one before: halving the noise takes 3× the hours you have.</p>`;
+    return `${lead}<div class="snr-tiles">${tiles}</div>${snrChart(j)}${snrCheck(j)}${snrNights(j)}
+      <p class="footnote">${f.snr != null ? `Faint light ${nf1.format(f.snr)}× its noise in ${esc(f.file)}, at ${nf1.format(j.scale_arcsec)}″ a pixel.
+      The nights measured on the same pixels, from the Seestar's own stack of each session. ` : `${esc(f.file)}. `}The forecast is from the hours alone and
+      counts on nights like the ones so far; a moonlit night or a brighter site buys less.</p>`;
+  }
+
+  /** Noise against hours, today's at 100 %: the √t curve through today, dashed ahead, the +1/+2/+5 h marks on it and
+   *  the nights so far as dots (each one the nights up to it, measured one by one and added up). */
+  function snrChart(j) {
+    const f = j.final, T = f.hours, end = T + SNR_STEPS[SNR_STEPS.length - 1];
+    const ref = f.snr;
+    // the nights in the stack, in order: hours so far, and the noise their measured S/N add up to (today = 100 %)
+    let hSum = 0, s2 = 0;
+    const dots = (ref ? j.nights.filter((n) => n.in_final) : []).map((n) => {
+      hSum += n.in_final.hours;
+      s2 += n.snr * n.snr * Math.min(1, n.in_final.frames / Math.max(n.frames, 1));
+      return { n, x: hSum, y: 100 * ref / Math.sqrt(s2) };
+    });
+    const x0 = Math.min(T / 4, dots.length ? dots[0].x : T / 4);
+    const noise = (h) => 100 * Math.sqrt(T / h);
+    const yTop = Math.min(400, Math.max(noise(x0), ...dots.map((d) => d.y)) * 1.08);
+    const W = 640, H = 260, L = 48, R = 18, TP = 18, B = 34;
+    const X = (h) => L + (h / end) * (W - L - R), Y = (v) => TP + (1 - v / yTop) * (H - TP - B);
+    const path = (a, b) => { const pts = []; for (let i = 0; i <= 60; i++) { const h = a + (b - a) * i / 60; pts.push(`${X(h).toFixed(1)},${Y(noise(h)).toFixed(1)}`); } return "M" + pts.join("L"); };
+    const yStep = yTop > 250 ? 100 : 50;
+    const yTicks = []; for (let v = 0; v <= yTop; v += yStep) yTicks.push(v);
+    const xStep = end > 12 ? 4 : end > 6 ? 2 : 1;
+    const xTicks = []; for (let h = 0; h <= end + 1e-9; h += xStep) xTicks.push(h);
+    const grid = yTicks.map((v) => `<line class="snr-grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/>
+      <text class="snr-ax" x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${v}%</text>`).join("") +
+      xTicks.map((h) => `<text class="snr-ax" x="${X(h)}" y="${H - B + 18}" text-anchor="middle">${h} h</text>`).join("");
+    const marks = SNR_STEPS.map((h) => {
+      const x = X(T + h), y = Y(noise(T + h));
+      return `<circle class="snr-mark" cx="${x}" cy="${y}" r="4"/>
+        <text class="snr-mark-t" x="${x}" y="${y - 10}" text-anchor="middle">+${h} h · −${nf0.format(lessNoise(T, h))}%</text>
+        <circle class="snr-hit" cx="${x}" cy="${y}" r="12" data-tip="${esc(`<div class="tip-k">+${h} h · ${hLabel(T + h)} in all</div>Noise <span class="tip-v">${nf0.format(noise(T + h))} %</span> of today's, ${nf0.format(lessNoise(T, h))} % less`)}"/>`;
+    }).join("");
+    const nightDots = dots.map((d) => {
+      const n = d.n, moon = n.moon_illum != null ? ` · Moon ${n.moon_illum} %` : "";
+      const tip = `<div class="tip-k">${fmtDayYear(n.date)}</div>${hrs(n.in_final.hours * 3600)} h in this stack${n.site_name ? ` · ${esc(n.site_name)}${n.bortle ? ` (Bortle ${n.bortle})` : ""}` : ""}${moon}
+        <br>That night alone: S/N <span class="tip-v">${nf1.format(n.snr)}</span><br>The nights so far, added up: noise <span class="tip-v">${nf0.format(d.y)} %</span> of today's`;
+      return `<circle class="snr-dot" cx="${X(d.x)}" cy="${Y(d.y)}" r="5"/><circle class="snr-hit" cx="${X(d.x)}" cy="${Y(d.y)}" r="12" data-tip="${esc(tip)}"/>`;
+    }).join("");
+    const today = `<circle class="snr-now" cx="${X(T)}" cy="${Y(100)}" r="6"/>
+      <text class="snr-now-t" x="${X(T) + 9}" y="${Y(100) - 11}">Today · ${hLabel(T)}</text>
+      <circle class="snr-hit" cx="${X(T)}" cy="${Y(100)}" r="14" data-tip="${esc(`<div class="tip-k">Today</div>${esc(f.label || f.file)} · ${hLabel(T)}${f.snr != null ? `<br>S/N of the faint light <span class="tip-v">${nf1.format(f.snr)}</span>` : ""}`)}"/>`;
+    return `<figure class="snr-chart"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Noise against hours: today's at 100 %, ${SNR_STEPS.map((h) => `+${h} h ${nf0.format(lessNoise(T, h))} % less`).join(", ")}">
+      ${grid}<line class="snr-base" x1="${L}" x2="${W - R}" y1="${Y(0)}" y2="${Y(0)}"/>
+      <text class="snr-ax snr-ax-t" x="${L}" y="${TP - 6}">Noise · today = 100 %</text>
+      <path class="snr-curve" d="${path(x0, T)}"/><path class="snr-curve ahead" d="${path(T, end)}"/>
+      ${nightDots}${marks}${today}</svg>
+      <figcaption>${dots.length ? "Dots: the nights in the stack so far, measured one by one and added up. " : ""}Solid: the square-root law up to today; dashed: what more hours would buy.</figcaption></figure>`;
+  }
+
+  /** The nights as a check on the curve: measured one by one and added up, they should give the stack's own S/N. */
+  function snrCheck(j) {
+    if (j.mosaic) return `<p class="snr-check">A mosaic: the Seestar's mosaic stacks are deep in one part of the frame and shallow in another,
+      so its nights can't be measured against each other. The curve is from the hours alone.</p>`;
+    const c = j.check;
+    if (!c) return "";
+    const pct = nf0.format(100 * c.ratio);
+    const nums = `measured one by one, the nights promise S/N ${nf1.format(c.predicted)}; the stack measures ${nf1.format(c.measured)} (${pct} %)`;
+    if (c.ratio >= 0.85) return `<p class="snr-check"><span class="snr-ok" aria-hidden="true">✓</span> The nights add up as they should: ${nums}. The curve should hold.</p>`;
+    if (c.ratio >= 0.75) return `<p class="snr-check">The nights add up a little short: ${nums}. More hours should pay off close to what the curve says.</p>`;
+    return `<p class="snr-check short"><span class="snr-warn" aria-hidden="true">⚠</span> <b>The nights add up clearly short:</b> ${nums}.
+      Something besides the hours holds this one back (a target that fills the frame, gradients that change from night to night),
+      so more hours will buy less than the curve says.</p>`;
+  }
+
+  function snrNights(j) {
+    if (!j.nights?.length) return "";
+    const rows = j.nights.map((n) => `<tr${n.in_final ? "" : ` class="dim"`}><td>${fmtDayYear(n.date)}</td>
+      <td>${esc(n.site_name || "—")}${n.bortle ? ` <small>B${n.bortle}</small>` : ""}</td><td class="r">${n.moon_illum != null ? `${n.moon_illum} %` : "—"}</td>
+      <td class="r">${n.exposures.map((e) => `${nf0.format(e)} s`).join(" + ")}</td><td class="r">${hrs(n.hours * 3600)}</td>
+      <td class="r">${n.in_final ? hrs(n.in_final.hours * 3600) : "not in it"}</td><td class="r">${nf1.format(n.snr)}</td></tr>`).join("");
+    const out = j.left_out?.length ? `<p class="footnote">Left out: ${j.left_out.map((x) => `${esc(x.file)} (${esc(x.why)})`).join(", ")}.</p>` : "";
+    return `<details class="snr-table"><summary>The nights, one by one</summary><div class="table-wrap"><table class="sessions">
+      <thead><tr><th>Night</th><th>Location</th><th class="r">Moon</th><th class="r">Shutter</th><th class="r">Hours</th><th class="r">In the stack</th><th class="r">S/N</th></tr></thead>
+      <tbody>${rows}</tbody></table></div>${out}</details>`;
   }
 
   function loadSurvey(t, v) {

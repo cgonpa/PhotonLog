@@ -1246,3 +1246,36 @@ details[open] .su-more::before { content: "▾ "; }
 .note-msg { color: var(--fog); font-size: 0.74rem; margin: 0.5rem 0 0.9rem; }
 .note-actions { display: flex; justify-content: flex-end; gap: 0.5rem; }
 .ghost-btn.primary { border-color: var(--warm); color: var(--warm); }
+
+/* ---------- signal to noise: what more hours would buy (target page) ---------- */
+.snr { margin: 0 0 2.2rem; }
+.snr-lead { color: var(--fog); font-size: 0.86rem; line-height: 1.55; max-width: 46rem; margin: 0 0 1rem; }
+.snr-lead b { color: var(--star); font-weight: 600; }
+.snr-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; margin: 0 0 1rem; max-width: 40rem; }
+.snr-tile { background: var(--deep); border: 1px solid var(--line-soft); border-radius: var(--r-sm); padding: 0.7rem 0.85rem; }
+.snr-tile-v { font-family: var(--font-display); font-size: 1.5rem; font-weight: 600; color: var(--star); line-height: 1.1; }
+.snr-tile-v small { font-size: 0.8rem; color: var(--fog); margin-left: 0.1rem; }
+.snr-tile-k { font-family: var(--font-mono); font-size: 0.58rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--fog); margin-top: 0.3rem; }
+.snr-chart { margin: 0 0 0.8rem; max-width: 44rem; }
+.snr-chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.snr-chart figcaption { color: var(--fog); font-size: 0.74rem; margin-top: 0.3rem; }
+.snr-grid { stroke: var(--line-soft); stroke-width: 1; }
+.snr-base { stroke: var(--line); stroke-width: 1; }
+.snr-ax { fill: var(--fog); font-family: var(--font-body); font-size: 11px; }
+.snr-ax-t { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: 0.12em; text-transform: uppercase; }
+.snr-curve { fill: none; stroke: var(--star); stroke-width: 2; stroke-linecap: round; }
+.snr-curve.ahead { stroke: var(--fog); stroke-dasharray: 5 5; }
+.snr-dot { fill: var(--star); stroke: var(--night); stroke-width: 2; }
+.snr-mark { fill: var(--night); stroke: var(--fog); stroke-width: 2; }
+.snr-mark-t { fill: var(--star); font-family: var(--font-body); font-size: 11px; }
+.snr-now { fill: var(--warm); stroke: var(--night); stroke-width: 2; }
+.snr-now-t { fill: var(--star); font-family: var(--font-body); font-size: 11.5px; font-weight: 600; }
+.snr-hit { fill: transparent; cursor: default; }
+.snr-check { color: var(--fog); font-size: 0.84rem; line-height: 1.55; max-width: 46rem; margin: 0 0 0.8rem; }
+.snr-check.short { color: var(--star); }
+.snr-ok { color: var(--star); margin-right: 0.2rem; }
+.snr-warn { margin-right: 0.2rem; }
+.snr-table summary { cursor: pointer; color: var(--fog); font-size: 0.8rem; margin: 0 0 0.5rem; }
+.snr-table tr.dim td { color: var(--fog); }
+.snr .footnote { max-width: 46rem; }
+@media (max-width: 640px) { .snr-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

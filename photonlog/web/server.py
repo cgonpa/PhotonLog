@@ -343,6 +343,10 @@ class Handler(SimpleHTTPRequestHandler):
             q = parse_qs(url.query)
             self._stardist((q.get("frame") or [""])[0], bool(q.get("kept")))
             return
+        if url.path == "/api/snr":
+            q = parse_qs(url.query)
+            self._snr((q.get("target") or [""])[0], bool(q.get("kept")))
+            return
         if url.path == "/api/motion":
             q = parse_qs(url.query)
             self._motion((q.get("frame") or [""])[0])
@@ -713,6 +717,35 @@ class Handler(SimpleHTTPRequestHandler):
                              # the photo can show one colour's stars alone with a starless copy beside it
                              "starless": starlight.starless_of(image) is not None, "bands": starlight.BANDS})
         except stardist.StarDistError as e:
+            self._json(400, {"ok": False, "error": str(e)})
+        except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
+            traceback.print_exc()
+            self._json(500, {"ok": False, "error": f"{type(e).__name__}: {e}"})
+
+    def _snr(self, key: str, kept_only: bool = False) -> None:
+        """A nebula's or a galaxy's signal to noise: its final stack and each night measured on the same pixels
+        (library/snr.py). `kept_only`: answer only from what was measured before, {"none": true} if nothing was;
+        {"possible": false} where there is nothing to measure (not a nebula or a galaxy, no Seestar stacks)."""
+        from ..library import snr
+        from ..library.build import _resolve, load_config
+        try:
+            cfg = load_config()
+            data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+            t = next((x for x in data["targets"] if x["key"] == key), None)
+            raw = _resolve(cfg["raw_dir"])
+            if t is None or not snr.possible(t, raw):
+                self._json(200, {"ok": True, "possible": False})
+                return
+            index = snr._fits_index([_resolve(p) for p in cfg.get("processed_dirs") or []] + [_resolve(cfg["stacking_dir"])])
+            cutoff = int(cfg["night_cutoff_hour"])
+            out = snr.known(t, raw, cutoff, index)
+            if out is None and kept_only:
+                self._json(200, {"ok": True, "possible": True, "none": True})
+                return
+            if out is None:
+                out = snr.study(t, data["sessions"], data.get("sites") or {}, raw, cutoff, index)
+            self._json(200, {"ok": True, "possible": True, **{k: v for k, v in out.items() if k != "stamp"}})
+        except snr.SnrError as e:
             self._json(400, {"ok": False, "error": str(e)})
         except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
             traceback.print_exc()
