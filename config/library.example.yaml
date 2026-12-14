@@ -54,6 +54,11 @@ filter_names:
   LP: LP filter (dual-band Hα/OIII)
   Astro: Astro filter
   HO: Duo-band filter (Hα/OIII)
+# The AstroBin CSV button (under a picture) writes its acquisition table. AstroBin names a filter by the number at
+# the end of its page in AstroBin's equipment database (app.astrobin.com/equipment/explorer/filter/<number>/…): put
+# your filters' numbers here and the CSV fills them in; without one, pick the filter on AstroBin after importing.
+astrobin_filters: {}
+#  LP: 12345
 # true: a site in locations.yaml without a bortle: number gets Clear Outside's estimate for its position, looked
 # up when you save it or scan (this sends the site's position to clearoutside.com; kept in cache/skyglow.json).
 # false: only when you press "Look up online" under a site in Settings. A number you type always wins.

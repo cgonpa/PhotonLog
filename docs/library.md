@@ -19,6 +19,20 @@ are, the title lines, and names/types for targets the catalog doesn't know. Site
 `config/locations.yaml`, names, types and catalog facts from `data/objects.json`. Run
 `python scripts/fetch_fonts.py` once to have the page's fonts (Manrope, DM Sans) offline.
 
+## AstroBin's acquisition table
+
+The *AstroBin* button under a processed picture or an onboard stack writes the acquisition table AstroBin's
+*Import CSV* takes (edit the image on AstroBin → *Acquisition* → *Import CSV*): one row per night and exposure
+with `date, filter, number, duration, gain, bortle, temperature`. A processed picture counts the frames of the
+stack(s) it came from, night by night (shared out over the night's exposures when a stack used only some of
+them); with no stack known, every night up to the day it was made. *Copy* or *Download .csv*.
+
+AstroBin names a filter by its number in its equipment database (the number in the filter's page address,
+`app.astrobin.com/equipment/explorer/filter/<number>/…`): list yours under `astrobin_filters` in
+`config/library.yaml` (`LP: 12345`) and the CSV fills them in; otherwise the column is left blank to pick on
+AstroBin. The temperature is the night's mean from *Look up weather*, where it was pressed. Nothing is sent
+anywhere: the table is made in the page.
+
 ## Where the numbers come from
 
 | Shown | Source |

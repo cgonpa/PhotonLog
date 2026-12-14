@@ -365,6 +365,17 @@ def _add_moon(sessions: list[dict], targets: dict[str, dict], sites: dict, log) 
         s["moon"] = m
 
 
+def _astrobin_filters(cfg: dict) -> dict[str, int]:
+    """library.yaml's astrobin_filters: a filter code (IRCUT, LP, …) -> its id in AstroBin's equipment database."""
+    out = {}
+    for code, v in (cfg.get("astrobin_filters") or {}).items():
+        try:
+            out[str(code)] = int(v)
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
 def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     t0 = time.perf_counter()
     cfg = load_config(config_path)
@@ -454,6 +465,8 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
             "unmatched_images": [p.name for p in unmatched],
             "image_errors": errors,
         },
+        # AstroBin's numeric filter ids (library.yaml's astrobin_filters), for the AstroBin acquisition CSV
+        "astrobin_filters": _astrobin_filters(cfg),
         "sites": {k: {"name": v.get("name", k), "label": v.get("label"), "bortle": v.get("bortle"),
                       "bortle_source": v.get("bortle_source"), "note": v.get("note")} for k, v in sites.items() if k in used_sites},
         "targets": targets,
