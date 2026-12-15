@@ -47,13 +47,13 @@ _DTS = r"(?P<ts>\d{8}-\d{9})"
 _DEXP = r"(?P<exp>\d+(?:\.\d+)?)s(?P<gain>\d+)_(?:(?P<filt>[A-Za-z0-9]*)_)?"
 DWARF_DIR_RE = re.compile(r"^DWARF_RAW_(?P<cam>TELE|WIDE)_(?:(?P<obj>.*?)_)?EXP_(?P<exp>\d+(?:\.\d+)?)_GAIN_(?P<gain>\d+)_"
                           r"(?P<ts>\d{4}(?:-\d{2}){5}-\d{3})$", re.I)
-DWARF_SUB_RE = re.compile(rf"^(?:(?P<obj>.+?)_)??{_DEXP}{_DTS}_-?\d+C\.(?P<ext>fits?|jpg)$", re.I)
+DWARF_SUB_RE = re.compile(rf"^(?:(?P<obj>.+?)_)??{_DEXP}{_DTS}_(?P<temp>-?\d+)C\.(?P<ext>fits?|jpg)$", re.I)
 DWARF_STACK_RE = re.compile(rf"^stacked-16_(?:(?P<obj>.+?)_)??{_DEXP}_?{_DTS}\.(?P<ext>fits?)$", re.I)
 DWARF_OTHER_DIRS = {"cali_frame", "dwarf_dark", "solving_failed", "restacked", "startrails"}
 DWARF_NO_TARGET = {"TELE": "Unnamed target", "WIDE": "Wide field"}
 
 HEADER_KEYS = ("SITELAT", "SITELONG", "TELESCOP", "CREATOR", "CAMERA", "WIDECAM", "FOCALLEN", "EXPTIME", "STACKCNT", "FILTER", "RA", "DEC",
-               "GAIN", "EQMODE")
+               "GAIN", "EQMODE", "CCD-TEMP", "DET-TEMP", "CAMERA")
 
 
 def norm(s: str) -> str:
@@ -70,6 +70,7 @@ class Item:
     filt: str | None            # FILTER code as written by the scope (IRCUT, LP)
     n: int | None = None        # frames in an onboard stack
     gain: int | None = None     # sensor gain: in a Dwarf's file names; a Seestar's comes from the night's header
+    temps: tuple[int, int] | None = None   # sensor °C: a Dwarf sub's file name; a Dwarf run's shotsInfo.json (stack)
     files: dict[str, Path] = field(default_factory=dict)   # "fit" / "jpg" / "mp4" -> path
 
 
@@ -90,6 +91,7 @@ class Group:
     subs: int                   # subs found on disk
     stacked: int                # frames the onboard stacks report
     gain: int | None = None     # sensor gain (GAIN)
+    temps: tuple[int, int] | None = None   # sensor temperature, lowest and highest °C, where the files say
 
 
 @dataclass
@@ -164,6 +166,24 @@ def _dwarf_stack_count(folder: str, fit: Path | None) -> int | None:
     return int(h["STACKCNT"]) if h and h.get("STACKCNT") else None
 
 
+def _dwarf_run_temps(folder: str) -> tuple[int, int] | None:
+    """A Dwarf run's sensor temperature, lowest and highest °C: shotsInfo.json's minTemp and maxTemp."""
+    import json
+
+    try:
+        with open(os.path.join(folder, "shotsInfo.json"), encoding="utf-8") as f:
+            j = json.load(f)
+        return int(j["minTemp"]), int(j["maxTemp"])
+    except (OSError, ValueError, TypeError, KeyError):
+        return None
+
+
+def _span(temps) -> tuple[int, int] | None:
+    """The lowest and highest of some (low, high) pairs, or None."""
+    temps = [t for t in temps if t]
+    return (min(t[0] for t in temps), max(t[1] for t in temps)) if temps else None
+
+
 def _scan_dwarf(targets: dict[str, RawTarget], entry: os.DirEntry, m: re.Match) -> None:
     """One Dwarf run folder: its subs (not the ones its stacking rejected) and its onboard stack."""
     base = (m["obj"] or "").strip() or DWARF_NO_TARGET[m["cam"].upper()]
@@ -181,7 +201,7 @@ def _scan_dwarf(targets: dict[str, RawTarget], entry: os.DirEntry, m: re.Match) 
         elif not name.lower().startswith("failed_") and (s := DWARF_SUB_RE.match(name)):
             stem = name.rsplit(".", 1)[0]
             item = t.items.setdefault(("sub", stem), Item("sub", _dwarf_ts(s["ts"]), float(s["exp"]), s["filt"] or None,
-                                                                      gain=int(s["gain"])))
+                                                                      gain=int(s["gain"]), temps=(int(s["temp"]),) * 2))
             item.files[_ext(s["ext"])] = Path(f.path)
     if stack or stack_jpg:
         if stack is None:                   # a stack shown but not saved as FITS: the run's own name and time
@@ -190,6 +210,7 @@ def _scan_dwarf(targets: dict[str, RawTarget], entry: os.DirEntry, m: re.Match) 
         if stack_jpg:
             stack.files["jpg"] = stack_jpg
         stack.n = _dwarf_stack_count(entry.path, stack.files.get("fit"))
+        stack.temps = _dwarf_run_temps(entry.path)
         t.items[("stack", entry.name)] = stack
 
 
@@ -283,7 +304,9 @@ def nights_for(t: RawTarget, cutoff_hour: int) -> list[Night]:
         groups = []
         for (exp, filt, gain), b in buckets.items():
             subs, stacked = len(b["sub"]), stacked_frames(b["stack"])
-            groups.append(Group(exp, filt, max(subs, stacked), subs, stacked, gain))
+            # the subs' own temperatures, else what the run's shotsInfo.json says
+            temps = _span(i.temps for i in b["sub"]) or _span(i.temps for i in b["stack"])
+            groups.append(Group(exp, filt, max(subs, stacked), subs, stacked, gain, temps))
         groups.sort(key=lambda g: -g.frames)
 
         subs = sorted((i for i in items if i.kind == "sub"), key=lambda i: i.ts)
@@ -313,6 +336,13 @@ def nights_for(t: RawTarget, cutoff_hour: int) -> list[Night]:
                 if (where := jpg_position(s.files["jpg"])):
                     header = {**(header or dict.fromkeys(HEADER_KEYS)), "SITELAT": where[0], "SITELONG": where[1]}
                     break
+        head_temp = next((header.get(k) for k in ("DET-TEMP", "CCD-TEMP") if header and header.get(k) is not None), None)
+        if head_temp is not None:                          # no temperature in the names: the night's header
+            try:
+                for g in groups:
+                    g.temps = g.temps or (round(float(head_temp)),) * 2
+            except (TypeError, ValueError):
+                pass
         if header and header.get("GAIN") is not None:     # a Seestar names no gain in its files: the header's
             for g in groups:
                 if g.gain is None:

@@ -74,6 +74,36 @@ the subs or the stack change.
 - *The nights, and how it is measured* folds out each night's sky (ADU/s above the camera's bias), transparency, S/N
   and growth, and whether the nights add up when stacked all together.
 
+## Detailed and Overview
+
+The target window has two layouts, switched with **Detailed** / **Overview** at its top right; the page remembers your
+pick (Detailed is the default).
+
+- **Detailed** is data first: the picture and its buttons, the object's facts, then the version comparison, the
+  sky-survey pictures, what else is in the frame, the stacks, Sessions (in full), Calibration and Equipment used.
+- **Overview** is picture first: the object's type, catalog name, constellation and years as pills; the picture with
+  its hours, nights and subframes and **Explore**, **Video** and **Make social card** on it; the object's fact and
+  catalog facts; **Night by night**, a tile per night with its onboard stack (click it to view it, ☆ to make it the
+  target's picture, **Cards**, **Note** and **AstroBin** for that night's stack). Below it, folded: **Capture details**
+  (a compact Sessions table without Location, Calibration, equipment and site tiles), the version comparison
+  (processed pictures only: Night by night shows the onboard ones), the sky survey, signal to noise, what else is in
+  the frame and the stacks.
+
+Each section with a + / − folds. A fold stays as you leave it, per layout, the next time you open any target.
+
+## Sensor temperature and calibration frames
+
+The Sessions table's **Sensor** column is the sensor's lowest and highest temperature over the night: a Dwarf writes it
+into each sub's name (`…_22C.fits`) and its run's `shotsInfo.json`; otherwise the FITS header's `DET-TEMP` or
+`CCD-TEMP`. Darks have to match it.
+
+**Calibration** (above Equipment used) has a line per night, from the files alone. A Dwarf keeps a `CALI_FRAME`
+folder beside its runs: master darks it made (`dark_exp_30.000000_gain_80_bin_1_23C_stack_20.fits`: 30 s, gain 80,
+23 °C, 20 darks averaged) and factory bias and flats. Each night is matched to the darks at its exposure and gain
+whose temperature falls in the night's range (else within 2 °C), one per temperature (the one of most darks). The
+scope doesn't record which master it applied, so this is a best match, marked ≈; hover it for every match and when
+each was made.
+
 ## Where the numbers come from
 
 | Shown | Source |
