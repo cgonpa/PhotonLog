@@ -395,6 +395,7 @@
           <div><div class="tc-stat-val">${int(a.nights.size)}</div><div class="tc-stat-key">Nights</div></div>
           <div><div class="tc-stat-val">${a.frames ? int(a.frames) : "—"}</div><div class="tc-stat-key">Frames</div></div>
         </div>
+        ${goalBar(t, "card")}
         ${strip.length ? `<div class="tc-versions">${strip.map((v) => `<div class="tc-ver${v.kind === "stack" || v.kind === "photo" ? "" : " final"}" data-tip="${esc(versionTip(v))}">
             <img src="${v.card}" alt="" loading="lazy"><span>${v.kind === "final" ? "Final" : v.kind === "crop" ? "Crop" : fmtDay(v.date)}</span></div>`).join("")}</div>` : ""}
       </article>`;
@@ -761,6 +762,7 @@
       </div>` : ""}
       <div class="modal-body">
         ${t.hero ? "" : statBoxes(a, t)}
+        ${t.crop ? "" : goalBar(t, "window")}
         ${heroAt >= 0 ? actionHub(t, lbItems[heroAt].v, heroAt) : ""}
         ${t.hero && !t.crop ? `<div class="hero-redo" id="heroRedo" hidden></div>` : ""}
         ${t.fact ? `<p class="fun-fact">${esc(t.fact)}</p>` : ""}
@@ -1321,6 +1323,90 @@ ${p.terms}`;            // what a card or a post would have to carry
       const top = $("#modal").scrollTop;
       closeNote();
       index();
+      render();
+      openTarget(ed.t.key);
+      $("#modal").scrollTop = top;
+    } catch (err) {
+      btn.disabled = false;
+      el.querySelector(".note-msg").textContent = err.message;
+    }
+  }
+
+  // ---------- hours goal per target (config/goals.yaml, library/goals.py) ----------
+  /** All the hours a target has, whatever the filters say: the goal is about the target, not this year. */
+  const targetSeconds = (t) => S.filter((s) => s.target === t.key).reduce((n, s) => n + metric(s).seconds, 0);
+
+  /** The typical hours for a target (library/goals.py), "Typical: 3–6 h" with a Beta badge; where it comes from on hover. */
+  function goalRange(t) {
+    const g = t.goal_suggested;
+    if (!g) return "";
+    const tip = `${g.why}. A rough estimate, still in beta.`;
+    return `<span class="goal-range" data-tip="${esc(tip)}">Typical: <b>${+g.low}–${+g.high} h</b></span>
+      <span class="beta-badge" data-tip="Rough estimate, still being tuned">Beta</span>`;
+  }
+
+  /** "3.2 of 8 h" with a bar: on a target's card (where = "card") or in its window ("window", with its button). */
+  function goalBar(t, where) {
+    const goal = t.goal_hours;
+    if (!goal) {
+      return where === "window" ? `<div class="goal-bar empty"><button type="button" class="ghost-btn" data-goal
+        title="How many hours you want on ${esc(t.name)}: its card then shows how far along you are">Set an hours goal</button>
+        ${t.goal_suggested ? `<span class="goal-typical">${goalRange(t)}</span>` : ""}</div>` : "";
+    }
+    const h = targetSeconds(t) / 3600, pct = Math.min(100, (h / goal) * 100), done = h >= goal;
+    const label = done ? `${hrs(h * 3600)} h · goal of ${nf1.format(goal)} h reached` : `${hrs(h * 3600)} of ${nf1.format(goal)} h · ${Math.floor(pct)}%`;
+    const bar = `<div class="goal-track${done ? " done" : ""}" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(pct)}" aria-label="Hours goal"><i style="width:${pct.toFixed(1)}%"></i></div>`;
+    if (where === "card") return `<div class="tc-goal" data-tip="${esc(`Your goal: ${nf1.format(goal)} h · ${done ? "reached" : `${hrs(Math.max(0, goal - h) * 3600)} h to go`}`)}">${bar}<span>${label}</span></div>`;
+    return `<div class="goal-bar"><div class="goal-main"><div class="goal-label">Hours goal <b>${label}</b>${done ? "" : ` <span class="muted">· ${hrs(Math.max(0, goal - h) * 3600)} h to go</span>`}${t.goal_suggested ? ` <span class="goal-typical">· ${goalRange(t)}</span>` : ""}</div>${bar}</div>
+      <button type="button" class="ghost-btn" data-goal title="Change or remove the goal">Change</button></div>`;
+  }
+
+  let goalEd = null;
+  function openGoal(t) {
+    closeGoal();
+    goalEd = { t, opener: document.activeElement };
+    const el = document.createElement("div");
+    el.id = "goalEd";
+    el.className = "note-backdrop";
+    el.innerHTML = `<div class="note-ed" role="dialog" aria-modal="true" aria-labelledby="goalEdTitle">
+      <h3 id="goalEdTitle">${esc(t.name)} <small>Hours goal · ${hrs(targetSeconds(t))} h so far</small></h3>
+      <label class="goal-input"><input id="goalHours" type="number" min="0.5" max="1000" step="0.5" inputmode="decimal" value="${t.goal_hours || ""}" placeholder="${t.goal_suggested?.high || 8}"> hours</label>
+      ${t.goal_suggested ? `<div class="goal-suggest"><span>${goalRange(t)}</span>
+        <button type="button" class="ghost-btn" data-goal-use="${+t.goal_suggested.high}" title="Take the top of the range">Use ${+t.goal_suggested.high} h</button></div>` : ""}
+      <p class="note-msg">Kept in config/goals.yaml, on this computer only. Leave it empty to remove the goal.</p>
+      <div class="note-actions"><button type="button" class="ghost-btn" data-goal-cancel>Cancel</button><button type="button" class="ghost-btn primary" data-goal-save>Save</button></div>
+    </div>`;
+    document.body.appendChild(el);
+    el.addEventListener("click", (e) => {
+      if (e.target === el || e.target.closest("[data-goal-cancel]")) { closeGoal(); return; }
+      const use = e.target.closest("[data-goal-use]");
+      if (use) { el.querySelector("#goalHours").value = use.dataset.goalUse; el.querySelector("#goalHours").focus(); return; }
+      if (e.target.closest("[data-goal-save]")) saveGoal();
+    });
+    const input = el.querySelector("#goalHours");
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") saveGoal(); });
+    input.focus();
+    input.select();
+  }
+
+  function closeGoal() {
+    const el = $("#goalEd");
+    if (el) el.parentNode.removeChild(el);
+    if (goalEd?.opener?.isConnected) goalEd.opener.focus();
+    goalEd = null;
+  }
+
+  async function saveGoal() {
+    const ed = goalEd, el = $("#goalEd");
+    if (!ed || !el) return;
+    const btn = el.querySelector("[data-goal-save]");
+    btn.disabled = true;
+    try {
+      const raw = el.querySelector("#goalHours").value.trim().replace(",", ".");
+      const j = await api("api/goal", { target: ed.t.key, hours: raw ? Number(raw) : null });
+      ed.t.goal_hours = j.goal_hours || null;        // the server changed data.json too
+      const top = $("#modal").scrollTop;
+      closeGoal();
       render();
       openTarget(ed.t.key);
       $("#modal").scrollTop = top;
@@ -4355,6 +4441,8 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (wx && modalTarget) { lookUpWeather(modalTarget, wx); return; }
     const noteB = e.target.closest("[data-note-kind]");
     if (noteB && modalTarget) { openNote(modalTarget, noteB.dataset.noteKind, noteB.dataset.noteItem); return; }
+    const goalB = e.target.closest("[data-goal]");
+    if (goalB && modalTarget) { openGoal(modalTarget); return; }
     const star = e.target.closest("[data-hero]");
     if (star && modalTarget) { setHero(star); return; }
     const heroStars = e.target.closest("[data-hero-stars]");
@@ -4393,6 +4481,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (!$("#poster").hidden) { if (e.key === "Escape") closePost(); return; }
     if (!$("#solver").hidden) { if (e.key === "Escape") closeSolver(); return; }
     if ($("#noteEd") && e.key === "Escape") { closeNote(); return; }
+    if ($("#goalEd") && e.key === "Escape") { closeGoal(); return; }
     if (!$("#modal").hidden && e.key === "Escape") { closeModal(); return; }
     if ((e.key === "Enter" || e.key === " ") && e.target.matches?.(".target-card, .target-row")) {
       e.preventDefault();
@@ -4562,6 +4651,8 @@ ${p.terms}`;            // what a card or a post would have to carry
       // nights with no position: default_site, else the one site there was before a second is named
       ignoredPlaces: st.ignored_places || 0,
       defaultSite: st.default_site || (st.sites.filter((r) => r.key).length === 1 ? st.sites.find((r) => r.key).key : ""),
+      // your sky for the typical hours of a goal: saved on its own by its Save
+      sky: st.sky_bortle ?? "", skySaved: st.sky_bortle ?? "", skyMsg: "",
       // the PC's own time zone, which the altitude charts and the nights' dates use
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || st.timezone,
     };
@@ -4720,7 +4811,12 @@ ${p.terms}`;            // what a card or a post would have to carry
           ${s.many ? `<label class="pc-field su-main"><span class="pc-k">Main telescope, named at the top of the page</span>
             <select data-su-main>${s.choices.map((n) => `<option${n === s.main ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
           <div><button class="link-btn su-addscope" type="button" data-su-addscope>+ Add a telescope by hand</button></div></section>
-        <section class="pc-sec"><h4>5 · Your Instagram name <small>optional</small></h4>
+        <section class="pc-sec"><h4>5 · Your sky <small>for hours goals</small></h4>
+          <p class="pc-hint">How dark your sky usually is, from 1 (darkest) to 9 (inner city). The typical hours offered for a target's goal use it; left empty, each target's own site's number is used.</p>
+          <div class="su-sky"><label class="su-bortle"><span>Your sky, Bortle 1–9</span><input type="number" min="1" max="9" step="1" data-su-sky value="${esc(s.sky)}"></label>
+            <button class="ghost-btn" type="button" data-su-skysave${String(s.sky) === String(s.skySaved) || s.skyBusy ? " disabled" : ""}>${s.skyBusy ? "Saving…" : "Save"}</button>
+            ${s.skyMsg ? `<span class="${s.skyErr ? "bad" : "good"}">${esc(s.skyMsg)}</span>` : ""}</div></section>
+        <section class="pc-sec"><h4>6 · Your Instagram name <small>optional</small></h4>
           <label class="pc-field"><span class="pc-k">Printed faintly on your videos; leave it empty for none.</span>
             <input type="text" data-su-handle value="${esc(s.handle)}" placeholder="@yourname" spellcheck="false"></label></section>
       </div>
@@ -4728,6 +4824,20 @@ ${p.terms}`;            // what a card or a post would have to carry
         <span class="su-err">${s.err ? esc(s.err) : s.busy ? esc(s.busy) : ""}</span>
         <button class="ghost-btn primary" type="button" data-su-save${s.busy ? " disabled" : ""}>${s.busy ? "Saving…" : "Save and scan"}</button>
       </div>`;
+  }
+
+  /** Settings' "Your sky": saved on its own (no scan); the goal windows' typical hours follow at once. */
+  async function saveSky() {
+    const s = su;
+    s.skyBusy = true; s.skyMsg = ""; s.skyErr = false; renderSetup();
+    try {
+      const j = await api("api/sky", { bortle: String(s.sky).trim() });
+      s.sky = s.skySaved = j.sky_bortle ?? "";
+      s.skyMsg = j.sky_bortle ? `Saved: Bortle ${j.sky_bortle}.` : "Cleared: each target's site is used.";
+      await load();
+    } catch (err) { s.skyMsg = err.message; s.skyErr = true; }
+    s.skyBusy = false;
+    if (su === s) renderSetup();
   }
 
   async function findPlace(r) {
@@ -4749,6 +4859,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     s.err = "";
     renderSetup();
     try {
+      if (String(s.sky).trim() !== String(s.skySaved)) await api("api/sky", { bortle: String(s.sky).trim() });   // typed, not saved yet
       await api("api/setup", {
         raw_dir: s.raw.text, processed_dirs: s.processed.map((p) => p.text), handle: s.handle, timezone: s.timezone,
         sites: s.sites.map(({ key, name, region, bortle, lat, lon, remove, moved, ignore }) => ({ key, name, region, bortle, lat, lon, remove, moved: !!moved, ignore: !!ignore })),
@@ -4831,10 +4942,12 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (unscope) { su.scopes.splice(+unscope.dataset.suUnscope, 1); renderSetup(); return; }
     const un = e.target.closest("[data-su-unproc]");
     if (un) { su.processed.splice(+un.dataset.suUnproc, 1); renderSetup(); return; }
+    if (e.target.closest("[data-su-skysave]")) { saveSky(); return; }
     if (e.target.closest("[data-su-save]") && !su.busy) saveSetup();
   });
   // Enter in the town box is Find
   $("#setup").addEventListener("keydown", (e) => {
+    if (su && e.key === "Enter" && e.target.matches("[data-su-sky]")) { e.preventDefault(); saveSky(); return; }
     if (su && e.key === "Enter" && e.target.matches('[data-su-site][data-k="findText"]')) {
       e.preventDefault();
       findPlace(su.sites[+e.target.dataset.suSite]);
@@ -4851,6 +4964,11 @@ ${p.terms}`;            // what a card or a post would have to carry
     if (el.matches("[data-su-raw]")) su.raw.text = el.value;
     else if (el.matches("[data-su-proc]")) su.processed[+el.dataset.suProc].text = el.value;
     else if (el.matches("[data-su-handle]")) su.handle = el.value;
+    else if (el.matches("[data-su-sky]")) {
+      su.sky = el.value; su.skyMsg = "";
+      const btn = $("[data-su-skysave]");
+      if (btn) btn.disabled = String(su.sky) === String(su.skySaved);
+    }
     else if (el.matches("[data-su-main]")) su.main = el.value;
     else if (el.matches("[data-su-defsite]")) su.defaultSite = el.value;
     else if (el.matches("[data-su-scope]")) su.scopes[+el.dataset.suScope][el.dataset.k] = el.value;

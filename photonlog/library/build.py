@@ -42,6 +42,7 @@ DEFAULTS = {
     "site_radius_km": 10,
     "telescope_names": {},
     "bortle_lookup": False,
+    "sky_bortle": None,
     "filter_names": {},
     "default_telescope": None,
     "default_site": None,
@@ -398,6 +399,25 @@ def add_weather(sessions: list[dict], sites: dict, cache: dict | None = None) ->
             s["weather"] = w
 
 
+def _goal_basis(rows: list[dict], sites: dict, cfg: dict) -> dict:
+    """What a target's typical hours (library/goals.py) are worked out from: the lens it was shot with most, whether
+    most of its time went through a dual-band filter (the FILTER its subs carry), and its main site's Bortle."""
+    def most(values: list[tuple[str | None, float]]) -> str | None:
+        tally: dict[str, float] = defaultdict(float)
+        for v, sec in values:
+            if v:
+                tally[v] += sec
+        return max(tally, key=tally.get) if tally else None
+
+    scope = telescopes.find(most([(r.get("telescope"), r["seconds"]) for r in rows]), cfg) or telescopes.find(
+        cfg.get("default_telescope"), cfg)
+    site = sites.get(most([(r.get("site"), r["seconds"]) for r in rows]) or "") or {}
+    filt = most([(f["code"], f["seconds"]) for r in rows for f in r.get("filters", [])]) or ""
+    dual = filt.upper() in ("LP", "HO") or "band" in str(cfg["filter_names"].get(filt, "")).lower()
+    return {"aperture_mm": scope.aperture_mm if scope else None, "dual_band": dual, "filter": filt or None,
+            "site_bortle": site.get("bortle")}
+
+
 def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     t0 = time.perf_counter()
     cfg = load_config(config_path)
@@ -446,6 +466,8 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
     picked_heroes = heroes.load()
     from . import notes as notes_mod
     own_notes = notes_mod.load()
+    from . import goals as goals_mod
+    own_goals = goals_mod.load()
     also =lineage.duplicates([p.path for p in finals],
                               prefer=lambda q: (load_solution(q) is None, q.stat().st_mtime))
     copies = {x for xs in also.values() for x in xs}
@@ -473,7 +495,10 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
                         "stacks": [st.json() for st in stacks_by_target[key]],
                         "stacksets": sets_by_target[key],
                         # the ★ picked one (config/heroes.yaml), else the newest processed image
-                        "hero": heroes.hero_json(versions, heroes.chosen(picked_heroes, info))})
+                        "hero": heroes.hero_json(versions, heroes.chosen(picked_heroes, info)),
+                        "goal_hours": goals_mod.for_target(own_goals, info),
+                        "goal_basis": _goal_basis(rows, sites, cfg)})
+        targets[-1]["goal_suggested"] = goals_mod.suggest_for(targets[-1], cfg)
 
     _add_moon(sessions, {t["key"]: t for t in targets}, sites, log)
     add_weather(sessions, sites)

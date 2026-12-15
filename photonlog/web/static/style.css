@@ -1283,3 +1283,31 @@ details[open] .su-more::before { content: "▾ "; }
 .snr-tile-d { color: var(--fog); font-size: 0.8rem; margin: 0.1rem 0 0.2rem; font-variant-numeric: tabular-nums; }
 
 .snr-curve.ahead { stroke-dasharray: 6 5; }
+
+/* ---------- hours goal per target ---------- */
+.goal-track { height: 4px; border-radius: 2px; background: rgba(142, 150, 152, 0.22); overflow: hidden; }
+.goal-track i { display: block; height: 100%; background: var(--warm); border-radius: 2px; }
+.goal-track.done i { background: #7fb38a; }
+.tc-goal { margin-top: 0.7rem; }
+.tc-goal span { display: block; font-family: var(--font-mono); font-size: 0.55rem; letter-spacing: 0.06em; color: var(--fog); text-transform: uppercase; margin-top: 0.3rem; }
+.goal-bar { display: flex; align-items: center; gap: 1rem; margin: -0.4rem 0 1.4rem; }
+.goal-bar.empty { margin-top: -0.6rem; }
+.goal-main { flex: 1; min-width: 0; }
+.goal-label { font-family: var(--font-mono); font-size: 0.62rem; letter-spacing: 0.06em; color: var(--fog); text-transform: uppercase; margin-bottom: 0.45rem; }
+.goal-label b { color: var(--star); font-weight: 400; margin-left: 0.4rem; }
+.goal-bar .goal-track { height: 6px; border-radius: 3px; }
+.goal-input { display: flex; align-items: center; gap: 0.6rem; color: var(--fog); }
+.goal-input input { width: 7rem; background: var(--night); color: var(--star); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.7rem; font: inherit; font-size: 1.1rem; }
+.goal-input input:focus { outline: none; border-color: var(--warm); }
+.goal-suggest { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin-top: 0.8rem; padding: 0.7rem 0.8rem; border: 1px dashed var(--line); border-radius: 8px; color: var(--fog); font-size: 0.86rem; }
+.goal-suggest b { color: var(--star); font-weight: 600; }
+.goal-suggest small { display: block; font-size: 0.72rem; margin-top: 0.15rem; }
+.goal-suggest .ghost-btn { flex: none; min-height: 32px; padding: 0.4rem 0.7rem; }
+.goal-range { cursor: help; border-bottom: 1px dotted var(--fog); }
+.goal-typical { color: var(--fog); }
+.goal-bar.empty .goal-typical { font-size: 0.86rem; }
+.beta-badge { display: inline-block; vertical-align: 0.1em; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border: 1px solid var(--warm); border-radius: 999px;
+  color: var(--warm); font-family: var(--font-mono); font-size: 0.55rem; letter-spacing: 0.1em; text-transform: uppercase; cursor: help; }
+.su-sky { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
+.su-sky .good { color: #7fb38a; font-size: 0.84rem; }
+.su-sky .bad { font-size: 0.84rem; }

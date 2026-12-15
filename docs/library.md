@@ -74,6 +74,33 @@ the subs or the stack change.
 - *The nights, and how it is measured* folds out each night's sky (ADU/s above the camera's bias), transparency, S/N
   and growth, and whether the nights add up when stacked all together.
 
+## Hours goals
+
+*Set an hours goal* in a target's window (under its numbers) to say how many hours you want on it. Its card on
+the Targets page then shows a bar and how far along you are (*3.2 of 8 h · 40%*), counting every night of the
+target whatever the filters show; the bar turns green once the goal is reached. Goals are kept in
+`config/goals.yaml` by target name (git ignores it); you can edit the file by hand too (then press Rescan).
+
+The goal box and the target's window show the **typical hours** for that kind of object, as a range
+(*Typical: 3–6 h*, marked **Beta**: a rough estimate, still being tuned), and *Use* takes the top of it; the goal
+itself is always your own number. Hover the range to see what it assumes (*Typical for 50 mm, Bortle 7, dual-band
+filter, on an emission nebula*). It starts from what a 50 mm smart scope under a Bortle 4 sky typically needs:
+
+| Kind | Hours |
+|---|---|
+| Open cluster | 0.5–1 |
+| Globular cluster | 1–2 |
+| Emission or planetary nebula, galaxy | 2–4 |
+| Reflection nebula, supernova remnant | 3–6 |
+| Dark nebula | 8–15 |
+
+then times 50 mm over your lens's size (the telescope you shot the target with most), and for each Bortle step
+above 4 (less below it) by the kind of light: ×1.5 for broadband light (galaxies, reflection and dark nebulae, and
+glowing gas shot without a dual-band filter), ×1.15 for glowing gas through a dual-band filter, ×1.1 for star
+clusters. Whether the filter was used comes from the FILTER the subs carry (the one most of the target's time went
+through), so there is nothing to set. The sky is **Settings > Your sky** (one Bortle number, with its own Save);
+left empty, the target's own site's number. Stars, the Solar System and wide fields get no range.
+
 ## Where the numbers come from
 
 | Shown | Source |

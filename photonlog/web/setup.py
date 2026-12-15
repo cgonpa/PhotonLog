@@ -237,6 +237,7 @@ def state() -> dict:
         "main_telescope": telescopes.default(cfg).name,
         "site_radius_km": cfg["site_radius_km"],
         "default_site": cfg.get("default_site") or "",
+        "sky_bortle": cfg.get("sky_bortle") or "",
         "ignored_places": len(cfg.get("ignored_places") or []),
         "scanned": bool(_sessions()),
         "trash": TRASH,
@@ -307,6 +308,24 @@ def find_place(text: str) -> dict:
     if not places:
         raise ValueError(f"OpenStreetMap found no place called “{text}”.")
     return {"ok": True, "places": places}
+
+
+def save_sky(bortle) -> int | None:
+    """Settings' "Your sky" Save: the one Bortle number the typical hours for a goal use (library.yaml's
+    sky_bortle); empty clears it, and then each target's own site's number is used."""
+    if bortle in (None, ""):
+        b = None
+    else:
+        try:
+            b = int(bortle)
+        except (TypeError, ValueError):
+            raise ValueError("Your sky: a Bortle number from 1 (darkest) to 9 (inner city).") from None
+        if not 1 <= b <= 9:
+            raise ValueError("Your sky: the Bortle number goes from 1 to 9.")
+    with safewrite.CONFIG_LOCK:
+        lib = safewrite.read_text(CONFIG_PATH) if CONFIG_PATH.exists() else ""
+        safewrite.write_text(CONFIG_PATH, _set_key(lib, "sky_bortle", f"sky_bortle: {b if b else 'null'}\n"))
+    return b
 
 
 def save(body: dict) -> dict:
