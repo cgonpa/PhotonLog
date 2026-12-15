@@ -1340,7 +1340,7 @@ ${p.terms}`;            // what a card or a post would have to carry
   function goalRange(t) {
     const g = t.goal_suggested;
     if (!g) return "";
-    const tip = `${g.kind ? `${g.kind} · ` : ""}${g.why}. A rough estimate, still being tuned: your goal is your own number.`;
+    const tip = `${g.why}. A rough estimate, still in beta.`;
     return `<span class="goal-range" data-tip="${esc(tip)}">Typical: <b>${+g.low}–${+g.high} h</b></span>
       <span class="beta-badge" data-tip="Rough estimate, still being tuned">Beta</span>`;
   }

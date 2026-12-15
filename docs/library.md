@@ -84,7 +84,7 @@ target whatever the filters show; the bar turns green once the goal is reached. 
 The goal box and the target's window show the **typical hours** for that kind of object, as a range
 (*Typical: 3–6 h*, marked **Beta**: a rough estimate, still being tuned), and *Use* takes the top of it; the goal
 itself is always your own number. Hover the range to see what it assumes (*Typical for 50 mm, Bortle 7, dual-band
-filter*). It starts from what a 50 mm smart scope under a Bortle 4 sky typically needs:
+filter, on an emission nebula*). It starts from what a 50 mm smart scope under a Bortle 4 sky typically needs:
 
 | Kind | Hours |
 |---|---|

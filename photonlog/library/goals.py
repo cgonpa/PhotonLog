@@ -76,13 +76,17 @@ def save(target: dict, hours, path: Path = GOALS_PATH) -> float | None:
 # diameter) and the sky, by the kind of light. Broadband light (galaxies, reflection and dark nebulae, and glowing
 # gas shot without a dual-band filter) loses the most to a brighter sky; glowing gas through a dual-band filter
 # little, as the filter shuts most of the sky out; star clusters least.
-KINDS = (       # (words in the catalog's type, (low, high) hours, light), first match wins: the gas before any
-    ("dark", (8, 15), "broadband"), ("molecular cloud", (8, 15), "broadband"),     # cluster in it
-    ("reflection", (3, 6), "broadband"), ("supernova", (3, 6), "gas"),
-    ("planetary", (2, 4), "gas"), ("emission", (2, 4), "gas"), ("h ii", (2, 4), "gas"), ("nebula", (2, 4), "gas"),
-    ("galaxy", (2, 4), "broadband"),
-    ("globular", (1, 2), "stars"), ("open cluster", (0.5, 1), "stars"), ("cluster", (0.5, 1), "stars"),
-    ("association", (0.5, 1), "stars"),
+KINDS = (       # (words in the catalog's type, (low, high) hours, light, said as), first match wins: the gas before
+    ("dark", (8, 15), "broadband", "a dark nebula"),                     # any cluster in it
+    ("molecular cloud", (8, 15), "broadband", "a dark nebula"),
+    ("reflection", (3, 6), "broadband", "a reflection nebula"),
+    ("supernova", (3, 6), "gas", "a supernova remnant"),
+    ("planetary", (2, 4), "gas", "a planetary nebula"),
+    ("emission", (2, 4), "gas", "an emission nebula"), ("h ii", (2, 4), "gas", "an emission nebula"),
+    ("nebula", (2, 4), "gas", "an emission nebula"),
+    ("galaxy", (2, 4), "broadband", "a galaxy"),
+    ("globular", (1, 2), "stars", "a globular cluster"), ("open cluster", (0.5, 1), "stars", "an open cluster"),
+    ("cluster", (0.5, 1), "stars", "a star cluster"), ("association", (0.5, 1), "stars", "a star association"),
 )
 PER_BORTLE_STEP = {"broadband": 1.5, "dual-band": 1.15, "stars": 1.1}      # times the hours per step above 4
 BASE_BORTLE = 4
@@ -105,12 +109,10 @@ def light_of(info: dict, dual_band: bool) -> str | None:
     return "dual-band" if kind[2] == "gas" and dual_band else "broadband" if kind[2] == "gas" else kind[2]
 
 
-def suggest(info: dict, aperture_mm: float | None, bortle: int | None, dual_band: bool,
-            bortle_from: str = "") -> dict | None:
+def suggest(info: dict, aperture_mm: float | None, bortle: int | None, dual_band: bool) -> dict | None:
     """{low, high, why} for a target, or None for what has no rule (stars, the Solar System, wide fields).
 
-    dual_band: the target was shot mostly through a dual-band filter (the FILTER its subs carry). bortle_from says
-    where the Bortle number came from, for the explanation ("your sky in Settings", or a site's)."""
+    dual_band: the target was shot mostly through a dual-band filter (the FILTER its subs carry)."""
     detail = (info.get("detail") or "").lower()
     kind = next((k for k in KINDS if k[0] in detail), None)
     if kind is None:
@@ -124,9 +126,9 @@ def suggest(info: dict, aperture_mm: float | None, bortle: int | None, dual_band
     low, high = _round(kind[1][0] * f), _round(kind[1][1] * f)
     if high <= low:
         high = _round(low * 2)
-    filt = {"dual-band": ", dual-band filter", "broadband": "" if kind[2] != "gas" else ", no dual-band filter"}
-    why = (f"Typical for {lens:g} mm, Bortle {sky}" + ("" if bortle else " assumed") + filt.get(light, "")
-           + (f" ({bortle_from})" if bortle and bortle_from else "" if bortle else " (set your sky in Settings)"))
+    filt = {"dual-band": ", dual-band filter", "broadband": ", no filter" if kind[2] == "gas" else ""}
+    sky_said = f"Bortle {sky}" if bortle else f"Bortle {sky} (assumed: set your sky in Settings)"
+    why = f"Typical for {lens:g} mm, {sky_said}{filt.get(light, '')}, on {kind[3]}"
     return {"low": low, "high": high, "why": why,
             "kind": (info.get("category") or detail).strip()}
 
@@ -145,5 +147,4 @@ def suggest_for(target: dict, cfg: dict) -> dict | None:
     the site it was shot from most."""
     basis = target.get("goal_basis") or {}
     mine = sky_bortle(cfg)
-    bortle, src = (mine, "your sky in Settings") if mine else (basis.get("site_bortle"), "its site's sky")
-    return suggest(target, basis.get("aperture_mm"), bortle, bool(basis.get("dual_band")), src)
+    return suggest(target, basis.get("aperture_mm"), mine or basis.get("site_bortle"), bool(basis.get("dual_band")))
