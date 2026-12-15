@@ -7,7 +7,9 @@ nebula to count as noise), both after each image's own smooth sky is taken off (
 the reference's pixels: measured on its own, each stack would read about the same, as the band moves with its noise.
 
 A target's signal to noise (the target page: nebulae and galaxies, not mosaics, with the subs of every night of the
-stack behind the ★ picture still on disk), worked out from the raw subs, never from a stack someone else made:
+stack behind the ★ picture still on disk: a Seestar's _sub folder, a Dwarf's telephoto runs; a Dwarf target with no
+stack of yours is set on the scope's own stack of one run, onboard_stack), worked out from the raw subs, never from a
+stack someone else made:
   - every sub of every night is set on the final's pixels (the final binned to the Bayer cell's size; its stars are
     the catalogue each sub is matched to, its rotation carried from one sub to the next through the night) and the
     subs of each night averaged plainly, nearest pixel, so a night's noise is what it is;
@@ -41,6 +43,7 @@ import time
 import warnings
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 
 import cv2
@@ -168,16 +171,28 @@ def raw_folder(raw_dir: Path, key: str, sub: bool = False) -> Path | None:
     return None
 
 
+def dwarf_runs(raw_dir: Path, key: str) -> list[Path]:
+    """The target's Dwarf telephoto runs (DWARF_RAW_TELE_<object>_…), oldest first."""
+    from .scan import DWARF_DIR_RE, norm
+
+    if not raw_dir.is_dir():
+        return []
+    return sorted(d for d in raw_dir.iterdir() if d.is_dir() and (m := DWARF_DIR_RE.match(d.name))
+                  and m["cam"].upper() == "TELE" and norm(m["obj"] or "") == key)
+
+
 def night_subs(raw_dir: Path, key: str, cutoff_hour: int) -> dict[str, list[Path]]:
-    """The target's subs on disk, night by night, in time order."""
-    from .stacks import SUB_RE, night_of
+    """The target's subs on disk, night by night, in time order: a Seestar's in its _sub folder, a Dwarf's in its
+    telephoto runs (not the failed_ ones its own stacking rejected)."""
+    from .stacks import night_of, sub_info
 
     folder = raw_folder(raw_dir, key, sub=True)
-    out: dict[str, list[tuple[str, Path]]] = {}
-    for p in folder.glob("Light_*.fit*") if folder else []:
-        m = SUB_RE.match(p.name)
-        if m:
-            out.setdefault(night_of(m["ts"], cutoff_hour).isoformat(), []).append((m["ts"], p))
+    files = [*(folder.glob("Light_*.fit*") if folder else []),
+             *(p for run in dwarf_runs(raw_dir, key) for p in run.glob("*.fit*") if not p.name.lower().startswith("failed_"))]
+    out: dict[str, list[tuple[datetime, Path]]] = {}
+    for p in files:
+        if (info := sub_info(p.name)):
+            out.setdefault(night_of(info[2], cutoff_hour).isoformat(), []).append((info[2], p))
     return {n: [p for _, p in sorted(v)] for n, v in sorted(out.items())}
 
 
@@ -213,6 +228,33 @@ def final_stack(t: dict, index: dict[str, Path]) -> tuple[dict, Path] | None:
     return None
 
 
+def onboard_stack(t: dict, raw_dir: Path, cutoff_hour: int) -> tuple[dict, Path] | None:
+    """Where you have stacked none of a Dwarf target's runs yourself: the scope's own stack of a run (stacked-16_…,
+    linear), the one behind the ★ picture when that is a run's stacked.jpg, else the deepest. It is only the grid the
+    subs are set on and the stars they are matched to; the S/N still comes from the subs, every night's."""
+    from .scan import DWARF_STACK_RE, _dwarf_stack_count, _dwarf_ts
+    from .stacks import night_of
+
+    found = []
+    for run in dwarf_runs(raw_dir, t["key"]):
+        fit = next((p for p in sorted(run.glob("stacked-16_*.fit*")) if DWARF_STACK_RE.match(p.name)), None)
+        if fit is None:
+            continue
+        m = DWARF_STACK_RE.match(fit.name)
+        n = _dwarf_stack_count(str(run), fit) or 0
+        found.append((run, fit, n, float(m["exp"]), night_of(_dwarf_ts(m["ts"]), cutoff_hour)))
+    if not found:
+        return None
+    hero = (t.get("hero") or {}).get("card")
+    shown = {Path(v["image"].replace("\\", "/")).parent.name for v in t.get("versions") or []
+             if hero and v.get("card") == hero and v.get("image")}
+    run, fit, n, exp, night = max(found, key=lambda f: (f[0].name in shown, f[2]))
+    hours = round(n * exp / 3600, 3)
+    st = {"key": run.name, "label": f"Onboard {n}", "file": fit.name, "frames": n, "hours": hours, "onboard": True,
+          "nights": [{"date": night.isoformat(), "frames": n, "hours": hours}]}
+    return st, fit
+
+
 def _path(key: str) -> Path:
     return SNR_DIR / f"{key}.json"
 
@@ -229,7 +271,7 @@ def plan(t: dict, raw_dir: Path, cutoff_hour: int, index: dict[str, Path]) -> di
         return {"possible": False, "why": "kind"}
     if t.get("mosaic"):
         return {"possible": False, "why": "mosaic"}
-    fin = final_stack(t, index)
+    fin = final_stack(t, index) or onboard_stack(t, raw_dir, cutoff_hour)
     if not fin:
         return {"possible": False, "why": "no final"}
     nights = night_subs(raw_dir, t["key"], cutoff_hour)
@@ -257,9 +299,27 @@ def known(t: dict, p: dict) -> dict | None:
 
 # --- measuring ------------------------------------------------------------------------------------------------------
 
+@lru_cache(maxsize=8)
+def _dwarf_bias(run: Path) -> float:
+    """A Dwarf's bias level, which its subs don't write: the median of the telephoto's master bias in the
+    CALI_FRAME folder beside its runs; 0 without one."""
+    from astropy.io import fits
+
+    for p in sorted((run.parent / "CALI_FRAME" / "bias" / "cam_0").glob("*.fit*")):
+        try:
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                return float(np.median(fits.getdata(p)[::4, ::4]))
+        except Exception:  # noqa: BLE001 - a damaged master: the next, or none
+            continue
+    return 0.0
+
+
 def _raw(path: Path) -> tuple[np.ndarray, float, float, float]:
     """A sub as the stacking video reads it (one Bayer cell to a pixel, hot pixels out), its exposure and its sky:
-    the middle half's median above BIAS, per second; and its arcseconds per pixel, from its telescope."""
+    the middle half's median above BIAS, per second; and its arcseconds per pixel, from its telescope.
+    A Dwarf mini's subs are 12-bit (0 to 4095) and say no BIAS: they are scaled to 16 bits, as the Seestar's are, so
+    the saturation levels hold, and its bias is CALI_FRAME's."""
     from astropy.io import fits
 
     from ..video.stack import _raw as cells
@@ -270,7 +330,13 @@ def _raw(path: Path) -> tuple[np.ndarray, float, float, float]:
     rgb = cells(path)
     h, w = rgb.shape[:2]
     exp = float(hd.get("EXPTIME") or 0) or 1.0
-    sky = (float(np.median(rgb[h // 4:3 * h // 4:2, w // 4:3 * w // 4:2])) - float(hd.get("BIAS") or 0)) / exp
+    bias = float(hd.get("BIAS") or 0)
+    if str(hd.get("ORIGIN") or "").strip().upper() == "DWARFLAB":
+        bias = bias or _dwarf_bias(path.parent)
+        if rgb.max() <= 4095:
+            rgb *= 16
+            bias *= 16
+    sky = (float(np.median(rgb[h // 4:3 * h // 4:2, w // 4:3 * w // 4:2])) - bias) / exp
     from .asteroids import FOCAL_MM, PIXEL_UM, binned_scale
     return rgb, exp, sky, binned_scale(float(hd.get("XPIXSZ") or PIXEL_UM), float(hd.get("FOCALLEN") or FOCAL_MM))
 
@@ -486,6 +552,7 @@ def study(t: dict, p: dict, sessions: list[dict], sites: dict, progress=None, lo
         "measured": datetime.now().isoformat(timespec="seconds"), "seconds_taken": round(time.time() - t0),
         "scale_arcsec": round(S * k, 1),
         "final": {"key": st["key"], "label": st.get("label"), "file": final_path.name, "frames": st.get("frames"),
+                  "onboard": bool(st.get("onboard")),
                   "hours": st.get("hours"), "snr": round(math.sqrt(today2), 2),
                   "nights": [{"date": n["date"], "frames": n["frames"], "hours": n["hours"]} for n in st.get("nights") or []]},
         "nights": out_nights, "sites": sorted(sites_out, key=lambda s: (s["bortle"] or 99)),

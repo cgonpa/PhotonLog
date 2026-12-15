@@ -913,7 +913,7 @@
         const mins = Math.max(1, Math.round(j.subs * SNR_SEC_PER_SUB / 60));
         box.innerHTML = `${head}${j.job?.error ? `<p class="muted">${esc(j.job.error)}</p>` : ""}
           <p class="snr-lead">Measured from your raw subs, never from a finished stack: ${int(j.subs || 0)} subs over ${j.nights} night${j.nights === 1 ? "" : "s"},
-          each set on ${esc(j.final || "the stack")}. It reads every sub once (about ${mins} min) and keeps the result.</p>
+          each set on ${esc(j.final || "the stack")}${j.onboard ? " (the scope's own stack of one run: you haven't stacked this target yourself)" : ""}. It reads every sub once (about ${mins} min) and keeps the result.</p>
           <button type="button" class="ghost-btn" data-snr-measure>Measure from the subs</button>`;
         box.querySelector("[data-snr-measure]").addEventListener("click", () =>
           api("api/snr", { target: t.key }).then(show, fail));
@@ -1024,7 +1024,7 @@
       <th class="r">S/N</th><th class="r">S/N² an hour</th><th class="r" title="How S/N grew within the night">Grew as</th></tr></thead>
       <tbody>${rows}</tbody></table></div>${snrTogether(j)}
       <p class="footnote">S/N: the faint parts of the target against the noise of the sky round them, ${nf1.format(j.scale_arcsec)}″ a pixel. From
-      ${int(j.nights.reduce((a, n) => a + n.subs, 0))} raw subs, each set on ${esc(j.final.file)} by its stars and averaged plainly night by night; each
+      ${int(j.nights.reduce((a, n) => a + n.subs, 0))} raw subs, each set on ${esc(j.final.file)}${j.final.onboard ? " (the scope's own stack of one run)" : ""} by its stars and averaged plainly night by night; each
       night's share of the faint light by how bright the same stars came out (its transparency). Ahead, S/N grows as t<sup>p</sup>: p measured within your
       nights (hours-weighted), the ideal √t being p = 0.5.</p></details>`;
   }

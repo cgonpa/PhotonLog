@@ -58,8 +58,12 @@ file by hand too (then press Rescan). Like the rest of `config/`, git ignores it
 
 On the page of a nebula or a galaxy, *Measure from the subs* works out how clean the faint parts of the target are in
 the stack behind its ★ picture, and how much more integration would help. It needs every night of that stack's raw
-subs in the target's `_sub` folder (a stack whose subs were deleted, or a mosaic, says so and shows nothing). It
-reads each sub once, a minute or two for a thousand subs, and keeps the result in `cache/snr/<target>.json` until
+subs on disk: a Seestar's in the target's `_sub` folder, a Dwarf's in its `DWARF_RAW_TELE_…` runs (not the `failed_`
+ones its own stacking rejected). A stack whose subs were deleted, or a mosaic, says so and shows nothing. A Dwarf
+target you haven't stacked yourself is set on the scope's own stack of one run (`stacked-16_…`, the run behind the
+★ picture, else the deepest): only its grid and stars are used, every night's S/N still comes from the subs. A
+Dwarf mini's 12-bit subs are scaled to 16 bits and their bias comes from `CALI_FRAME`; runs at other gains give
+other *Sky ADU/s* and *Transparency* for the same sky (the S/N is not affected). It reads each sub once, a minute or two for a thousand subs, and keeps the result in `cache/snr/<target>.json` until
 the subs or the stack change.
 
 - **S/N** is the faint light (the parts of the target between 3 and 30 times the sky's noise) against the noise of
@@ -137,7 +141,7 @@ may come from one night of three. The scan reads where each stack came from:
 
 | Stack | Source |
 | --- | --- |
-| StackingWizard | `<stack>_receipts.txt`, next to the stack (in `Raw_Seestar`, a stacking set or `PROCESSED`): one `[ok]` line per frame on the canvas plus the anchor frame, one `[skip]` line per frame it could not register. Subs on disk in neither list were **graded out** by the mood. A run you stopped saves nothing and is ignored; a night split by exposure saves two stacks. |
+| StackingWizard | `<stack>_receipts.txt`, next to the stack (in `Raw_Seestar`, a stacking set or `PROCESSED`): one `[ok]` line per frame on the canvas plus the anchor frame, one `[skip]` line per frame it could not register. Subs on disk in neither list were **graded out** by the mood. A run you stopped saves nothing and is ignored; a night split by exposure saves two stacks. A Dwarf's subs are read as a Seestar's are. A stack renamed together with its receipt (`X.fits` beside `X_receipts.txt`) is found by the receipt's name. A stack of stacks (the wizard's *combine*) holds the subs of the stacks it laid together, named in its receipt (`tonight's stack` being the one the same receipt saved before it). |
 | Siril | `<seq>_conversion.txt` (raw file → sequence number), `<seq>.seq` (selected or not) and the master `r_<seq>stacked.fit`'s `STACKCNT`. Inputs can be raw subs, the Seestar's onboard stacks (each counts its N frames) or another Siril stack (followed). Files of one folder with the same frame count and stacking line are one stack (`r_M33_stacked` and `M33_preAstroWizard`). Without a conversion file (`r_M33upd_stacked_*`), the frames are shared out over the subs captured by then and marked `~`. |
 
 Integration is the sum of each used sub's exposure. The FITS `LIVETIME` is not used: StackingWizard writes
