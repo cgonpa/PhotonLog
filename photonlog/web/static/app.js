@@ -986,7 +986,7 @@
       if (!j.possible) {
         box.innerHTML = j.why === "subs missing" ? `${head}<p class="muted">Measured from the raw subs only: the subs of
           ${j.missing.map(fmtDayYear).join(", ")} aren't on disk, so this one can't be.</p>` : "";
-        if (j.why !== "subs missing") box.remove();
+        if (j.why !== "subs missing") (box.closest("details[data-win-fold]") || box).remove();   // the Overview's fold too
         return;
       }
       if (j.job?.state === "running") {
