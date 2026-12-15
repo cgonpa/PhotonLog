@@ -29,6 +29,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Callable
 
+from .scan import DWARF_SUB_RE, _dwarf_ts
+
 SUB_RE = re.compile(r"^Light_(?:mosaic_)?(?P<obj>.+?)_(?P<exp>\d+(?:\.\d+)?)s_(?P<filt>[^_]+)_(?P<ts>\d{8}-\d{6})\.fits?$", re.I)
 ONBOARD_RE = re.compile(r"^Stacked_(?P<n>\d+)_(?:mosaic_)?(?P<obj>.+?)_(?P<exp>\d+(?:\.\d+)?)s_(?P<filt>[^_]+)_"
                         r"(?P<ts>\d{8}-\d{6})\.fits?$", re.I)
@@ -37,13 +39,26 @@ SEQ_MEMBER_RE = re.compile(r"_\d{5}\.fits?$", re.I)
 
 MOOD_RE = re.compile(r"^mood: (.+?) · (\d+) of (\d+) frames kept")    # a word, or "Manually Configure (lines)"
 MANUAL_RE = re.compile(r"^Manually Configure \((.*)\)$")
-OK_RE = re.compile(r"^\[ok\] (Light_.+?\.fit): (.*?)\s+\(\d\d:\d\d:\d\d\)$")
-SKIP_RE = re.compile(r"^\[skip\] (Light_.+?\.fit)")
-ANCHOR_RE = re.compile(r"^\[(?:ref\]|canvas\] anchored on) (Light_.+?\.fit)")
+# a sub ("Light_….fit", a Dwarf's "IC 1848_30s60_HO_….fits") or, in a stack of stacks, a stack or "tonight's stack"
+OK_RE = re.compile(r"^\[ok\] (.+?\.fits?|tonight's stack): (.*?)\s+\(\d\d:\d\d:\d\d\)$")
+SKIP_RE = re.compile(r"^\[skip\] (.+?\.fits?)(?=[:\s]|$)")
+ANCHOR_RE = re.compile(r"^\[(?:ref\]|canvas\] anchored on) (.+?\.fits?)(?=[:\s]|$)")
+TONIGHT = "tonight's stack"     # a stack of stacks' name for the night stacked just before it, in the same receipt
 SAVED_RE = re.compile(r"^autosaved: (.*?)\s+\(\d\d:\d\d:\d\d\)$")
 RMS_RE = re.compile(r"(\d+\.\d+)px")
 CONVERSION_RE = re.compile(r"^'(?P<src>.+)' -> '(?P<dst>.+?_(?P<i>\d+)\.fits?)'$")
 SIRIL_STACKING_RE = re.compile(r"(\w+ stacking with .*?filter (?:all|[A-Za-z]+ [<>]=? [\d.]+))")
+
+
+def sub_info(name: str) -> tuple[str, float, datetime] | None:
+    """A sub's object, exposure and local time from its file name: the Seestar's `Light_<object>_<exp>s_<filter>_
+    <YYYYMMDD-HHMMSS>.fit` or a Dwarf's `<object>_<exp>s<gain>_<filter>_<YYYYMMDD-HHMMSSmmm>_<temp>C.fits` (with
+    `failed_` in front when the scope's own stacking rejected it). None for anything else (a stack, a .jpg)."""
+    if (m := SUB_RE.match(name)):
+        return m["obj"], float(m["exp"]), datetime.strptime(m["ts"], "%Y%m%d-%H%M%S")
+    if (m := DWARF_SUB_RE.match(re.sub(r"^failed_", "", name, flags=re.I))) and m["ext"].lower() != "jpg":
+        return (m["obj"] or "").strip(), float(m["exp"]), _dwarf_ts(m["ts"])
+    return None
 
 
 def night_of(ts: str | datetime, cutoff_hour: int) -> date:
@@ -135,7 +150,9 @@ def subs_index(raw: dict, cutoff_hour: int) -> dict[str, Sub]:
 
 def parse_receipt(path: Path) -> list[dict]:
     """One dict per stack the receipt saved. A run stopped by hand saves nothing and is dropped;
-    a night split by exposure (`OSC 20s` then `OSC 10s`) saves two stacks under one mood line."""
+    a night split by exposure (`OSC 20s` then `OSC 10s`) saves two stacks under one mood line. A stack of stacks
+    (`combined 6 stacks`) lays stacks instead of subs: their names are its `members`, "tonight's stack" being the
+    one this receipt saved just before. `last` marks the receipt's last stack, the one the receipt is named after."""
     runs, cur = [], None
     for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
         if (m := MOOD_RE.match(line)):
@@ -152,14 +169,38 @@ def parse_receipt(path: Path) -> list[dict]:
         elif (m := ANCHOR_RE.match(line)):
             cur["anchor"] = m[1]
         elif (m := SAVED_RE.match(line)):
-            used = set(cur["ok"])
-            exps = {SUB_RE.match(f)["exp"] for f in used if SUB_RE.match(f)}
+            info = {f: i for f in [*cur["ok"], cur["anchor"]] if f and (i := sub_info(f))}
+            used = {f for f in cur["ok"] if f in info}
+            exps = {info[f][1] for f in used}
             # in a split night the shared anchor "rides in its own stack" (its own exposure)
-            if cur["anchor"] and (not exps or SUB_RE.match(cur["anchor"])["exp"] in exps):
-                used.add(cur["anchor"])
-            runs.append(dict(cur, used=used, stack=Path(m[1].replace("\\", "/")).name, receipt=path))
+            anchor = cur["anchor"]
+            if anchor in info and (not exps or info[anchor][1] in exps):
+                used.add(anchor)
+            before = runs[-1]["stack"] if runs and runs[-1]["receipt"] == path else None
+            members = sorted({before if f == TONIGHT else f for f in [*cur["ok"], anchor]
+                              if f and f not in info and (f != TONIGHT or before)})
+            runs.append(dict(cur, used=used, members=members if not used else [],
+                             stack=Path(m[1].replace("\\", "/")).name, receipt=path, last=False))
             cur = dict(cur, ok={}, skip=set(), anchor=None)
+    if runs:
+        runs[-1]["last"] = True
     return runs
+
+
+def _receipt_stack(receipt: Path) -> list[Path]:
+    """The stack a receipt is named after (`X_receipts.txt` beside `X.fits`): where a stack renamed together with its
+    receipt is found."""
+    stem = receipt.name[:-len("_receipts.txt")] if receipt.name.lower().endswith("_receipts.txt") else None
+    return [receipt.with_name(stem + ext) for ext in (".fits", ".fit")] if stem else []
+
+
+def _stack_file(name: str, copies: list[dict], raw_dir: Path | None) -> Path | None:
+    """The stack itself: under the name its receipt saved it, next to a receipt (a copy outside the raw folder first);
+    else the stack a receipt holding it last is named after (renamed, receipt and all)."""
+    places = [c["receipt"].parent / name for c in copies]
+    places.sort(key=lambda p: raw_dir is not None and raw_dir in p.parents)
+    places += [p for c in copies if c["last"] for p in _receipt_stack(c["receipt"])]
+    return next((p for p in places if p.exists()), None)
 
 
 def wizard_stacks(dirs: list[Path], subs: dict[str, Sub], cutoff_hour: int, raw_dir: Path | None = None) -> list[Stack]:
@@ -170,23 +211,26 @@ def wizard_stacks(dirs: list[Path], subs: dict[str, Sub], cutoff_hour: int, raw_
                 for run in parse_receipt(receipt):
                     runs[run["stack"]].append(run)      # the same receipt often sits in Raw and PROCESSED
 
-    out = []
+    out, by_file, combined = [], {}, []
     for name, copies in runs.items():
         run = copies[0]
+        if not run["used"] and any(c["members"] for c in copies):
+            combined.append((name, next(c for c in copies if c["members"]), copies))
+            continue
         used, skip = run["used"], run["skip"]
-        parsed = {f: m for f in used | skip if (m := SUB_RE.match(f))}
+        parsed = {f: i for f in used | skip if (i := sub_info(f))}
         if not any(f in parsed for f in used):
             continue
-        objs = Counter(_norm(parsed[f]["obj"]) for f in used if f in parsed)
+        objs = Counter(_norm(parsed[f][0]) for f in used if f in parsed)
         target = objs.most_common(1)[0][0]
-        exps = {float(parsed[f]["exp"]) for f in used if f in parsed}
+        exps = {parsed[f][1] for f in used if f in parsed}
 
         nights: dict[date, NightUse] = defaultdict(NightUse)
         for f in used:
             if f in parsed:
-                u = nights[night_of(parsed[f]["ts"], cutoff_hour)]
+                u = nights[night_of(parsed[f][2], cutoff_hour)]
                 u.frames += 1
-                u.seconds += float(parsed[f]["exp"])
+                u.seconds += parsed[f][1]
         for f, s in subs.items():
             if s.target != target or s.exp not in exps:
                 continue
@@ -197,21 +241,53 @@ def wizard_stacks(dirs: list[Path], subs: dict[str, Sub], cutoff_hour: int, raw_
             elif f not in used:
                 u.graded_out += 1
 
-        # the stack itself: next to a receipt, preferring a copy outside the raw folder
-        places = [c["receipt"].parent / name for c in copies]
-        places.sort(key=lambda p: raw_dir is not None and raw_dir in p.parents)
-        path = next((p for p in places if p.exists()), None)
+        path = _stack_file(name, copies, raw_dir)
+        key = path.stem if path else Path(name).stem
         made = datetime.fromtimestamp((path or run["receipt"]).stat().st_mtime)
         drizzle = re.search(r"drizzle(\d+)x", name, re.I)
         manual = MANUAL_RE.match(run["mood"])
         mood = f"manual lines: {manual[1]}" if manual else f"{run['mood']} mood"
         detail = " · ".join(x for x in (f"drizzle {drizzle[1]}×" if drizzle else "", mood) if x)
-        out.append(Stack(
-            key=Path(name).stem, target=target, tool="StackingWizard", path=path, made=made,
+        st = Stack(
+            key=key, target=target, tool="StackingWizard", path=path, made=made,
             frames=sum(u.frames for u in nights.values()), seconds=sum(u.seconds for u in nights.values()),
             nights=dict(nights), exact=True, detail=detail, used=set(used), skipped=set(skip),
-            registration={f: v for f, v in run["ok"].items() if v is not None},
-            rejected=rejected_reason([c["receipt"] for c in copies], Path(name).stem),
+            registration={f: v for f, v in run["ok"].items() if v is not None and f in used},
+            rejected=rejected_reason([c["receipt"] for c in copies], key),
+        )
+        out.append(st)
+        by_file[name.lower()] = st
+        if path:
+            by_file[path.name.lower()] = st
+
+    # stacks of stacks: the nights and subs of the stacks they laid together
+    for name, run, copies in combined:
+        parts = [by_file[m.lower()] for m in run["members"] if m.lower() in by_file]
+        if not parts:
+            continue
+        nights = defaultdict(NightUse)
+        for part in parts:
+            for d, u in part.nights.items():
+                if not u.frames:            # the part's other nights: what it graded out there is no one's
+                    continue
+                n = nights[d]
+                n.frames += u.frames
+                n.seconds += u.seconds
+                n.graded_out += u.graded_out
+                n.skipped += u.skipped
+                n.on_disk = max(n.on_disk, u.on_disk)
+        path = _stack_file(name, copies, raw_dir)
+        key = path.stem if path else Path(name).stem
+        target = Counter(p.target for p in parts).most_common(1)[0][0]
+        out.append(Stack(
+            key=key, target=target, tool="StackingWizard", path=path,
+            made=datetime.fromtimestamp((path or run["receipt"]).stat().st_mtime),
+            frames=sum(u.frames for u in nights.values()), seconds=sum(u.seconds for u in nights.values()),
+            nights=dict(nights), exact=len(parts) == len(run["members"]) and all(p.exact for p in parts),
+            detail=f"{len(parts)} stacks combined", used=set().union(*(p.used for p in parts)),
+            skipped=set().union(*(p.skipped for p in parts)),
+            registration={f: v for p in parts for f, v in p.registration.items()},
+            rejected=rejected_reason([c["receipt"] for c in copies], key),
         ))
     return out
 
@@ -264,8 +340,8 @@ def _contributions(folder: Path, seq: str, cutoff_hour: int, seen: set[str]) -> 
         if not m or (selected is not None and int(m["i"]) not in selected):
             continue
         src = Path(m["src"].replace("\\", "/"))
-        if (s := SUB_RE.match(src.name)):
-            out.append((s["obj"], night_of(s["ts"], cutoff_hour), 1, float(s["exp"])))
+        if (sub := sub_info(src.name)):
+            out.append((sub[0], night_of(sub[2], cutoff_hour), 1, sub[1]))
         elif (s := ONBOARD_RE.match(src.name)):
             n = int(s["n"])
             out.append((s["obj"], night_of(s["ts"], cutoff_hour), n, n * float(s["exp"])))

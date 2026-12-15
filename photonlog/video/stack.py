@@ -104,17 +104,27 @@ def _frames(frame: str, log) -> list:
     return out
 
 
+BAYER_PATTERNS = ("GRBG", "RGGB", "GBRG", "BGGR")
+
+
 def _raw(path) -> np.ndarray:
-    """A sub, one GRBG Bayer cell to a pixel: h/2 × w/2 × 3 float32 RGB (the two greens averaged)."""
+    """A sub, one Bayer cell to a pixel: h/2 × w/2 × 3 float32 RGB (the two greens averaged). The cell's layout is
+    the header's BAYERPAT (a Dwarf writes RGGB), GRBG (the Seestar's) without one."""
     from astropy.io import fits
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        a = fits.getdata(path).astype(np.float32)
+        with fits.open(path) as hdul:
+            pattern = str(hdul[0].header.get("BAYERPAT") or "").strip().upper()
+            a = hdul[0].data.astype(np.float32)
+    if pattern not in BAYER_PATTERNS:
+        pattern = "GRBG"
     h, w = a.shape[0] // 2 * 2, a.shape[1] // 2 * 2
     a = a[:h, :w]
-    g = (a[0::2, 0::2] + a[1::2, 1::2]) / 2
-    rgb = np.dstack([a[0::2, 1::2], g, a[1::2, 0::2]])
+    planes: dict[str, list[np.ndarray]] = {"R": [], "G": [], "B": []}
+    for i, colour in enumerate(pattern):
+        planes[colour].append(a[i // 2::2, i % 2::2])
+    rgb = np.dstack([planes["R"][0], (planes["G"][0] + planes["G"][1]) / 2, planes["B"][0]])
     med = cv2.medianBlur(rgb, 3)
     d = rgb - med
     noise = 1.4826 * np.median(np.abs(d[::4, ::4]), axis=(0, 1)) + 1e-3

@@ -23,7 +23,9 @@ the night before).
 PhotonLog counts a stack's real hours and nights from a list of the subs that went into it:
 
 - **StackingWizard:** the `<stack>_receipts.txt` it writes next to the stack. Keep the stack and its receipt
-  together, with the names the wizard gave them.
+  together. If you rename a stack, rename its receipt the same way (`IC_1848_7DEC.fits` beside
+  `IC_1848_7DEC_receipts.txt`). A stack of stacks (the wizard's *combine*) counts the subs of the stacks it laid
+  together, found by the names its receipt gives them. Seestar and Dwarf subs are both read.
 - **Siril:** the sequence files (`.seq`, `conversion.txt`) next to the master.
 - **The Seestar's own stacks** (`Stacked_….jpg`/`.fit` in the `<target>` folder) are found without anything
   else.

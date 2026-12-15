@@ -756,7 +756,8 @@ class Handler(SimpleHTTPRequestHandler):
                 self._json(200, {"ok": True, "possible": True, "job": job})
                 return
             self._json(200, {"ok": True, "possible": True, "none": True, "subs": p["subs"],
-                             "nights": len(p["nights"]), "final": p["final"][1].name})
+                             "nights": len(p["nights"]), "final": p["final"][1].name,
+                             "onboard": bool(p["final"][0].get("onboard"))})
         except snr.SnrError as e:
             self._json(400, {"ok": False, "error": str(e)})
         except Exception as e:  # noqa: BLE001 - report it to the page instead of dropping the request
