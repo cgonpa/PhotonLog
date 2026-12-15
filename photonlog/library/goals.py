@@ -6,8 +6,6 @@ target window's *Set a goal* writes it; you can edit the file by hand too (then 
 
 from __future__ import annotations
 
-import math
-import re
 import threading
 from pathlib import Path
 
@@ -72,59 +70,80 @@ def save(target: dict, hours, path: Path = GOALS_PATH) -> float | None:
     return h
 
 
-# ---------- a suggested goal: a rule of thumb, never set for you ----------
-# Hours a 50 mm smart scope under a Bortle 4 sky needs for a pleasing picture of a typical object of each kind (the
-# numbers astrophotographers trade for small scopes), then: fainter or brighter than typical for its size, a smaller
-# or larger lens (in theory time goes with the lens area; in practice people ask less of a small lens, so here
-# with its diameter), and a brighter sky (much less so through a dual-band filter, which
-# shuts most of it out). A starting point, rounded, and the page says so.
-BASE_HOURS = (                      # (words in the catalog's type, hours), first match wins: the gas before any
-    ("dark", 12.0), ("molecular cloud", 12.0), ("planetary", 2.0), ("supernova", 5.0),   # cluster in it
-    ("reflection", 5.0), ("emission", 3.0), ("h ii", 3.0), ("nebula", 3.0), ("galaxy", 3.0),
-    ("globular", 2.0), ("open cluster", 1.0), ("cluster", 1.0), ("association", 1.0),
+# ---------- a typical range: a rule of thumb, never set for you (a beta, to be tuned against real nights) ----------
+# Hours a 50 mm smart scope under a Bortle 4 sky typically needs for a pleasing picture of each kind of object, as a
+# range (a single number would look more precise than it can be). Then: the lens (time goes with 50 mm over its
+# diameter) and the sky, by the kind of light. Broadband light (galaxies, reflection and dark nebulae, and glowing
+# gas shot without a dual-band filter) loses the most to a brighter sky; glowing gas through a dual-band filter
+# little, as the filter shuts most of the sky out; star clusters least.
+KINDS = (       # (words in the catalog's type, (low, high) hours, light), first match wins: the gas before any
+    ("dark", (8, 15), "broadband"), ("molecular cloud", (8, 15), "broadband"),     # cluster in it
+    ("reflection", (3, 6), "broadband"), ("supernova", (3, 6), "gas"),
+    ("planetary", (2, 4), "gas"), ("emission", (2, 4), "gas"), ("h ii", (2, 4), "gas"), ("nebula", (2, 4), "gas"),
+    ("galaxy", (2, 4), "broadband"),
+    ("globular", (1, 2), "stars"), ("open cluster", (0.5, 1), "stars"), ("cluster", (0.5, 1), "stars"),
+    ("association", (0.5, 1), "stars"),
 )
-TYPICAL_SB = 22.0                   # mag/arcsec² over the object's ellipse, where the base hours hold
-NICE = (1, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30, 40, 50)
+PER_BORTLE_STEP = {"broadband": 1.5, "dual-band": 1.15, "stars": 1.1}      # times the hours per step above 4
+BASE_BORTLE = 4
+BASE_APERTURE = 50
 
 
-def _size_arcmin(label: str | None) -> tuple[float, float] | None:
-    nums = [float(x) for x in re.findall(r"\d+(?:\.\d+)?", label or "")]
-    if not nums:
-        return None
-    if "″" in (label or "") or '"' in (label or ""):
-        nums = [n / 60 for n in nums]
-    return nums[0], nums[1] if len(nums) > 1 else nums[0]
+def _round(h: float) -> float:
+    """Half hours below 2 h, whole hours below 20 h, fives above."""
+    if h < 2:
+        return max(0.5, round(h * 2) / 2)
+    return float(round(h)) if h < 20 else float(round(h / 5) * 5)
 
 
-def suggest(info: dict, aperture_mm: float | None, bortle: int | None, dual_band: bool) -> dict | None:
-    """{hours, why} for a target, or None for what has no rule (stars, the Solar System, wide fields)."""
+def light_of(info: dict, dual_band: bool) -> str | None:
+    """How a target's light meets the sky: "broadband", "dual-band" (glowing gas through the filter) or "stars"."""
     detail = (info.get("detail") or "").lower()
-    base = next((h for words, h in BASE_HOURS if words in detail), None)
-    if base is None:
+    kind = next((k for k in KINDS if k[0] in detail), None)
+    if kind is None:
         return None
-    why = [(info.get("category") or detail).lower()]
-    hours = base
-    size = _size_arcmin(info.get("size"))
+    return "dual-band" if kind[2] == "gas" and dual_band else "broadband" if kind[2] == "gas" else kind[2]
+
+
+def suggest(info: dict, aperture_mm: float | None, bortle: int | None, dual_band: bool,
+            bortle_from: str = "") -> dict | None:
+    """{low, high, why} for a target, or None for what has no rule (stars, the Solar System, wide fields).
+
+    dual_band: the target was shot mostly through a dual-band filter (the FILTER its subs carry). bortle_from says
+    where the Bortle number came from, for the explanation ("your sky in Settings", or a site's)."""
+    detail = (info.get("detail") or "").lower()
+    kind = next((k for k in KINDS if k[0] in detail), None)
+    if kind is None:
+        return None
+    light = light_of(info, dual_band)
+    f = 1.0
+    lens = aperture_mm if aperture_mm and aperture_mm > 0 else BASE_APERTURE
+    f *= min(4.0, max(0.25, BASE_APERTURE / lens))
+    sky = int(bortle) if bortle else BASE_BORTLE
+    f *= PER_BORTLE_STEP[light] ** (sky - BASE_BORTLE)
+    low, high = _round(kind[1][0] * f), _round(kind[1][1] * f)
+    if high <= low:
+        high = _round(low * 2)
+    filt = {"dual-band": ", dual-band filter", "broadband": "" if kind[2] != "gas" else ", no dual-band filter"}
+    why = (f"Typical for {lens:g} mm, Bortle {sky}" + ("" if bortle else " assumed") + filt.get(light, "")
+           + (f" ({bortle_from})" if bortle and bortle_from else "" if bortle else " (set your sky in Settings)"))
+    return {"low": low, "high": high, "why": why,
+            "kind": (info.get("category") or detail).strip()}
+
+
+def sky_bortle(cfg: dict) -> int | None:
+    """Your sky as Settings says it (library.yaml's sky_bortle, 1 to 9), else None."""
     try:
-        mag = float(info.get("magnitude"))
+        b = int(cfg.get("sky_bortle"))
     except (TypeError, ValueError):
-        mag = None
-    if mag is not None and size:
-        sb = mag + 2.5 * math.log10(math.pi / 4 * size[0] * size[1] * 3600)
-        f = min(3.0, max(0.5, 2 ** ((sb - TYPICAL_SB) / 2)))
-        hours *= f
-        if f >= 1.4:
-            why[0] += ", faint for its size"
-        elif f <= 0.7:
-            why[0] += ", bright for its size"
-    if aperture_mm and aperture_mm > 0:
-        hours *= min(4.0, max(0.25, 50 / aperture_mm))
-        why.append(f"{aperture_mm:g} mm lens")
-    dual_band = dual_band and any(w in detail for w in ("emission", "h ii", "planetary", "supernova", "nebula")) \
-        and not any(w in detail for w in ("reflection", "dark", "galaxy"))     # it passes glowing gas only
-    if bortle:
-        hours *= (1.05 if dual_band else 1.15) ** (int(bortle) - 4)
-        why.append(f"Bortle {bortle}" + (" with a dual-band filter" if dual_band else ""))
-    hours = min(NICE, key=lambda n: abs(math.log(n) - math.log(max(0.5, hours))))
-    text = " · ".join(why)
-    return {"hours": hours, "why": text[:1].upper() + text[1:]}
+        return None
+    return b if 1 <= b <= 9 else None
+
+
+def suggest_for(target: dict, cfg: dict) -> dict | None:
+    """The range for a target from what build put in its goal_basis: the Bortle of your sky in Settings, else that of
+    the site it was shot from most."""
+    basis = target.get("goal_basis") or {}
+    mine = sky_bortle(cfg)
+    bortle, src = (mine, "your sky in Settings") if mine else (basis.get("site_bortle"), "its site's sky")
+    return suggest(target, basis.get("aperture_mm"), bortle, bool(basis.get("dual_band")), src)

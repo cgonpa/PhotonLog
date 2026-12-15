@@ -1303,3 +1303,11 @@ details[open] .su-more::before { content: "▾ "; }
 .goal-suggest b { color: var(--star); font-weight: 600; }
 .goal-suggest small { display: block; font-size: 0.72rem; margin-top: 0.15rem; }
 .goal-suggest .ghost-btn { flex: none; min-height: 32px; padding: 0.4rem 0.7rem; }
+.goal-range { cursor: help; border-bottom: 1px dotted var(--fog); }
+.goal-typical { color: var(--fog); }
+.goal-bar.empty .goal-typical { font-size: 0.86rem; }
+.beta-badge { display: inline-block; vertical-align: 0.1em; margin-left: 0.4rem; padding: 0.05rem 0.4rem; border: 1px solid var(--warm); border-radius: 999px;
+  color: var(--warm); font-family: var(--font-mono); font-size: 0.55rem; letter-spacing: 0.1em; text-transform: uppercase; cursor: help; }
+.su-sky { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; }
+.su-sky .good { color: #7fb38a; font-size: 0.84rem; }
+.su-sky .bad { font-size: 0.84rem; }

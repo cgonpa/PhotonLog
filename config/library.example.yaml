@@ -63,6 +63,9 @@ astrobin_filters: {}
 # up when you save it or scan (this sends the site's position to clearoutside.com; kept in cache/skyglow.json).
 # false: only when you press "Look up online" under a site in Settings. A number you type always wins.
 bortle_lookup: false
+# Your sky (Settings > Your sky), Bortle 1 to 9: the typical hours offered for a target's hours goal use it. null:
+# each target's own site's number.
+sky_bortle: null
 # A target data/objects.json doesn't know is looked up on SIMBAD by its name, once (kept in cache/objects_found.json),
 # for its kind, position and distance; false: only its name decides (Sun, Moon, planets, comets, ISS, HD 8890 …).
 object_lookup: true

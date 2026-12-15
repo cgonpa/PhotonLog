@@ -42,6 +42,7 @@ DEFAULTS = {
     "site_radius_km": 10,
     "telescope_names": {},
     "bortle_lookup": False,
+    "sky_bortle": None,
     "filter_names": {},
     "default_telescope": None,
     "default_site": None,
@@ -398,10 +399,9 @@ def add_weather(sessions: list[dict], sites: dict, cache: dict | None = None) ->
             s["weather"] = w
 
 
-def _goal_suggestion(info: dict, rows: list[dict], sites: dict, cfg: dict) -> dict | None:
-    """A rule-of-thumb hours goal (library/goals.py) from the scope, site and filter the target was shot with most."""
-    from . import goals
-
+def _goal_basis(rows: list[dict], sites: dict, cfg: dict) -> dict:
+    """What a target's typical hours (library/goals.py) are worked out from: the lens it was shot with most, whether
+    most of its time went through a dual-band filter (the FILTER its subs carry), and its main site's Bortle."""
     def most(values: list[tuple[str | None, float]]) -> str | None:
         tally: dict[str, float] = defaultdict(float)
         for v, sec in values:
@@ -414,7 +414,8 @@ def _goal_suggestion(info: dict, rows: list[dict], sites: dict, cfg: dict) -> di
     site = sites.get(most([(r.get("site"), r["seconds"]) for r in rows]) or "") or {}
     filt = most([(f["code"], f["seconds"]) for r in rows for f in r.get("filters", [])]) or ""
     dual = filt.upper() in ("LP", "HO") or "band" in str(cfg["filter_names"].get(filt, "")).lower()
-    return goals.suggest(info, scope.aperture_mm if scope else None, site.get("bortle"), dual)
+    return {"aperture_mm": scope.aperture_mm if scope else None, "dual_band": dual, "filter": filt or None,
+            "site_bortle": site.get("bortle")}
 
 
 def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
@@ -496,7 +497,8 @@ def build(config_path: Path = CONFIG_PATH, log=print) -> dict:
                         # the ★ picked one (config/heroes.yaml), else the newest processed image
                         "hero": heroes.hero_json(versions, heroes.chosen(picked_heroes, info)),
                         "goal_hours": goals_mod.for_target(own_goals, info),
-                        "goal_suggested": _goal_suggestion(info, rows, sites, cfg)})
+                        "goal_basis": _goal_basis(rows, sites, cfg)})
+        targets[-1]["goal_suggested"] = goals_mod.suggest_for(targets[-1], cfg)
 
     _add_moon(sessions, {t["key"]: t for t in targets}, sites, log)
     add_weather(sessions, sites)

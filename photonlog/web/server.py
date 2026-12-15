@@ -181,6 +181,25 @@ def _set_goal(key: str, hours) -> dict:
     return {"ok": True, "goal_hours": t["goal_hours"]}
 
 
+def _set_sky(bortle) -> dict:
+    """Settings' "Your sky": keep the Bortle number in library.yaml and work every target's typical hours out again in
+    data.json, so the goal windows show it without a rescan."""
+    from ..library import goals
+    from ..library.build import load_config
+
+    b = setup.save_sky(bortle)
+    cfg = load_config()
+    if DATA_PATH.exists():
+        data = json.loads(DATA_PATH.read_text(encoding="utf-8"))
+        for t in data["targets"]:
+            if "goal_basis" in t:
+                t["goal_suggested"] = goals.suggest_for(t, cfg)
+        tmp = DATA_PATH.with_suffix(".part")
+        tmp.write_text(json.dumps(data, ensure_ascii=False, indent=1), encoding="utf-8")
+        tmp.replace(DATA_PATH)
+    return {"ok": True, "sky_bortle": b}
+
+
 def _open_folder(folder: Path) -> dict:
     """Show the cards' folder in Explorer or the Finder (the page runs on this machine)."""
     from ..cards.post import POST_DIR, PostError
@@ -427,7 +446,7 @@ class Handler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in ("/api/wishlist", "/api/catalog", "/api/export", "/api/solve", "/api/crops", "/api/stackset",
                     "/api/post", "/api/redo", "/api/solveall", "/api/post/open", "/api/post/preview", "/api/video", "/api/video/cancel", "/api/video/plan", "/api/video/favourite", "/api/video/delete", "/api/hero", "/api/rotate",
-                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/weather", "/api/notes", "/api/snr", "/api/goal"):
+                    "/api/share", "/api/asteroids", "/api/lightcurves", "/api/setup", "/api/setup/pick", "/api/weather", "/api/notes", "/api/snr", "/api/goal", "/api/sky"):
             try:
                 body = guard.read_json(self, MAX_BODY)
             except guard.Refused as e:
@@ -461,6 +480,8 @@ class Handler(SimpleHTTPRequestHandler):
                                                str(body.get("item") or ""), body.get("note"), body.get("rating")))
             elif path == "/api/goal":
                 self._locked(lambda: _set_goal(str(body.get("target") or ""), body.get("hours")))
+            elif path == "/api/sky":
+                self._locked(lambda: _set_sky(body.get("bortle")))
             elif path == "/api/hero":
                 self._hero(str(body.get("target") or ""), body.get("file") or None)
             elif path == "/api/rotate":
