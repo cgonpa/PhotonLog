@@ -168,13 +168,18 @@ def raw_folder(raw_dir: Path, key: str, sub: bool = False) -> Path | None:
     return None
 
 
-def night_subs(raw_dir: Path, key: str, cutoff_hour: int) -> dict[str, list[Path]]:
-    """The target's subs on disk, night by night, in time order."""
+def night_subs(raw_dirs: list[Path], key: str, cutoff_hour: int) -> dict[str, list[Path]]:
+    """The target's subs on disk, night by night, in time order. raw_dirs: raw_dir, then archive_dir if there is one;
+    a sub in both (archived, then copied back) counts once, read from the first."""
     from .stacks import SUB_RE, night_of
 
-    folder = raw_folder(raw_dir, key, sub=True)
     out: dict[str, list[tuple[str, Path]]] = {}
-    for p in folder.glob("Light_*.fit*") if folder else []:
+    subs: dict[str, Path] = {}
+    for raw_dir in raw_dirs:
+        folder = raw_folder(raw_dir, key, sub=True)
+        for p in folder.glob("Light_*.fit*") if folder else []:
+            subs.setdefault(p.name, p)
+    for p in subs.values():
         m = SUB_RE.match(p.name)
         if m:
             out.setdefault(night_of(m["ts"], cutoff_hour).isoformat(), []).append((m["ts"], p))
@@ -223,7 +228,7 @@ def _stamp(nights: dict[str, list[Path]], final: Path) -> list:
     return [VERSION, final.name, st.st_size, int(st.st_mtime), len(subs), sum(p.stat().st_size for p in subs)]
 
 
-def plan(t: dict, raw_dir: Path, cutoff_hour: int, index: dict[str, Path]) -> dict:
+def plan(t: dict, raw_dirs: list[Path], cutoff_hour: int, index: dict[str, Path]) -> dict:
     """What the page can show for the target: {"possible": False, "why": …} or the final and its nights' subs."""
     if t.get("category") not in KINDS or t.get("crop"):
         return {"possible": False, "why": "kind"}
@@ -232,7 +237,7 @@ def plan(t: dict, raw_dir: Path, cutoff_hour: int, index: dict[str, Path]) -> di
     fin = final_stack(t, index)
     if not fin:
         return {"possible": False, "why": "no final"}
-    nights = night_subs(raw_dir, t["key"], cutoff_hour)
+    nights = night_subs(raw_dirs, t["key"], cutoff_hour)
     if not nights:
         return {"possible": False, "why": "no subs"}
     used = [n["date"] for n in fin[0].get("nights") or []]

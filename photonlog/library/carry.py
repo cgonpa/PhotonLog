@@ -32,6 +32,7 @@ CARRIED = (
     ("config", "*.yaml"),                # settings, crops, versions, heroes, wishlist, sites, video favourites
     ("data/solves", "**/*"),             # plate solutions and SIMBAD's answers
     ("data", "renames.csv"),             # what `names --undo` puts back
+    ("data", "moves.csv"),               # what ingest, archive and recall copied, with checksums
     ("sessions", "**/*"),                # each image's last card render
     ("output", "**/*"),                  # the cards and videos made
     ("cache", "**/*"),                   # the scan, Gaia, surveys, asteroids, light curves … (cache/media: previews)

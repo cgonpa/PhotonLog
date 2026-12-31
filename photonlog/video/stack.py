@@ -90,15 +90,15 @@ def _ease(x: float) -> float:
 def _frames(frame: str, log) -> list:
     """The image's subs still on disk (library/asteroids.Frame), in time order, with the nights they came from."""
     from ..library import asteroids
-    from ..library.build import _resolve, load_config
+    from ..library.build import load_config, scan_library
 
     cfg = load_config()
     t, _, nights = asteroids.image_nights(frame)
-    raw_dir, cutoff = _resolve(cfg["raw_dir"]), int(cfg["night_cutoff_hour"])
+    raw, cutoff = scan_library(cfg), int(cfg["night_cutoff_hour"])
     out = []
     for n in nights:
         try:
-            out += [(n, f) for f in asteroids.night_frames(t["key"], n, raw_dir, cutoff)]
+            out += [(n, f) for f in asteroids.night_frames(t["key"], n, raw, cutoff)]
         except asteroids.AsteroidError:
             continue
     return out

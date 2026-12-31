@@ -155,10 +155,10 @@ def _subs(kept: dict, o: dict, log) -> tuple[list, list[datetime], list[dict], f
     from datetime import date
 
     from ..library import asteroids
-    from ..library.build import _resolve, load_config
+    from ..library.build import load_config, scan_library
 
     cfg = load_config()
-    frames = asteroids.night_frames(kept["target"], date.fromisoformat(kept["night"]), _resolve(cfg["raw_dir"]),
+    frames = asteroids.night_frames(kept["target"], date.fromisoformat(kept["night"]), scan_library(cfg),
                                     int(cfg["night_cutoff_hour"]))
     maps = kept.get("maps", {}).get("subs", {})
     use = [f for f in frames if f.path.name in maps and maps[f.path.name].get("zp") is not None]
