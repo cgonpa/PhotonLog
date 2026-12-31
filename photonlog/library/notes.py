@@ -74,6 +74,37 @@ def for_target(notes: dict, kind: str, target: dict) -> dict[str, dict]:
     return out
 
 
+def dump(notes: dict) -> str:
+    """notes.yaml's text for notes as load() gives them."""
+    body = {k: {t: dict(sorted(e.items())) for t, e in sorted(v.items(), key=lambda kv: kv[0].lower())}
+            for k, v in notes.items() if v}
+    return HEADER + ("\n" + yaml.safe_dump(body, allow_unicode=True, sort_keys=False, default_flow_style=False,
+                                           width=1000) if body else "")
+
+
+def merge(mine: dict, theirs: dict) -> tuple[dict, int, int]:
+    """Two libraries' notes together: theirs added to mine, a target's name matched as folder names are. For the
+    same night or picture mine stays, and theirs fills in only what mine lacks (the words or the stars). Returns
+    the notes, how many of theirs were taken, and how many differ from mine and weren't."""
+    out = {k: {t: {i: dict(e) for i, e in v.items()} for t, v in mine[k].items()} for k in KINDS}
+    taken = kept = 0
+    for kind in KINDS:
+        for target, entries in theirs[kind].items():
+            names = [n for n in out[kind] if norm(n) == norm(target)]
+            for item, e in entries.items():
+                name = next((n for n in names if item in out[kind][n]), None)
+                if name is None:
+                    out[kind].setdefault(names[0] if names else target, {})[item] = dict(e)
+                    taken += 1
+                    continue
+                own = out[kind][name][item]
+                full = {"note": own["note"] or e["note"], "rating": own["rating"] or e["rating"]}
+                taken += full != own
+                kept += any(e[k] and e[k] != full[k] for k in full)
+                out[kind][name][item] = full
+    return out, taken, kept
+
+
 def save(target: dict, kind: str, item: str, note: str, rating: int, path: Path = NOTES_PATH) -> dict | None:
     """Set (or, empty, remove) one note; the others stay as they are. Returns the note as kept."""
     if kind not in KINDS:
@@ -93,9 +124,5 @@ def save(target: dict, kind: str, item: str, note: str, rating: int, path: Path 
                 del notes[kind][n]
         if entry:
             notes[kind].setdefault(target["name"], {})[item] = entry
-        body = {k: {t: dict(sorted(e.items())) for t, e in sorted(v.items(), key=lambda kv: kv[0].lower())}
-                for k, v in notes.items() if v}
-        text = HEADER + ("\n" + yaml.safe_dump(body, allow_unicode=True, sort_keys=False, default_flow_style=False,
-                                               width=1000) if body else "")
-        safewrite.write_text(path, text, newline="\n")
+        safewrite.write_text(path, dump(notes), newline="\n")
     return entry

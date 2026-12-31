@@ -4612,7 +4612,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     const missing = L?.unresolved?.missing || [];
     const settings = (L?.taken || []).filter((k) => k !== "path_map");
     box.innerHTML = `<h4>From another computer <small>optional</small></h4>
-      <p class="pc-hint">Moving PhotonLog to this computer? Bring in your old PhotonLog folder's library (copied here, or on a drive or share this computer reaches): its settings, plate solves, picks and crops, card sessions, the cards and videos made, and the last scan, so nothing has to be solved or picked again. Nothing changes until you press <b>Bring it in</b>, and every file it replaces is kept in <code>backups/</code>.</p>
+      <p class="pc-hint">Moving PhotonLog to this computer? Bring in your old PhotonLog folder's library (copied here, or on a drive or share this computer reaches): its settings, plate solves, picks and crops, notes and ratings, card sessions, the cards and videos made, and the last scan, so nothing has to be solved or picked again. Nothing changes until you press <b>Bring it in</b>, and every file it replaces is kept in <code>backups/</code>.</p>
       <div class="su-folder">
         <input type="text" data-im-from value="${esc(im.from)}" spellcheck="false" placeholder="The old PhotonLog folder (with config, data and cache inside)">
         <button class="ghost-btn" type="button" data-im-browse${running ? " disabled" : ""}>Browse…</button>
@@ -4621,7 +4621,7 @@ ${p.terms}`;            // what a card or a post would have to carry
       ${im.err ? `<p class="su-note bad">${esc(im.err)}</p>` : im.busy ? `<p class="su-note">${esc(im.busy)}</p>` : ""}
       ${L && !running ? `
         <p class="su-note good">${int(L.files)} files (${imBytes(L.bytes)})${L.replaced ? `, ${int(L.replaced)} of them replacing files here` : ""}: ${Object.entries(L.groups).map(([k, n]) => `${esc(k)} ${int(n)}`).join(" · ")}</p>
-        <p class="su-note">${settings.length ? `Settings it brings: ${settings.map((k) => `<code>${esc(k)}</code>`).join(", ")}; the rest stay as they are here.` : "Its settings are the same as this computer's."}${L.models?.length ? ` Telescopes: ${L.models.map(esc).join(", ")}.` : ""}</p>
+        <p class="su-note">${settings.length ? `Settings it brings: ${settings.map((k) => `<code>${esc(k)}</code>`).join(", ")}; the rest stay as they are here.` : "Its settings are the same as this computer's."}${L.models?.length ? ` Telescopes: ${L.models.map(esc).join(", ")}.` : ""}${L.notes ? ` Notes and ratings: ${int(L.notes)}, added to yours here.` : ""}${L.notes_kept ? ` ${int(L.notes_kept)} of its notes differ from yours for the same night or picture: yours stay.` : ""}</p>
         ${im.maps.length ? `<div class="im-maps">${im.maps.map((m, i) => `<div class="im-map"><code>${esc(m.from)}</code> is here at <code>${esc(m.to)}</code>
             <button class="link-btn" type="button" data-im-unmap="${i}">remove</button></div>`).join("")}</div>` : ""}
         ${missing.length ? `<p class="su-note bad">${int(missing.reduce((n, f) => n + f.count, 0))} of the ${int(L.unresolved.paths)} files it names aren't on this computer where it says. Where is each folder now?</p>

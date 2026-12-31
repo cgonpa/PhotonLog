@@ -225,11 +225,13 @@ here byte for byte are left as they are, and so are the program's own examples (
 sessions). Every file it replaces is first copied to `backups/import-<time>/`. `library.yaml` is merged rather than
 replaced: this install's file (its comments, and settings a newer PhotonLog added) with the other library's values,
 and its own telescope, filter and target names added to this one's; `telescopes.yaml` likewise gets the other's
-profiles. Stacking sets are not copied: their hard links don't survive a copy, so
-make them again in a target's Sessions.
+profiles, and `notes.yaml` its notes and ratings (where both have one for the same night or picture, this
+install's stays). The originals of pictures you turned with *Keep* (`data/unrotated/`) come too, matched to where
+each picture is here. Stacking sets are not copied: their hard links don't survive a copy, so make them again in a
+target's Sessions.
 
 The library keeps the paths it was given (its folders in `library.yaml`, each plate solution's image, the frames in
-`config/crops.yaml`, the card sessions' photos). `--map "FROM=TO"`, once per folder, adds to `path_map` in
+`config/crops.yaml`, the card sessions' photos, the pictures turned with *Keep*). `--map "FROM=TO"`, once per folder, adds to `path_map` in
 `library.yaml`, which translates them whenever they are read:
 
 ```yaml

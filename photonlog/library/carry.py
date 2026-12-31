@@ -7,7 +7,9 @@ solutions, card sessions, made cards and videos, and caches, so nothing has to b
 The paths the library stores (its folders in library.yaml, each plate solution's image, crops.yaml's frames, the
 card sessions' photos) stay as they were written; --map adds to path_map in library.yaml, which translates them
 whenever they are read (core/paths.remap). library.yaml is merged: this install's, with the other's values.
-telescopes.yaml too: this install's, with the other's profiles. The settings' examples (*.example.yaml) are the
+telescopes.yaml too: this install's, with the other's profiles; and notes.yaml: the other's notes and ratings
+added to this install's, which stay where both have one. The untouched originals of pictures turned for good
+(data/unrotated/, named after where the picture is) are renamed for where it is here. The settings' examples (*.example.yaml) are the
 program's and aren't copied. Every file this replaces is first copied to backups/import-<time>/. Settings
 (From another computer) does the same from the page: it looks first, and asks where each folder that isn't
 found is on this computer.
@@ -18,7 +20,9 @@ from __future__ import annotations
 
 import argparse
 import filecmp
+import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -29,6 +33,7 @@ from pathlib import Path
 
 import yaml
 
+from ..core import safewrite
 from ..core.paths import _WINDOWS, CONFIG_DIR, ROOT, _norm, remap
 
 BACKUPS_DIR = ROOT / "backups"
@@ -43,7 +48,8 @@ CARRIED = (
 )
 REGENERATED = ("cache/media", "cache/phone")    # previews, made again on the next scan: --no-media leaves them
 LIBRARY_KEYS = ("raw_dir", "stacking_dir")
-MERGED_FILES = ("library.yaml", "telescopes.yaml")    # in config/: merged into this install's, not copied over it
+UNROTATED = Path("data/unrotated")              # originals of turned pictures (library/rotate.py): see originals()
+MERGED_FILES = ("library.yaml", "telescopes.yaml", "notes.yaml")    # in config/: merged into this install's, not copied over it
 PROGRAM_SESSIONS = ("example_m13.yaml", "test_bright_ngc7000.yaml")   # the program's own examples, not the library's
 
 
@@ -74,7 +80,7 @@ def _files(src: Path, no_media: bool) -> list[Path]:
             if not p.is_file() or p.name in (".DS_Store", ".gitkeep") or "__pycache__" in rel.parts:
                 continue
             if folder == "config" and (p.name.endswith(".example.yaml") or p.name in MERGED_FILES):
-                continue                # the examples are the program's; library.yaml and telescopes.yaml are merged
+                continue                # the examples are the program's; library.yaml and the like are merged
             if folder == "sessions" and p.name in PROGRAM_SESSIONS:
                 continue
             if no_media and any(rel.as_posix().startswith(r + "/") for r in REGENERATED):
@@ -156,6 +162,8 @@ def merged_library(here: str, there: str, maps: list[dict]) -> tuple[str, list[s
                 here = _merge_names(here, key, mine[key], value)
                 taken.append(key)
             continue
+        if key == "astrobin_filters" and isinstance(value, dict) and isinstance(mine.get(key), dict):
+            value = {**mine[key], **value}
         if mine.get(key, object()) == value:
             continue
         old = re.search(rf"^{re.escape(key)}:.*$", here, re.M)
@@ -188,6 +196,9 @@ def stored_paths(root: Path) -> list[tuple[str, str]]:
             continue
         if image:
             out.append((f"data/solves/{p.name}", str(image)))
+    for p in sorted((root / UNROTATED).glob("*.json")):
+        if (image := _turned(p)):
+            out.append((f"{UNROTATED.as_posix()}/{p.name}", image))
     for p in sorted((root / "sessions").glob("*.yaml")):
         if p.name in PROGRAM_SESSIONS:
             continue
@@ -287,6 +298,66 @@ def merged_telescopes(here: str, there: str) -> tuple[str, list[str]]:
     return _set_key(here, "telescopes", block) if here else block, taken
 
 
+def _read(path: Path) -> str:
+    return safewrite.read_text(path) if path.exists() else ""
+
+
+def merged_notes(here: Path, there: Path) -> tuple[str, int, int]:
+    """This install's notes.yaml with the other's notes added: the text, how many were taken, and how many differ
+    from this install's note for the same night or picture, which stays."""
+    from . import notes
+    for p in (here, there):                 # notes.load reads a broken file as no notes: they'd be lost unsaid
+        try:
+            if not isinstance(yaml.safe_load(_read(p)) or {}, dict):
+                raise CarryError(f"{p} isn't a notes file PhotonLog can read. Fix or move it, then try again.")
+        except yaml.YAMLError as e:
+            raise CarryError(f"{p} can't be read ({e}). Fix or move it, then try again.") from None
+    merged, taken, kept = notes.merge(notes.load(here), notes.load(there))
+    return notes.dump(merged), taken, kept
+
+
+def _turned(meta: Path) -> str | None:
+    """The picture an original in data/unrotated/ belongs to, as its .json has it."""
+    try:
+        image = json.loads(meta.read_text(encoding="utf-8")).get("path")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return str(image) if image else None
+
+
+def originals(src: Path, pairs: list[tuple[str, str]]) -> list[dict]:
+    """The originals of turned pictures to bring: [{file, to, meta, path}], the file and its .json at src, its name
+    here and the picture's path here. rotate.py finds an original by its picture's full path, so its name changes
+    with the path. One whose folder isn't mapped yet keeps its name (mapping it and importing again puts that
+    right); one this install has for the same picture is left alone, since it goes with the picture as it is here."""
+    from .rotate import _backup
+    out = []
+    for meta in sorted((src / UNROTATED).glob("*.json")):
+        file, stored = meta.with_suffix(""), _turned(meta)
+        if not stored or not file.is_file():
+            continue
+        path = Path(remap(stored, pairs)).expanduser()
+        if path.is_absolute():
+            path = path.resolve()
+            to = UNROTATED / _backup(path)[0].name
+        else:
+            path, to = None, UNROTATED / file.name
+        if not (ROOT / to.with_name(to.name + ".json")).exists():
+            out.append({"file": file, "to": to, "meta": meta, "path": str(path) if path else stored})
+    return out
+
+
+def _copy(src: Path, dst: Path) -> None:
+    """Copy src over dst in one step (a file cut short never takes dst's place), keeping its time."""
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    part = dst.with_name(f".{hashlib.sha1(dst.name.encode()).hexdigest()[:12]}.part")
+    try:
+        shutil.copy2(src, part)
+        os.replace(part, dst)
+    finally:
+        part.unlink(missing_ok=True)
+
+
 def _same(a: Path, b: Path) -> bool:
     """b is already a copy of a, byte for byte."""
     try:
@@ -307,56 +378,87 @@ def look(src: Path, maps: list[dict], no_media: bool = False) -> dict:
         raise CarryError(f"No config/library.yaml in {src}: pick the PhotonLog folder itself (the one with "
                          "config/, data/ and cache/ inside).")
     files = [f for f in _files(src, no_media) if not _same(src / f, ROOT / f)]     # identical ones needn't come
-    here = CONFIG_DIR / "library.yaml"
-    text, taken, entries = merged_library(here.read_text(encoding="utf-8") if here.exists() else "",
-                                          lib.read_text(encoding="utf-8"), maps)
-    scopes_here, scopes_there = CONFIG_DIR / "telescopes.yaml", src / "config" / "telescopes.yaml"
-    scopes, models = (merged_telescopes(scopes_here.read_text(encoding="utf-8") if scopes_here.exists() else "",
-                                        scopes_there.read_text(encoding="utf-8")) if scopes_there.exists() else ("", []))
+    text, taken, entries = merged_library(_read(CONFIG_DIR / "library.yaml"), _read(lib), maps)
+    _, models = merged_telescopes(_read(CONFIG_DIR / "telescopes.yaml"), _read(src / "config" / "telescopes.yaml"))
+    _, notes_taken, notes_kept = merged_notes(CONFIG_DIR / "notes.yaml", src / "config" / "notes.yaml")
     pairs = sorted(((_norm(e["from"]), _norm(e["to"])) for e in entries), key=lambda fr: -len(fr[0]))
     by_top: dict[str, int] = defaultdict(int)
     for f in files:
         by_top["/".join(f.parts[:2]) if f.parts[0] in ("data", "cache") else f.parts[0]] += 1
-    return {"src": src, "files": files, "bytes": sum((src / f).stat().st_size for f in files),
+    turned = originals(src, pairs)
+    if turned:
+        by_top[UNROTATED.as_posix()] = len(turned)
+    return {"src": src, "maps": maps, "files": files, "originals": turned,
+            "bytes": sum((src / f).stat().st_size for f in files) + sum(o["file"].stat().st_size for o in turned),
             "replaced": [f for f in files if (ROOT / f).exists()], "groups": dict(sorted(by_top.items())),
-            "library": text, "taken": taken, "telescopes": scopes, "models": models, "path_map": entries,
+            "taken": taken, "models": models, "notes": notes_taken, "notes_kept": notes_kept, "path_map": entries,
             "pairs": pairs, "unresolved": unresolved(src, pairs), "shifted": shifted_times(src, pairs)}
 
 
 def summary(L: dict) -> dict:
-    """look()'s answer for the page (no file lists, no texts)."""
-    return {"src": str(L["src"]), "files": len(L["files"]), "bytes": L["bytes"], "replaced": len(L["replaced"]),
+    """look()'s answer for the page (no file lists)."""
+    return {"src": str(L["src"]), "files": len(L["files"]) + len(L["originals"]), "notes": L["notes"],
+            "notes_kept": L["notes_kept"], "bytes": L["bytes"], "replaced": len(L["replaced"]),
             "groups": L["groups"], "taken": L["taken"], "models": L["models"], "path_map": L["path_map"],
             "unresolved": L["unresolved"], "shifted": L["shifted"]}
 
 
 def bring(L: dict, log=print) -> dict:
-    """Copy what look() found, with a backup of every file it replaces, and write the merged settings."""
+    """Copy what look() found, with a backup of every file it replaces, and merge the settings and notes: read
+    again now, not as look() found them, with nothing else writing them meanwhile."""
+    from . import notes
     src = L["src"]
-    lib_here, scopes_here = CONFIG_DIR / "library.yaml", CONFIG_DIR / "telescopes.yaml"
-    replaced = L["replaced"] + [Path("config/library.yaml")] * lib_here.exists() \
-        + [Path("config/telescopes.yaml")] * bool(L["models"] and scopes_here.exists())
     backup = BACKUPS_DIR / f"import-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
-    for f in replaced:
-        (backup / f).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(ROOT / f, backup / f)
+    replaced = 0
+
+    def keep(f: Path) -> None:
+        nonlocal replaced
+        if (ROOT / f).exists():
+            (backup / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(ROOT / f, backup / f)
+            replaced += 1
+
+    def write(name: str, text: str) -> None:
+        if (CONFIG_DIR / name).exists() and _read(CONFIG_DIR / name) == text:
+            return
+        keep(Path("config") / name)
+        safewrite.write_text(CONFIG_DIR / name, text, newline="\n")
+
+    with safewrite.CONFIG_LOCK:                  # Settings' Save and the Phone popover wait
+        for f in L["files"]:
+            if f.parts[0] == "config":
+                keep(f)
+                _copy(src / f, ROOT / f)
+        write("library.yaml", merged_library(_read(CONFIG_DIR / "library.yaml"),
+                                             _read(src / "config" / "library.yaml"), L["maps"])[0])
+        scopes, models = merged_telescopes(_read(CONFIG_DIR / "telescopes.yaml"),
+                                           _read(src / "config" / "telescopes.yaml"))
+        if models:
+            write("telescopes.yaml", scopes)
+    with notes._lock:
+        text, taken, _ = merged_notes(notes.NOTES_PATH, src / "config" / "notes.yaml")
+        if taken:
+            write("notes.yaml", text)
     for i, f in enumerate(L["files"], 1):
-        (ROOT / f).parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(src / f, ROOT / f)
+        if f.parts[0] != "config":
+            keep(f)
+            _copy(src / f, ROOT / f)
         if i % 500 == 0:
             log(f"  {i} of {len(L['files'])} files")
-    lib_here.write_text(L["library"], encoding="utf-8", newline="\n")
-    if L["models"]:
-        scopes_here.write_text(L["telescopes"], encoding="utf-8", newline="\n")
-    log(f"Copied {len(L['files'])} files" + (f"; the {len(replaced)} files replaced are in "
-                                              f"{backup.relative_to(ROOT).as_posix()}/" if replaced else ""))
-    return {"files": len(L["files"]), "backup": backup.relative_to(ROOT).as_posix() if replaced else None,
+    for o in L["originals"]:                     # the picture's original, then the .json that says it is there
+        _copy(o["file"], ROOT / o["to"])
+        meta = {**json.loads(o["meta"].read_text(encoding="utf-8")), "path": o["path"]}
+        safewrite.write_text(ROOT / o["to"].with_name(o["to"].name + ".json"), json.dumps(meta))
+    n = len(L["files"]) + len(L["originals"])
+    log(f"Copied {n} files" + (f"; the {replaced} files replaced are in "
+                               f"{backup.relative_to(ROOT).as_posix()}/" if replaced else ""))
+    return {"files": n, "backup": backup.relative_to(ROOT).as_posix() if replaced else None,
             "unresolved": unresolved(ROOT, L["pairs"])}
 
 
 def run(src: Path, maps: list[dict], dry_run: bool = False, no_media: bool = False, log=print) -> int:
     L = look(src, maps, no_media)
-    log(f"{'Would copy' if dry_run else 'Copying'} {len(L['files'])} files ({L['bytes'] / 1e6:.1f} MB) from {L['src']}"
+    log(f"{'Would copy' if dry_run else 'Copying'} {len(L['files']) + len(L['originals'])} files ({L['bytes'] / 1e6:.1f} MB) from {L['src']}"
         + (f"; {len(L['replaced'])} replace files here" if L["replaced"] else ""))
     for top, n in L["groups"].items():
         log(f"  {top}: {n}")
@@ -365,6 +467,9 @@ def run(src: Path, maps: list[dict], dry_run: bool = False, no_media: bool = Fal
     log("library.yaml: this install's, with the other's " + (", ".join(L["taken"]) if L["taken"] else "(nothing differs)"))
     if L["models"]:
         log("telescopes.yaml: this install's, with the other's " + ", ".join(L["models"]))
+    if L["notes"] or L["notes_kept"]:
+        log(f"notes.yaml: this install's, with {L['notes']} of the other's added"
+            + (f"; {L['notes_kept']} differ from this install's, which stay" if L["notes_kept"] else ""))
     log("path_map: " + ("; ".join(f"{e['from']} -> {e['to']}" for e in L["path_map"]) if L["path_map"] else "none"))
     if not dry_run:
         bring(L, log)
@@ -428,7 +533,7 @@ def from_page(body: dict, lock: threading.Lock, rescan) -> dict:
     def work() -> None:
         log = _job["log"].append
         try:
-            log(f"Bringing in {L['src']}: {len(L['files'])} files ({L['bytes'] / 1e6:.1f} MB)")
+            log(f"Bringing in {L['src']}: {len(L['files']) + len(L['originals'])} files ({L['bytes'] / 1e6:.1f} MB)")
             _job["result"] = bring(L, log)
             log("Scanning…")
             rescan(log)
