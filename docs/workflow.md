@@ -18,6 +18,32 @@ into it without renaming anything. A target seen on several nights keeps one `<t
 new subs into it. The time in each sub's name already tells the nights apart (anything before 09:00 counts as
 the night before).
 
+### Copying a night off the scope for you
+
+`python -m photonlog ingest` does that copy. Tell it where the scope's folder shows up on your computer, in
+`config/library.yaml`:
+
+```yaml
+sources:
+  - name: Seestar
+    paths:                              # tried in order: the first that is there is used
+      - "/Volumes/Seestar/MyWorks"      # over USB (Windows: "E:/MyWorks")
+      - "/Volumes/Seestar share/MyWorks"  # its Wi-Fi share, mounted
+```
+
+```bash
+python -m photonlog stores              # is the scope connected, how much is new, free space
+python -m photonlog ingest --dry-run    # what would be copied, night by night
+python -m photonlog ingest              # copy it (--since 2026-11-01, --target "M 31": only those)
+```
+
+It copies what the scan reads (subs, the scope's stacks, photos and videos, and their thumbnails; a Dwarf's run
+folders whole) into your telescope's folder, in the same folders as on the scope, and only what isn't there yet.
+Each file is read back and checked against the scope's (SHA-256) before it gets its name, so a copy cut short by a
+dropped Wi-Fi or a pulled cable is never mistaken for a whole file: run it again and it carries on. It never
+writes to the scope or deletes anything; clear the scope yourself once you're happy. Every file copied is listed,
+with its checksum, in `data/moves.csv`. `--from FOLDER` copies from a folder not in `sources`.
+
 ## Stacks
 
 PhotonLog counts a stack's real hours and nights from a list of the subs that went into it:

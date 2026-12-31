@@ -102,17 +102,16 @@ def _local_tz():
         return timezone.utc
 
 
-def night_frames(target: str, night: date, raw_dir: Path, cutoff_hour: int) -> list[Frame]:
-    """Every sub of one target and night still on disk, in time order, with its mid-exposure time (UTC)."""
+def night_frames(target: str, night: date, raw: dict, cutoff_hour: int) -> list[Frame]:
+    """Every sub of one target and night still on disk (raw: build.scan_library's targets), in time order, with its
+    mid-exposure time (UTC)."""
     from astropy.io import fits
 
-    from .scan import scan_raw
     from .stacks import night_of
 
-    raw = scan_raw(raw_dir) if raw_dir.is_dir() else {}
     t = raw.get(target)
     if t is None:
-        raise AsteroidError(f"No subs of {target} in {raw_dir}.")
+        raise AsteroidError(f"No subs of {target} on disk.")
     out = []
     for (kind, _), it in t.items.items():
         if kind != "sub" or "fit" not in it.files or night_of(it.ts, cutoff_hour) != night:
@@ -616,17 +615,17 @@ def find(target: str, night: date, image_stem: str | None = None, refresh: bool 
     knows in the plate-solved field (the target's newest solve unless image_stem says which), then the
     subs checked for the bright ones. Kept in cache/asteroids/ (whichever image of the target asked first:
     another one only changes where the lines are drawn); asked again only with refresh."""
-    from .build import _resolve, load_config
+    from .build import load_config, scan_library
 
     cfg = load_config()
-    raw_dir, cutoff = _resolve(cfg["raw_dir"]), int(cfg["night_cutoff_hour"])
+    cutoff = int(cfg["night_cutoff_hour"])
     sol, stem = solve_for(target, image_stem)
     path = ASTEROIDS_DIR / f"{target}_{night.isoformat()}.json"
     if path.exists() and not refresh:
         kept = json.loads(path.read_text(encoding="utf-8"))
         if kept.get("v") == VERSION and "checked" in kept:
             return kept
-    frames = night_frames(target, night, raw_dir, cutoff)
+    frames = night_frames(target, night, scan_library(cfg), cutoff)
     found = lookup(target, night, sol, frames, stem, refresh=refresh, log=log)
     found = confirm(found, sol, frames, log=log, progress=progress)
     save(found)
