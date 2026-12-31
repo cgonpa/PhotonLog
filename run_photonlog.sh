@@ -34,7 +34,7 @@ find_python() {
 no_python() {
   echo "PhotonLog needs Python 3.13 or newer, and this computer doesn't have it."
   if [ "$(uname)" = "Darwin" ]; then
-    echo "Get it with Homebrew:  brew install python@3.13 python-tk@3.13"
+    echo "Get it with Homebrew:  brew install python@3.13"
     echo "or from https://www.python.org/downloads/"
   else
     echo "Get it from your distribution (Debian/Ubuntu: python3.13 python3.13-venv python3-tk),"
@@ -62,9 +62,9 @@ install() {
   echo "Installed." > .venv/installed.txt
   echo
   # Not needed to run, so only said: the folder picker of the setup screen, and Chromium's system libraries
-  if ! "$VENV_PY" -c "import tkinter" 2>/dev/null; then
+  if [ "$(uname)" != "Darwin" ] && ! "$VENV_PY" -c "import tkinter" 2>/dev/null; then
     echo "Note: this Python has no Tk, so Browse... in Settings can't open a folder picker (type the path instead)."
-    echo "      Homebrew: brew install python-tk@3.13   Debian/Ubuntu: sudo apt install python3-tk"
+    echo "      Debian/Ubuntu: sudo apt install python3-tk"
   fi
   if [ "$(uname)" = "Linux" ]; then
     echo "Note: if the cards don't render, Chromium is missing system libraries. Install them once with:"
