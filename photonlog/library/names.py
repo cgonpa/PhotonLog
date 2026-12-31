@@ -102,14 +102,14 @@ def _split(stem: str, ids: set[str]) -> tuple[str, str]:
 def plan(log=print) -> tuple[list[Group], list[tuple[Path, Path]]]:
     """Every processed image group with its proposed name, and the copies left alone."""
     from ..core.catalog import Catalog
-    from .build import _resolve, describe, load_config
+    from .build import _resolve, describe, load_config, scan_library
     from .platesolve import load as load_solution
-    from .scan import match_target, norm, scan_raw
+    from .scan import match_target, norm
     from .stacks import find_stacks
 
     cfg = load_config()
     raw_dir = _resolve(cfg["raw_dir"])
-    raw = scan_raw(raw_dir) if raw_dir.is_dir() else {}
+    raw = scan_library(cfg)
     try:
         catalog = Catalog()
     except Exception:  # noqa: BLE001

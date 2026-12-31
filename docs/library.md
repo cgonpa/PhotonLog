@@ -212,7 +212,9 @@ anything:
 
 Your telescope's folder fills up. `archive_dir` in `config/library.yaml` is a second folder (a bigger drive, the
 NAS) that older nights can move to, in the same folders; the scan reads both, so the page keeps every night, marked
-*archived*. Settings (section 6) does this with a date, or:
+*archived*. The signal-to-noise chart, asteroids, light curves, videos and cards read an archived night's subs where
+they are, so the archive has to be connected for those; a stacking set needs the night brought back first. Settings
+(section 6) archives the nights before a date, or:
 
 ```bash
 python -m photonlog archive --before 2026-06-01 --dry-run   # what would go

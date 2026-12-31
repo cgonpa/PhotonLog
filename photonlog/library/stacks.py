@@ -357,8 +357,7 @@ def find_stacks(raw_dir: Path, processed_dirs: list[Path], raw: dict, cutoff_hou
 # --- report -----------------------------------------------------------------------------------
 
 def main(argv: list[str] | None = None) -> int:
-    from .build import _resolve, load_config
-    from .scan import scan_raw
+    from .build import _resolve, load_config, scan_library
 
     ap = argparse.ArgumentParser(prog="python -m photonlog stacks", description=__doc__.split("\n\n")[0])
     ap.add_argument("--csv", type=Path, help="also write one row per sub and StackingWizard stack to this file")
@@ -367,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
     cfg = load_config()
     raw_dir = _resolve(cfg["raw_dir"])
     cutoff = int(cfg["night_cutoff_hour"])
-    raw = scan_raw(raw_dir) if raw_dir.is_dir() else {}
+    raw = scan_library(cfg)
     stacks = find_stacks(raw_dir, [_resolve(p) for p in cfg["processed_dirs"]], raw, cutoff, lambda p: None,
                          _resolve(cfg["stacking_dir"]))
     subs = subs_index(raw, cutoff)

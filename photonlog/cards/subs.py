@@ -46,13 +46,13 @@ class SubMarks:
 
 def _rescan(owner: str, night, stack_key: str) -> dict | None:
     """_sub_marks of one night against one StackingWizard stack, from a fresh scan of the folders."""
-    from ..library.build import _resolve, _sub_marks, load_config
-    from ..library.scan import nights_for, scan_raw
+    from ..library.build import _resolve, _sub_marks, load_config, scan_library
+    from ..library.scan import nights_for
     from ..library.stacks import subs_index, wizard_stacks
 
     cfg = load_config()
     raw_dir, cutoff = _resolve(cfg["raw_dir"]), int(cfg["night_cutoff_hour"])
-    raw = scan_raw(raw_dir) if raw_dir.is_dir() else {}
+    raw = scan_library(cfg)
     if owner not in raw:
         return None
     n = next((n for n in nights_for(raw[owner], cutoff) if n.night == night), None)

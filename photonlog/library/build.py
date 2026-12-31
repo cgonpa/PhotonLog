@@ -216,6 +216,14 @@ def session_json(n: Night, cfg: dict, sites: dict, media: MediaCache) -> dict:
     }
 
 
+def scan_library(cfg: dict) -> dict[str, RawTarget]:
+    """Every target with its nights wherever they are, raw_dir or archive_dir: what reads subs (asteroids, light
+    curves, videos, cards) reads an archived night too. Making a stacking set doesn't: bring the night back first."""
+    raw, arch = [scan_raw(d) if d and d.is_dir() else {}
+                 for d in (_resolve(cfg["raw_dir"]), _resolve(cfg["archive_dir"]) if cfg.get("archive_dir") else None)]
+    return merge_raw(raw, arch)
+
+
 def _stores(t: RawTarget, archive_dir: Path, cutoff_hour: int) -> dict:
     """Each night of a target: "archive" when all its files are in archive_dir, "working" otherwise."""
     from datetime import timedelta

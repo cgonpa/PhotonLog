@@ -838,13 +838,12 @@ def analyse(target: str, nights: list[date], sol: dict, stem: str, log=print) ->
 
 def nights_with_subs(target: str) -> list[date]:
     """The nights of a target that still have subs on disk."""
-    from .build import _resolve, load_config
-    from .scan import scan_raw
+    from .build import load_config, scan_library
     from .stacks import night_of
 
     cfg = load_config()
-    raw_dir, cutoff = _resolve(cfg["raw_dir"]), int(cfg["night_cutoff_hour"])
-    t = (scan_raw(raw_dir) if raw_dir.is_dir() else {}).get(target)
+    cutoff = int(cfg["night_cutoff_hour"])
+    t = scan_library(cfg).get(target)
     if t is None:
         return []
     return sorted({night_of(it.ts, cutoff) for (kind, _), it in t.items.items() if kind == "sub" and "fit" in it.files})
@@ -853,10 +852,10 @@ def nights_with_subs(target: str) -> list[date]:
 def run(target: str, nights: list[date] | None = None, image_stem: str | None = None, refresh: bool = False,
         log=print, progress=None) -> dict:
     """Measure the nights of a target not measured yet (all with subs, or those named), then read the curves."""
-    from .build import _resolve, load_config
+    from .build import load_config, scan_library
 
     cfg = load_config()
-    raw_dir, cutoff = _resolve(cfg["raw_dir"]), int(cfg["night_cutoff_hour"])
+    raw, cutoff = scan_library(cfg), int(cfg["night_cutoff_hour"])
     try:
         sol, stem = ast.solve_for(target, image_stem)
     except ast.AsteroidError as e:
@@ -871,7 +870,7 @@ def run(target: str, nights: list[date] | None = None, image_stem: str | None = 
             with np.load(p, allow_pickle=False) as z:
                 if int(z["v"]) == VERSION and str(z["image"]) == stem:
                     continue
-        frames = ast.night_frames(target, n, raw_dir, cutoff)
+        frames = ast.night_frames(target, n, raw, cutoff)
         log(f"lightcurves: {target} {n}: {len(frames)} subs")
         try:
             measure(target, n, sol, stem, frames, log=log,
@@ -1021,12 +1020,11 @@ def _run_job(target: str, todo: list[date]) -> None:
 
 def _measure_one(target: str, night: date, log, progress) -> None:
     """One night's subs measured (the slow part), without reading the curves after it."""
-    from .build import _resolve, load_config
+    from .build import load_config, scan_library
 
     cfg = load_config()
-    raw_dir, cutoff = _resolve(cfg["raw_dir"]), int(cfg["night_cutoff_hour"])
     sol, stem = ast.solve_for(target)
-    frames = ast.night_frames(target, night, raw_dir, cutoff)
+    frames = ast.night_frames(target, night, scan_library(cfg), int(cfg["night_cutoff_hour"]))
     try:
         measure(target, night, sol, stem, frames, log=log, progress=lambda i, m: progress(night, i, m))
     except LightCurveError as e:
