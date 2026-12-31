@@ -15,12 +15,21 @@ the new stack shows up with its frames and nights like any other.
 --remove deletes only the files that are hard links to a sub still in Raw_Seestar, and refuses while
 the set holds a stack or a receipt (move them to PROCESSED first). Anything else in the folder (the
 wizard's sketch, a cache left by a crash) is left there and listed; the folder goes once it is empty.
+
+Hard links need stacking_dir on the same drive as Raw_Seestar, and most network shares (SMB) don't allow them.
+stacking_links in config/library.yaml says what a set holds instead: hard (the default), symlink (links that
+point at the subs: no extra space, but Windows needs Developer Mode for them) or copy (copies of the subs: works
+anywhere, takes their space). --remove deletes a symlink only when it points at a sub in Raw_Seestar, and a copy
+only when its bytes are the same as the sub's, which stays where it is.
 """
 
 from __future__ import annotations
 
 import argparse
+import errno
+import filecmp
 import os
+import shutil
 import sys
 from dataclasses import dataclass, field
 from datetime import date
@@ -34,6 +43,38 @@ class StackSetError(Exception):
     pass
 
 
+LINKS = ("hard", "symlink", "copy")      # stacking_links in library.yaml: what a set holds of each sub
+# what a failed hard link says when the folder can't hold one there (another drive, a network share)
+_NO_LINK = {errno.EXDEV, errno.EPERM, errno.ENOTSUP, errno.EOPNOTSUPP, errno.EACCES, errno.EMLINK}
+
+
+def _place(src: Path, dst: Path, links: str) -> None:
+    """Put the sub into the set: a hard link, a symbolic link to it, or a copy (to a temporary name first, so a
+    copy cut short is never taken for a whole sub)."""
+    if links == "symlink":
+        os.symlink(src, dst)
+    elif links == "copy":
+        part = dst.with_name(dst.name + ".part")
+        shutil.copy2(src, part)
+        part.replace(dst)
+    else:
+        os.link(src, dst)
+
+
+def _same_sub(p: Path, orig: Path, deep: bool = False) -> bool:
+    """Whether p, in a set, is the sub orig: a hard or symbolic link to it, or a copy of it (same size; with deep,
+    the same bytes too)."""
+    if not orig.exists():
+        return False
+    if os.path.samefile(p, orig):
+        return True
+    if p.is_symlink():                   # a symlink to something else: not ours
+        return False
+    if p.stat().st_size != orig.stat().st_size:
+        return False
+    return filecmp.cmp(p, orig, shallow=False) if deep else True
+
+
 def set_name(t: RawTarget, nights: list[date]) -> str:
     """'NGC 7331_2026-09-11+2026-10-12'; more than three nights: 'M 33_2026-09-11_to_2026-09-22_3 nights'."""
     when = "+".join(n.isoformat() for n in nights) if len(nights) <= 3 else \
@@ -42,7 +83,9 @@ def set_name(t: RawTarget, nights: list[date]) -> str:
 
 
 def make_set(raw: dict[str, RawTarget], target: str, nights: list[date] | None, cutoff_hour: int, dest_root: Path,
-             exposure: float | None = None, dry_run: bool = False, log=print) -> dict:
+             exposure: float | None = None, dry_run: bool = False, log=print, links: str = "hard") -> dict:
+    if links not in LINKS:
+        raise StackSetError(f"stacking_links in config/library.yaml is '{links}'; it can be {', '.join(LINKS)}.")
     t = raw.get(norm(target))
     if t is None:
         raise StackSetError(f"No subs of '{target}' in the raw folder. Known: {', '.join(x.folder for x in raw.values())}")
@@ -70,13 +113,19 @@ def make_set(raw: dict[str, RawTarget], target: str, nights: list[date] | None, 
                 existing += 1
                 continue
             try:
-                os.link(src, dst)
+                _place(src, dst, links)
             except OSError as e:
-                raise StackSetError(f"Could not link {src.name} into {folder}: {e}. Hard links only work on the same "
-                                    f"drive as Raw_Seestar; set stacking_dir in config/library.yaml to a folder there.") from e
+                if links == "hard" and e.errno in _NO_LINK:
+                    raise StackSetError(
+                        f"Could not hard-link {src.name} into {folder}: {e.strerror or e}. Hard links only work on the "
+                        "same drive as Raw_Seestar, and most network shares (SMB) don't allow them. Set stacking_dir in "
+                        "config/library.yaml to a folder on that drive, or set stacking_links to symlink or copy.") from e
+                raise StackSetError(f"Could not {'copy' if links == 'copy' else 'link'} {src.name} into {folder}: "
+                                    f"{e.strerror or e} (stacking_links: {links}).") from e
             linked += 1
     exps = sorted({i.exp for i in picked})
-    log(f"{'would link' if dry_run else 'linked'} {len(picked) - existing} subs"
+    verb = ("would copy" if dry_run else "copied") if links == "copy" else ("would link" if dry_run else "linked")
+    log(f"{verb} {len(picked) - existing} subs"
         + (f" ({existing} were already there)" if existing else "") + f" into {folder}")
     for n, k in per_night.items():
         log(f"  {n}: {k} subs")
@@ -98,7 +147,7 @@ def _is_stack_or_receipt(p: Path) -> bool:
 class SetInfo:
     folder: Path
     target: str | None = None                                   # target key, from the linked subs
-    links: list[Path] = field(default_factory=list)             # hard links to a sub still in Raw_Seestar
+    links: list[Path] = field(default_factory=list)             # links to (or copies of) a sub still in Raw_Seestar
     nights: dict[date, int] = field(default_factory=dict)       # linked subs per night
     keep: list[Path] = field(default_factory=list)              # stacks and receipts: move them out first
     other: list[Path] = field(default_factory=list)             # anything else: never deleted by remove
@@ -123,14 +172,14 @@ def inspect_set(folder: Path, originals: dict[str, tuple[str, Path]], cutoff_hou
             info.other.append(p)
         elif _is_stack_or_receipt(p):
             info.keep.append(p)
-        elif (orig := originals.get(p.name)) and orig[1].exists() and os.path.samefile(p, orig[1]):
+        elif (orig := originals.get(p.name)) and _same_sub(p, orig[1]):
             info.links.append(p)
             targets[orig[0]] = targets.get(orig[0], 0) + 1
             if (m := SUB_RE.match(p.name)):
                 n = night_of(m["ts"], cutoff_hour)
                 info.nights[n] = info.nights.get(n, 0) + 1
         else:
-            info.other.append(p)      # not a link to Raw_Seestar: maybe the only copy, so never deleted
+            info.other.append(p)      # not a link to (or copy of) a Raw_Seestar sub: maybe the only copy, never deleted
     info.target = max(targets, key=targets.get) if targets else None
     return info
 
@@ -154,16 +203,18 @@ def remove_set(folder: str | Path, dest_root: Path, raw: dict[str, RawTarget], c
         raise StackSetError(f"{path.name} still holds {', '.join(p.name for p in info.keep)}. Move the stack and its "
                             f"receipt to PROCESSED (together) first; then the set can go.")
     originals = raw_fits(raw)
-    removed = 0
+    removed, changed = 0, []
     for p in info.links:
         orig = originals[p.name][1]
-        if orig.exists() and os.path.samefile(p, orig):     # checked again right before deleting
+        if _same_sub(p, orig, deep=True):     # checked again right before deleting, a copy byte for byte
             p.unlink()
             removed += 1
+        else:
+            changed.append(p)                 # a copy that is no longer the sub: maybe edited, so kept
     gone = not any(path.iterdir())
     if gone:
         path.rmdir()
-    left = [p.name + ("/" if p.is_dir() else "") for p in info.other]
+    left = [p.name + ("/" if p.is_dir() else "") for p in info.other + changed]
     log(f"removed {removed} links from {path.name}" + ("; the folder is gone" if gone else
         f"; left in the folder (not links to Raw_Seestar subs, so not touched): {', '.join(left)}"))
     return {"name": path.name, "removed": removed, "folder_removed": gone, "left": left}
@@ -201,7 +252,8 @@ def main(argv: list[str] | None = None) -> int:
         elif args.remove:
             remove_set(args.remove, root, raw, cutoff)
         elif args.target:
-            make_set(raw, args.target, args.nights, cutoff, root, args.exposure, args.dry_run)
+            make_set(raw, args.target, args.nights, cutoff, root, args.exposure, args.dry_run,
+                     links=str(cfg.get("stacking_links") or "hard"))
         else:
             ap.error("give a target to make a set, or --list / --remove SET")
     except StackSetError as e:
