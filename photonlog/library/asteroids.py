@@ -92,14 +92,31 @@ def julian(t: datetime) -> float:
     return t.timestamp() / 86400.0 + 2440587.5
 
 
-def _local_tz():
+def _local_tz(lat: float | None = None, lon: float | None = None):
+    """The clock at a place: its site's (default_site's with no position), the one there, else locations.yaml's."""
     from zoneinfo import ZoneInfo
 
-    from ..core.sites import load_locations
+    from ..core.sites import load_locations, zone_at
+    from .build import load_config
+    from .scan import nearest_site
     try:
-        return ZoneInfo(load_locations().timezone)
+        loc, cfg = load_locations(), load_config()
+        key = nearest_site(lat, lon, {k: {"lat": s.lat, "lon": s.lon} for k, s in loc.sites.items()},
+                           float(cfg["site_radius_km"])) if lat and lon else cfg.get("default_site")
+        return ZoneInfo(loc.sites[key].timezone if key in loc.sites else
+                        (zone_at(float(lat), float(lon)) if lat and lon else "") or loc.timezone)
     except Exception:  # noqa: BLE001 - no locations.yaml: UTC, as the Seestar writes
         return timezone.utc
+
+
+def own_tz(lat: float, lon: float):
+    """The time zone of the site at a place, when it isn't locations.yaml's; else None."""
+    from ..core.sites import load_locations
+    try:
+        zone = _local_tz(lat, lon)
+        return zone if str(zone) != load_locations().timezone else None
+    except Exception:  # noqa: BLE001 - no locations.yaml
+        return None
 
 
 def night_frames(target: str, night: date, raw_dir: Path, cutoff_hour: int) -> list[Frame]:
@@ -123,8 +140,9 @@ def night_frames(target: str, night: date, raw_dir: Path, cutoff_hour: int) -> l
         exp = float(h.get("EXPTIME") or it.exp or 0)
         start = datetime.fromisoformat(str(h["DATE-OBS"]))
         if str(h.get("ORIGIN") or "").strip().upper() == "DWARFLAB":
-            # a Dwarf's DATE-OBS is the end of the exposure, on the local clock (locations.yaml's timezone)
-            start = (start - timedelta(seconds=exp)).replace(tzinfo=_local_tz()).astimezone(timezone.utc)
+            # a Dwarf's DATE-OBS is the end of the exposure, on the local clock (its site's time zone)
+            start = (start - timedelta(seconds=exp)).replace(
+                tzinfo=_local_tz(h.get("SITELAT"), h.get("SITELONG"))).astimezone(timezone.utc)
         else:
             start = start.replace(tzinfo=timezone.utc)
         out.append(Frame(it.files["fit"], start + timedelta(seconds=exp / 2), exp, float(h["RA"]), float(h["DEC"]),

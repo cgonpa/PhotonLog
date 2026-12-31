@@ -902,7 +902,9 @@ function eqToScene(x, y, z, out) {
   const g = EQ2GAL.map((r) => r[0] * x + r[1] * y + r[2] * z);
   return out.set(g[0], g[2], -g[1]);
 }
-const todayLocal = () => new Date(Date.now() + NS.tzOffset(Date.now(), OBS.timezone) * 60000).toISOString().slice(0, 10);
+/** The clock at a site: its own time zone, else locations.yaml's. */
+const siteTz = (key) => OBS.sites[key]?.timezone || OBS.timezone;
+const todayLocal = () => new Date(Date.now() + NS.tzOffset(Date.now(), siteTz(hz.site || Object.keys(OBS.sites)[0])) * 60000).toISOString().slice(0, 10);
 
 function makeHorizon() {
   hzGroup = new THREE.Group();            // its x is north, y the zenith, z east
@@ -944,7 +946,7 @@ function hzLook(out) {
 function hzSet(day) {
   const site = OBS.sites[hz.site];
   hz.day = day;
-  hz.ms = NS.localMs(day, HZ_SECS, OBS.timezone);
+  hz.ms = NS.localMs(day, HZ_SECS, siteTz(hz.site));
   hz.cond = NS.conditionsAt(hz.ms, site);
   const L = hz.cond.lst * D2R, p = site.lat * D2R;
   eqToScene(Math.cos(p) * Math.cos(L), Math.cos(p) * Math.sin(L), Math.sin(p), hz.Z);
@@ -2115,7 +2117,7 @@ function renderPanel(o) {
 
 // ---------- the panel's altitude section (the curves come from nightsky.js) ----------
 const skyView = { key: null, day: null, site: null, track: null, year: null, eff: 0, read: "", cap: "" };
-const tonight = () => NS.nightOf(Date.now(), OBS.timezone);
+const tonight = (site) => NS.nightOf(Date.now(), siteTz(site));
 const shortDay = (iso) => { const [, m, d] = iso.split("-").map(Number); return `${d} ${MON[m - 1]}`; };
 /** "19 → 20 Oct", "31 Oct → 1 Nov" */
 const nightSpan = (iso) => {
@@ -2169,24 +2171,26 @@ function skyReadout(tr, site, tgt, eff) {
 function renderSky(o) {
   const el = $("#panel .p-sky"), tgt = el && skyTarget(o);
   if (!tgt) return;
-  const tz = OBS.timezone, sessions = skySessions(o), today = tonight();
+  const sessions = skySessions(o);
   if (skyView.key !== o.key) {
     const pref = store.get("skySite"), from = sessions.filter((s) => OBS.sites[s.site]).at(-1)?.site;
-    Object.assign(skyView, { key: o.key, day: today, site: from || (OBS.sites[pref] ? pref : Object.keys(OBS.sites)[0]) });
+    const at = from || (OBS.sites[pref] ? pref : Object.keys(OBS.sites)[0]);
+    Object.assign(skyView, { key: o.key, day: tonight(at), site: at });
   }
+  const tz = siteTz(skyView.site), today = tonight(skyView.site);
   const site = OBS.sites[skyView.site], lim = site.min_alt;
   const tr = skyView.track = NS.night(tgt, site, skyView.day, tz);
   // a target that never clears the limit (M22 from Bavaria) is planned by the horizon instead
   const eff = skyView.eff = tr.culmination < lim && tr.culmination > 3 ? 0 : lim;
   const yr = skyView.year = NS.year(tgt, site, +skyView.day.slice(0, 4), tz, eff);
   const sess = sessions.find((s) => s.date === skyView.day);
-  const subs = sess?.subs ? sess.subs.t.map((t, i) => ({ ms: NS.localMs(sess.date, t, tz), use: sess.subs.use[i] })) : [];
+  const subs = sess?.subs ? sess.subs.t.map((t, i) => ({ ms: NS.localMs(sess.date, t, siteTz(sess.site)), use: sess.subs.use[i] })) : [];
   const nightLabel = `${skyView.day === today ? "Tonight · " : ""}${nightSpan(skyView.day)}`;
 
   let shotLine = "";
   if (sess) {
     const n = (c) => [...(sess.subs?.use || "")].filter((x) => x === c).length;
-    const span = subs.length ? ` · ${NS.hhmm(subs[0].ms, tz)}–${NS.hhmm(subs.at(-1).ms, tz)}` : "";
+    const span = subs.length ? ` · ${NS.hhmm(subs[0].ms, siteTz(sess.site))}–${NS.hhmm(subs.at(-1).ms, siteTz(sess.site))}` : "";
     const fromSite = sess.site && sess.site !== skyView.site ? ` · shot from ${esc(OBS.sites[sess.site]?.name || sess.site)}` : "";
     const use = sess.subs?.stack
       ? ` · in ${esc(sess.subs.stack)}: <span class="ps-u">${n("u")} used</span>${n("g") ? ` · <span class="ps-g">${n("g")} graded out</span>` : ""}${n("s") ? ` · <span class="ps-s">${n("s")} skipped</span>` : ""}`
@@ -2271,7 +2275,7 @@ $("#panel").addEventListener("click", async (e) => {
   if (!act || !o) return;
   if (act === "close") select(null);
   else if (act === "sky-prev" || act === "sky-next") skyGo(o, NS.addDays(skyView.day, act === "sky-prev" ? -1 : 1));
-  else if (act === "sky-today") skyGo(o, tonight());
+  else if (act === "sky-today") skyGo(o, tonight(skyView.site));
   else if (act === "sky-best" && skyView.year?.best) skyGo(o, skyView.year.best.day);
   else if (act === "sky-night") {
     const day = e.target.closest("[data-day]").dataset.day;

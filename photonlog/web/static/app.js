@@ -4685,6 +4685,7 @@ ${p.terms}`;            // what a card or a post would have to carry
           : `Found in your photos (${r.nights} night${r.nights === 1 ? "" : "s"}${r.first ? `, ${foundWhen(r)}` : ""}). Name it to keep it as a site, or leave it blank.`}</p>` : ""}
         ${r.manual || r.moving ? findRow(r, i) : ""}
         ${r.ignore ? "" : bortleNote(r, i)}
+        ${r.ignore ? "" : `<label class="su-zone"><span>Time zone</span><input type="text" list="suZones" data-su-site="${i}" data-k="timezone" value="${esc(r.timezone || "")}" placeholder="${esc(r.manual || r.moving || r.moved ? "" : r.zone || s.timezone)}" spellcheck="false"><small>${r.timezone ? "yours; empty it to use the one at its position" : r.manual || r.moving || r.moved ? "worked out from its position when you save" : r.zone ? "from its position; type another to change it" : "this computer's; type another if its clock differs"}</small></label>`}
       </div>`;
     $("#setupBox").innerHTML = `
       <div class="modal-head">
@@ -4712,7 +4713,8 @@ ${p.terms}`;            // what a card or a post would have to carry
           <div><button class="ghost-btn" type="button" data-su-addsite>+ Add a site</button></div>
           ${s.ignoredPlaces ? `<p class="pc-hint">${s.showIgnored ? `The ${s.ignoredPlaces} place${s.ignoredPlaces === 1 ? "" : "s"} you marked "Not a site" come back when you save.`
             : `${s.ignoredPlaces} place${s.ignoredPlaces === 1 ? "" : "s"} marked "Not a site". <button class="link-btn" type="button" data-su-showignored>Show again</button>`}</p>` : ""}
-          <p class="pc-hint">Time zone: <b>${esc(s.timezone)}</b> (this computer's).</p></section>
+          <datalist id="suZones">${(Intl.supportedValuesOf?.("timeZone") || []).map((z) => `<option value="${esc(z)}">`).join("")}</datalist>
+          <p class="pc-hint">Time zone: <b>${esc(s.timezone)}</b> (this computer's). It is for nights with no position; each site's comes from where it is, worked out on this computer. The telescope names its files in local time, so the Moon, the weather and the altitude curves need to know which.</p></section>
         <section class="pc-sec"><h4>4 · Your telescopes</h4>
           <p class="pc-hint">The telescopes your files name, and the optics used for plate solving and the cards. Click one to see them.</p>
           ${s.scopes.length ? `<div class="su-scopes">${s.scopes.map((t, i) => scopeRow(t, i, s)).join("")}</div>`
@@ -4751,7 +4753,7 @@ ${p.terms}`;            // what a card or a post would have to carry
     try {
       await api("api/setup", {
         raw_dir: s.raw.text, processed_dirs: s.processed.map((p) => p.text), handle: s.handle, timezone: s.timezone,
-        sites: s.sites.map(({ key, name, region, bortle, lat, lon, remove, moved, ignore }) => ({ key, name, region, bortle, lat, lon, remove, moved: !!moved, ignore: !!ignore })),
+        sites: s.sites.map(({ key, name, region, bortle, lat, lon, timezone, remove, moved, ignore }) => ({ key, name, region, bortle, lat, lon, timezone: timezone || "", remove, moved: !!moved, ignore: !!ignore })),
         show_ignored: !!s.showIgnored,
         main_telescope: s.main, default_site: s.defaultSite,
         telescopes: s.scopes.filter((t) => !t.known && !t.file_error).map((t) => ({

@@ -24,6 +24,7 @@ import yaml
 
 from ..core import geocode, safewrite, skyglow, telescopes
 from ..core.platform import TRASH
+from ..core.sites import zone_at
 from ..library.build import CONFIG_PATH, DATA_PATH, LOCATIONS_PATH, WIDE_CAMERA, _resolve, load_config
 from ..library.scan import distance_km
 
@@ -73,7 +74,7 @@ def sites_state(cfg: dict | None = None) -> list[dict]:
     cfg = cfg or load_config()
     radius = float(cfg["site_radius_km"])
     rows = [{"key": key, "name": str(s.get("name") or key), "region": str(s.get("region") or ""), "bortle": s.get("bortle"),
-             "lat": float(s["lat"]), "lon": float(s["lon"]), "nights": set()}
+             "lat": float(s["lat"]), "lon": float(s["lon"]), "timezone": str(s.get("timezone") or ""), "nights": set()}
             for key, s in (_raw_locations().get("sites") or {}).items()]
     found: list[dict] = []
     for s in _sessions():
@@ -102,6 +103,7 @@ def sites_state(cfg: dict | None = None) -> list[dict]:
     # never goes online (the places in `found` may be ones the user never wants to name)
     for r in rows + found:
         r["bortle"], r["bortle_source"] = skyglow.bortle_for(r, cfg, online=False)
+        r["zone"] = zone_at(r["lat"], r["lon"])                 # the time zone there; r["timezone"]: one given instead
         r["estimate"] = skyglow.cached(r["lat"], r["lon"])      # what Clear Outside says, beside your own number
     return [{**r, "nights": len(r["nights"])} for r in rows + found]
 
@@ -217,6 +219,15 @@ def _telescopes_text(rows: list, cfg: dict) -> str | None:
         header.append(line)
     return ("\n".join(header).rstrip() + "\n" if header else "") \
         + yaml.safe_dump({"telescopes": mine}, sort_keys=False, allow_unicode=True, default_flow_style=None, width=200)
+
+
+def _is_zone(name: str) -> bool:
+    from zoneinfo import ZoneInfo
+    try:
+        ZoneInfo(name)
+    except Exception:  # noqa: BLE001 - unknown, or not a name at all
+        return False
+    return True
 
 
 def state() -> dict:
@@ -353,6 +364,13 @@ def _save_settings(body: dict) -> dict:
         if site.get("region") != region:
             site.pop("region_es", None)         # the Spanish one was of the old region
         site.update(name=name, region=region, bortle=bortle)
+        if "timezone" in row:                       # left empty: the one at its position
+            zone = str(row["timezone"] or "").strip()
+            if zone and not _is_zone(zone):
+                raise ValueError(f"{name}: {zone} isn't a time zone. Pick one from the list, such as Europe/Madrid.")
+            site.pop("timezone", None)
+            if zone:
+                site["timezone"] = zone
         new = not key or key not in old_sites
         if new:
             key = _slug(name, set(sites) | set(old_sites))
