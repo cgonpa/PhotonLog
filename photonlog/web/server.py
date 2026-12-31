@@ -111,21 +111,22 @@ def _look_up_weather(key: str) -> dict:
     rows = [s for s in data["sessions"] if s["target"] == key]
     loc = (yaml.safe_load(safewrite.read_text(lib.LOCATIONS_PATH)) or {}) if lib.LOCATIONS_PATH.exists() else {}
     sites, tz = loc.get("sites") or {}, loc.get("timezone") or "UTC"     # positions: data.json leaves them out
-    wanted: dict[str, tuple[float, float, set]] = {}
+    wanted: dict[str, tuple[float, float, set, str]] = {}
     for s in rows:
         pos = lib.session_position(s, sites)
         if pos is None:
             continue
         start = datetime.fromisoformat(s["start"]).replace(tzinfo=None) if s.get("start") else None
         end = datetime.fromisoformat(s["end"]).replace(tzinfo=None) if s.get("end") else None
-        w = wanted.setdefault(weather.spot(*pos), (pos[0], pos[1], set()))
+        own = lib.session_timezone(s, sites, tz)
+        w = wanted.setdefault(weather.spot(*pos, own), (pos[0], pos[1], set(), own))
         w[2].update(weather.days_for(start, end, date.fromisoformat(s["date"])))
     if not wanted:
         return {"ok": False, "error": "None of these nights has a site or a GPS position to look the weather up for."}
     missing = 0
     try:
-        for lat, lon, days in wanted.values():
-            missing += weather.fetch(lat, lon, days, tz)[1]
+        for lat, lon, days, own in wanted.values():
+            missing += weather.fetch(lat, lon, days, tz, own=own)[1]
     except (OSError, ValueError) as e:
         return {"ok": False, "error": f"Couldn't get the weather from {weather.SOURCE} ({e})."}
     lib.add_weather(rows, sites, weather.load())

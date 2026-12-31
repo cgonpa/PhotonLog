@@ -2,6 +2,8 @@
 # lat/lon in decimal degrees (N/E positive), elevation in metres, bortle 1-9.
 # min_alt (optional, default 30): the lowest altitude in degrees worth shooting from there (trees, roofs,
 # haze). The Universe view's altitude chart draws it and counts the hours above it.
+# timezone: the one below is for nights with no position. Each site's comes from its lat/lon (worked out offline); give
+# a site a `timezone` of its own only if its telescope is set to another clock.
 # The cards only ever say `region` (`region_es` in Spanish), never the name or the coordinates.
 #
 # Put your own sites here. A session is tagged with the site within site_radius_km

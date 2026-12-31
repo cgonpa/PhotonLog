@@ -351,7 +351,7 @@ def render_asteroid_video(key: str, file: str, fmt: str = "reel", lang: str = "e
     moved_sp = fit(moved, "medium", INK_2, COUNT_PX * 0.9) if moved else None
     tag = text_sprite([(name, "semibold", GOLD_INK)], round(26 * s))
     credit = text_sprite([(gl("ast_credit"), "regular", INK_3)], round(CREDIT_PX * s))
-    local = [t.astimezone() for t in mids]
+    local = [t.astimezone(asteroids.own_tz(lat, lon)) for t in mids]        # None: this computer's clock
     clock_cache: dict[str, dict] = {}
 
     v_sun = _speed(o)

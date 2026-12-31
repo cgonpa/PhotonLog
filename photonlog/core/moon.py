@@ -1,7 +1,7 @@
 """The Moon during each session: how much of it was lit, how far it was from the target and how long it was up.
 
 Worked out offline (astropy's built-in ephemeris), for every session of a scan at once. A session's start and end
-are read on the clock of locations.yaml's timezone, as the Sessions table shows them. Without a target position
+are read on the clock of its site (sites.site_zone, else locations.yaml's), as the Sessions table shows them. Without a target position
 there is no distance; without a site or GPS position, no time above the horizon.
 """
 
@@ -12,6 +12,8 @@ from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
 import numpy as np
+
+from .sites import site_zone
 
 STEPS = 13              # points along each session's window for the time the Moon was up
 NO_WINDOW_HOUR = 23     # a night with no times at all: the Moon at 23:00 local
@@ -26,6 +28,7 @@ class Ask:
     dec: float | None
     lat: float | None               # where the scope was
     lon: float | None
+    tz: str = ""                    # the time zone there, when it isn't locations.yaml's
 
 
 def phase_name(illum: float, waxing: bool) -> str:
@@ -36,6 +39,13 @@ def phase_name(illum: float, waxing: bool) -> str:
     if 0.47 <= illum <= 0.53:
         return "First quarter" if waxing else "Last quarter"
     return f"{'Waxing' if waxing else 'Waning'} {'crescent' if illum < 0.5 else 'gibbous'}"
+
+
+def _zone(name: str, default: ZoneInfo) -> ZoneInfo:
+    try:
+        return ZoneInfo(name)
+    except Exception:  # noqa: BLE001 - not a time zone
+        return default
 
 
 def _window(a: Ask, tz: ZoneInfo) -> tuple[datetime, datetime]:
@@ -59,12 +69,8 @@ def for_sessions(asks: list[Ask], tz_name: str) -> list[dict | None]:
         return [None] * len(asks)
     iers.conf.auto_download = False     # as core/ephem.py: no IERS downloads; the error (<1") doesn't matter here
     iers.conf.auto_max_age = None
-    try:
-        tz = ZoneInfo(tz_name)
-    except Exception:  # noqa: BLE001 - an unknown name: read the times as UTC
-        tz = ZoneInfo("UTC")
-
-    windows = [_window(a, tz) for a in asks]
+    tz = _zone(tz_name, ZoneInfo("UTC"))        # an unknown name: read the times as UTC
+    windows = [_window(a, _zone(a.tz, tz) if a.tz else tz) for a in asks]
     utc = ZoneInfo("UTC")
     t_mid = Time([(s + (e - s) / 2).astimezone(utc) for s, e in windows])
     try:
@@ -120,11 +126,13 @@ def _naive(iso: str | None) -> datetime | None:
     return datetime.fromisoformat(iso).replace(tzinfo=None) if iso else None
 
 
-def ask_for(row: dict, target: dict, sites: dict) -> Ask:
+def ask_for(row: dict, target: dict, sites: dict, tz_name: str = "") -> Ask:
     """The question for one session of cache/data.json (built by library/build.py)."""
     site = sites.get(row.get("site") or "") or {}
     lat, lon = (site.get("lat"), site.get("lon")) if site.get("lat") is not None else tuple(row.get("gps") or (None, None))
+    there = {"lat": lat, "lon": lon, "timezone": site.get("timezone")}
     return Ask(night=date.fromisoformat(row["date"]), start=_naive(row.get("start")), end=_naive(row.get("end")),
                ra=target.get("ra"), dec=target.get("dec"),
-               lat=float(lat) if lat is not None else None, lon=float(lon) if lon is not None else None)
+               lat=float(lat) if lat is not None else None, lon=float(lon) if lon is not None else None,
+               tz=site_zone(there, tz_name))
 

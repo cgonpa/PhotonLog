@@ -35,8 +35,9 @@ _AGENT = "PhotonLog (https://github.com/cgonpa/PhotonLog)"
 _lock = threading.Lock()
 
 
-def spot(lat: float, lon: float) -> str:
-    return f"{float(lat):.1f},{float(lon):.1f}"
+def spot(lat: float, lon: float, tz: str = "") -> str:
+    """The cache's key for a place. tz: the site's own time zone, if it has one (the hours kept are local ones)."""
+    return f"{float(lat):.1f},{float(lon):.1f}" + (f",{tz}" if tz else "")
 
 
 def load() -> dict:
@@ -63,10 +64,11 @@ def _fetch(url: str, lat: float, lon: float, first: date, last: date, tz: str) -
     return {day: d for day, d in days.items() if all(x is not None for v in VARS for x in d[v])}
 
 
-def fetch(lat: float, lon: float, days: set[date], tz: str, today: date | None = None) -> tuple[int, int]:
-    """Ask for the days not in the cache yet; returns (days now known, days still missing). Raises OSError offline."""
+def fetch(lat: float, lon: float, days: set[date], tz: str, today: date | None = None, own: str = "") -> tuple[int, int]:
+    """Ask for the days not in the cache yet, on the clock of tz (own: the site's own zone, used instead); returns (days now known, days still missing). Raises OSError offline."""
     today = today or date.today()
-    key, cached = spot(lat, lon), load().get(spot(lat, lon), {})
+    tz, key = own or tz, spot(lat, lon, own)
+    cached = load().get(key, {})
     want = sorted(d for d in days if d.isoformat() not in cached and d <= today)
     got: dict[str, dict] = {}
     old = [d for d in want if (today - d).days > RECENT_DAYS]
@@ -93,7 +95,7 @@ def days_for(start: datetime | None, end: datetime | None, night: date) -> set[d
     return {s.date() + timedelta(days=i) for i in range((e.date() - s.date()).days + 1)}
 
 
-def summary(cache: dict, lat: float, lon: float, start: datetime | None, end: datetime | None) -> dict | None:
+def summary(cache: dict, lat: float, lon: float, start: datetime | None, end: datetime | None, own: str = "") -> dict | None:
     """The session's weather over its window (local, naive times), or None when the cache lacks any of its hours."""
     if start is None and end is None:
         return None
@@ -104,7 +106,7 @@ def summary(cache: dict, lat: float, lon: float, start: datetime | None, end: da
     while t <= e or not hours:
         hours.append(t)
         t += timedelta(hours=1)
-    days = cache.get(spot(lat, lon)) or {}
+    days = cache.get(spot(lat, lon, own)) or {}
     rows = []
     for h in hours:
         d = days.get(h.date().isoformat())

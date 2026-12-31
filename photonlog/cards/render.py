@@ -103,7 +103,7 @@ def build_context(session: Session, catalog: Catalog | None = None, lang: str = 
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        track = ephem.compute_night(obj, site, session.date, locations.timezone,
+        track = ephem.compute_night(obj, site, session.date, site.timezone or locations.timezone,
                                     session.session_start, session.session_end, session.capture_time)
 
     moon_label = f"{L['moon']} {track.moon_illum * 100:.0f}%" if (track.moon_alt > 0).any() else None
@@ -450,7 +450,7 @@ def _glass_result(ctx: dict, card: str, summary: str, **extra) -> RenderResult:
 def _glass_night(ctx: dict, session: Session) -> ephem.NightTrack:
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return ephem.compute_night(ctx["_raw"], ctx["site"], session.date, load_locations().timezone,
+        return ephem.compute_night(ctx["_raw"], ctx["site"], session.date, ctx["site"].timezone or load_locations().timezone,
                                    session.session_start, session.session_end, session.capture_time)
 
 

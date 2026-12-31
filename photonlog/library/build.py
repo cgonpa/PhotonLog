@@ -349,15 +349,20 @@ def _subtitle(sessions: list[dict], sites: dict) -> str:
     return " · ".join(parts)
 
 
+def _file_timezone() -> str:
+    """locations.yaml's time zone, for the sites (and nights with no position) that have no other."""
+    if not LOCATIONS_PATH.exists():
+        return "UTC"
+    return (yaml.safe_load(safewrite.read_text(LOCATIONS_PATH)) or {}).get("timezone") or "UTC"
+
+
 def _add_moon(sessions: list[dict], targets: dict[str, dict], sites: dict, log) -> None:
     """Each session's Moon (core/moon.py): lit fraction, distance from the target, time above the horizon."""
     from ..core import moon
 
-    tz = "UTC"
-    if LOCATIONS_PATH.exists():
-        tz = (yaml.safe_load(safewrite.read_text(LOCATIONS_PATH)) or {}).get("timezone") or tz
+    tz = _file_timezone()
     try:
-        found = moon.for_sessions([moon.ask_for(s, targets.get(s["target"], {}), sites) for s in sessions], tz)
+        found = moon.for_sessions([moon.ask_for(s, targets.get(s["target"], {}), sites, tz) for s in sessions], tz)
     except Exception as e:  # noqa: BLE001 - the Moon is a nicety: a scan never fails over it
         log(f"Moon not worked out ({e})")
         found = [None] * len(sessions)
@@ -382,6 +387,15 @@ def session_position(row: dict, sites: dict) -> tuple[float, float] | None:
     return (float(row["gps"][0]), float(row["gps"][1])) if row.get("gps") else None
 
 
+def session_timezone(row: dict, sites: dict, default: str) -> str:
+    """The time zone where a session was, when its clock isn't default's, locations.yaml's (else "")."""
+    from ..core.sites import site_zone
+
+    pos = session_position(row, sites) or (None, None)
+    return site_zone({"timezone": (sites.get(row.get("site") or "") or {}).get("timezone"), "lat": pos[0], "lon": pos[1]},
+                     default)
+
+
 def add_weather(sessions: list[dict], sites: dict, cache: dict | None = None) -> None:
     """Each session's weather (core/weather.py) from what was looked up before: never goes online."""
     from ..core import weather
@@ -389,11 +403,12 @@ def add_weather(sessions: list[dict], sites: dict, cache: dict | None = None) ->
     cache = weather.load() if cache is None else cache
     if not cache:
         return
+    tz = _file_timezone()
     for s in sessions:
         pos = session_position(s, sites)
         start = datetime.fromisoformat(s["start"]).replace(tzinfo=None) if s.get("start") else None
         end = datetime.fromisoformat(s["end"]).replace(tzinfo=None) if s.get("end") else None
-        w = weather.summary(cache, *pos, start, end) if pos else None
+        w = weather.summary(cache, *pos, start, end, session_timezone(s, sites, tz)) if pos else None
         if w:
             s["weather"] = w
 

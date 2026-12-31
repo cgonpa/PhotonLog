@@ -23,6 +23,7 @@ import yaml
 from ..core.paths import ROOT
 from ..library.build import category_of
 from ..library.scan import norm
+from ..core.sites import site_zone
 from ..core.sky import galactic
 
 WISHLIST_PATH = ROOT / "config" / "wishlist.yaml"
@@ -150,14 +151,15 @@ DEFAULT_MIN_ALT = 30.0          # degrees: below this a target is not worth shoo
 
 def observing() -> dict:
     """The sites and time zone of config/locations.yaml, for the altitude chart (computed in the page).
-    A site may set `min_alt`, the lowest altitude worth shooting from there."""
+    A site may set `min_alt`, the lowest altitude worth shooting from there; its time zone is given when its clock isn't the file's."""
     path = ROOT / "config" / "locations.yaml"
     raw = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
     raw = raw or {}
+    tz = raw.get("timezone") or "Europe/Berlin"
     sites = {k: {"name": v.get("name", k), "lat": float(v["lat"]), "lon": float(v["lon"]),
-                 "min_alt": float(v.get("min_alt", DEFAULT_MIN_ALT))}
+                 "min_alt": float(v.get("min_alt", DEFAULT_MIN_ALT)), "timezone": site_zone(v, tz) or None}
              for k, v in (raw.get("sites") or {}).items() if v and v.get("lat") is not None and v.get("lon") is not None}
-    return {"timezone": raw.get("timezone") or "Europe/Berlin", "sites": sites}
+    return {"timezone": tz, "sites": sites}
 
 
 def payload() -> dict:
