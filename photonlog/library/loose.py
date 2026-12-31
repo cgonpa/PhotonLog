@@ -6,16 +6,18 @@ into raw_dir the way the scope writes them, so the scan takes them as ordinary n
 
 Every folder under the one given is looked through. A file still named as the scope named it (Light_…, Stacked_…,
 a Dwarf's sub) keeps its name and goes to its target's folder. Any other FITS file is placed by its header, which
-the scope (and most capture programs: ASIAIR, N.I.N.A.) writes whatever the file is called: OBJECT is the target,
-DATE-OBS the time, EXPTIME and FILTER the exposure group, STACKCNT an onboard stack. It is given the name the
-Seestar would have given it, in local time: this computer's time zone, or --tz for nights shot elsewhere. A .jpg
-beside it (the same name but for the extension) and its _thn.jpg go along. Dwarf subs out of their run folder are
+the scope (and most capture programs: ASIAIR, N.I.N.A.) writes whatever the file is called: OBJECT is the target
+(none there: the folder its lights/ folder is in), DATE-OBS the time, EXPTIME and FILTER the exposure group, STACKCNT
+an onboard stack. It is given the name the Seestar would have given it, in local time: this computer's time zone, or
+--tz for nights shot elsewhere. A .jpg beside it (the same name but for the extension) and its _thn.jpg go along. Dwarf subs out of their run folder are
 put back into one (a run per target, exposure and night; the run's stack count is lost with its shotsInfo.json).
 
 Files are copied, never moved: the folder you sort from is left as it is. Each copy is checked as ingest checks it
 (read back, SHA-256) and logged in data/moves.csv. A file you already have, in raw_dir or archive_dir, under the
-same name or another, is skipped. Calibration frames (dark, flat, bias), images with no header to go by (a .jpg
-alone, renamed) and files that aren't images from a scope are left where they are, and listed.
+same name or another, is skipped. What a program worked on (Siril's pp_ and r_pp_ files, a finished stack, a starless
+version) isn't a sub or the scope's stack, though its header still names the target and the night: it is left out.
+So are calibration frames (dark, flat, bias), images with no header to go by (a .jpg alone, renamed) and files that
+aren't images from a scope. All stay where they are, and are listed.
 """
 
 from __future__ import annotations
@@ -37,6 +39,11 @@ from .stores import (TRASH_DIR, StoreError, copy_checked, free_space, log_moves,
 FITS_EXT = {".fit", ".fits", ".fts"}
 IMAGE_EXT = FITS_EXT | {".jpg", ".jpeg", ".mp4"}
 CALIBRATION = ("dark", "flat", "bias", "offset")
+# a calibration frame by its name, for one whose header doesn't say (the Seestar's MasterDark_…)
+CALIBRATION_RE = re.compile(r"^(master[ _-]*)?(dark|flat|bias|offset)(s|flats?)?(?![a-z])", re.I)
+# programs that work on images, as they sign a header (PROGRAM, SWCREATE, SOFTWARE, CREATOR)
+EDITORS = re.compile(r"siril|pixinsight|graxpert|astropixel|deepskystacker|astap|starnet|photoshop|gimp|stackingwizard", re.I)
+DSO_RE = re.compile(r"^DSO_Stacked_", re.I)      # the Seestar app's own later stack, beside the scope's Stacked_…
 NAME_TS = re.compile(r"(\d{8}-\d{6})")
 # a target's name as a folder name: no characters a file system refuses
 UNSAFE = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
@@ -86,7 +93,8 @@ def _header(path: Path) -> dict | None:
             h = fits.getheader(path)
     except Exception:  # noqa: BLE001 - damaged or not FITS: not placed
         return None
-    return {k: h.get(k) for k in ("OBJECT", "DATE-OBS", "EXPTIME", "EXPOSURE", "FILTER", "STACKCNT", "IMAGETYP")}
+    return {k: h.get(k) for k in ("OBJECT", "DATE-OBS", "EXPTIME", "EXPOSURE", "FILTER", "STACKCNT", "IMAGETYP",
+                                "BITPIX", "PROGRAM", "SWCREATE", "SOFTWARE", "CREATOR")}
 
 
 def _utc(s: str) -> datetime | None:
@@ -108,6 +116,9 @@ def _zone(tz: str | None):
         raise StoreError(f"Not a time zone: {tz} (a name like Europe/Madrid or America/New_York).") from None
 
 
+WORKED_ON = "worked on by a program (Siril, GraXpert…): not a sub as the scope took it"
+
+
 def _from_header(path: Path, zone) -> tuple[str | None, dict]:
     """What a FITS header says the file is: (why it can't be placed, or None), and its name and folder parts."""
     h = _header(path)
@@ -118,7 +129,18 @@ def _from_header(path: Path, zone) -> tuple[str | None, dict]:
         return "calibration", {}
     if "light" not in kind:
         return f"IMAGETYP {h.get('IMAGETYP')}: not a light frame", {}
+    if any(EDITORS.search(str(h.get(k) or "")) for k in ("PROGRAM", "SWCREATE", "SOFTWARE", "CREATOR")) \
+            or (h.get("BITPIX") or 0) < 0:          # cameras write whole numbers; decimals come from a program
+        return WORKED_ON, {}
+    if DSO_RE.match(path.name):
+        return "a stack made later in the Seestar app (DSO_Stacked_…), not one the scope made that night", {}
     obj = str(h.get("OBJECT") or "").strip()
+    if not obj and CALIBRATION_RE.match(path.name):
+        return "calibration", {}
+    if not obj and h.get("IMAGETYP"):       # a wide-angle shot of no target: M 31/lights/2026-10-17/x.fit says it
+        up = path.parts[:-1]
+        at = next((i for i in range(len(up) - 1, 1, -1) if up[i].lower() in ("lights", "light")), None)
+        obj = up[at - 1] if at else ""
     if not obj:
         return "no OBJECT in its header: the target isn't known", {}
     when = _utc(h["DATE-OBS"]) if h.get("DATE-OBS") else None
@@ -206,6 +228,7 @@ def plan(src: Path, cutoff_hour: int, tz: str | None = None) -> Sorting:
                 s.placed.append(Placed(f, Path(run.name) / f.relative_to(run), obj, _night(ts, cutoff_hour), kind,
                                        "name", ts, main=kind != "run" and f.suffix.lower() in FITS_EXT))
 
+    bare_jpgs: list[list[Path]] = []        # wide-angle .jpgs alone in their folder: their .fit may be in another
     for main, files in groups:
         name, place = main.name, None
         if (m := LIGHT_RE.match(name)) or (m := STACK_RE.match(name)):
@@ -244,7 +267,7 @@ def plan(src: Path, cutoff_hour: int, tz: str | None = None) -> Sorting:
                        f"{h['obj']}_{_exp(h['exp'])}s_{h['filt']}_{h['ts']:%Y%m%d-%H%M%S}"
                 place = (_seestar(h["obj"], kind), stem, h["obj"], h["ts"], kind, "header")
         elif BARE_RE.match(name):
-            s.unplaced.append((main, "a wide-angle .jpg with no .fit beside it: its target isn't known"))
+            bare_jpgs.append(files)
             continue
         else:
             s.unplaced.append((main, "renamed, and no FITS header to go by" if main.suffix.lower() != ".mp4"
@@ -256,6 +279,23 @@ def plan(src: Path, cutoff_hour: int, tz: str | None = None) -> Sorting:
             new = _renamed(f, old, stem) if stem else f.name
             s.placed.append(Placed(f, Path(folder) / new, obj, _night(ts, cutoff_hour), kind, how, ts, main=f is main))
 
+    # previews kept in a folder of their own (jpeg/, beside lights/): with their .fit, and not counted as subs again
+    leads = defaultdict(list)
+    for p in s.placed:
+        if p.main and p.src.suffix.lower() in FITS_EXT:
+            leads[p.src.stem.lower()].append(p)
+    for files in bare_jpgs:
+        found = leads.get(files[0].stem.lower().removesuffix("_thn"), [])
+        if len(found) != 1:
+            s.unplaced.append((files[0], "a .jpg named by its time only, with no .fit of that name: its target isn't known"))
+            continue
+        p = found[0]
+        s.placed.extend(Placed(f, p.rel.parent / f.name, p.target, p.night, p.kind, "name", p.ts) for f in files)
+    fits = {p.rel.with_suffix("") for p in s.placed if p.main and p.src.suffix.lower() in FITS_EXT}
+    for p in s.placed:
+        if p.main and p.src.suffix.lower() not in FITS_EXT and p.rel.with_suffix("") in fits:
+            p.main = False
+
     for (obj, cam, exp, gain, night), found in dwarf_loose.items():   # each back into a run folder of its own
         first = min(ts for _, ts, _ in found)
         run = (f"DWARF_RAW_{cam}_{obj + '_' if obj not in ('Unnamed target', 'Wide field') else ''}EXP_{exp}_GAIN_{gain}_"
@@ -266,7 +306,10 @@ def plan(src: Path, cutoff_hour: int, tz: str | None = None) -> Sorting:
     return s
 
 
-def _near(dest: Path, p: Placed, minutes: int = 20) -> list[Path]:
+NEAR_MINUTES = 20        # how far a header's time and the one in the scope's file name can be apart
+
+
+def _near(dest: Path, p: Placed, minutes: int = NEAR_MINUTES) -> list[Path]:
     """Files in dest's folder for p that could be p under another name: same extension, a time in their name
     within minutes of p's."""
     folder = (dest / p.rel).parent
@@ -297,8 +340,17 @@ def compare(s: Sorting, stores: list[Path]) -> Sorting:
         return sums[p]
 
     keep, seen = [], {}
+    named: dict[Path, list[Placed]] = defaultdict(list)     # the files kept under a scope's name, by folder
+    for p in s.placed:
+        if p.how == "name" and p.main and p.ts:
+            named[p.rel.parent].append(p)
     for p in s.placed:
         size = p.src.stat().st_size
+        if p.how == "header" and p.ts and any(
+                abs((o.ts - p.ts).total_seconds()) <= 26 * 3600 and o.src.suffix.lower() == p.src.suffix.lower()
+                and o.src.stat().st_size == size and digest(o.src) == digest(p.src) for o in named[p.rel.parent]):
+            s.have.append(p)                # a renamed copy of one that comes along under its own name (in any time zone)
+            continue
         if p.rel in seen:                   # two files under src want one name
             other = seen[p.rel]
             (s.have if other.src.stat().st_size == size and digest(other.src) == digest(p.src) else s.differ).append(p)

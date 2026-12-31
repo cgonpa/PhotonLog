@@ -65,7 +65,8 @@ of their run folder go back into one, though the run's own stack count (its `sho
 
 It only copies: the folder is left as it is, for you to delete once you're happy. Each copy is checked as ingest's
 are and logged in `data/moves.csv`. Files you already have are skipped, even renamed (they're compared byte for
-byte with the scope's file from the same minutes). Calibration frames (dark, flat, bias), a `.jpg` alone and
+byte with the scope's file from the same minutes). What Siril, GraXpert or another program worked on (its `process`
+folder, a finished stack) isn't taken for a sub, though its header still names the target. Calibration frames (dark, flat, bias), a `.jpg` alone and
 renamed (no header to go by) and files that aren't from a scope stay where they are and are listed. Finished
 images don't need this: PhotonLog finds them anywhere in your processed folders.
 
