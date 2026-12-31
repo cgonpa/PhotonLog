@@ -8,7 +8,7 @@ installing and starting it differ: `run_photonlog.sh` does there what `run_photo
 | | macOS (Homebrew) | Debian / Ubuntu |
 |---|---|---|
 | Python 3.13 or newer | `brew install python@3.13` | `sudo apt install python3.13 python3.13-venv` (Ubuntu 24.04: from the deadsnakes PPA, or `uv python install 3.13`) |
-| Tk, for *Browse…* in Settings | `brew install python-tk@3.13` | `sudo apt install python3-tk` (or `python3.13-tk`) |
+| Tk, for *Browse…* in Settings | not needed: the Mac's own dialog | `sudo apt install python3-tk` (or `python3.13-tk`) |
 | ffmpeg, for the videos | `brew install ffmpeg` | `sudo apt install ffmpeg` |
 | Siril, for plate solving | the macOS build from [siril.org](https://siril.org/) in `/Applications` | `sudo apt install siril`, or the AppImage from siril.org |
 

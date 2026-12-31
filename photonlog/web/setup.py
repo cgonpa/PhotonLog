@@ -36,6 +36,22 @@ root.attributes("-topmost", True)
 print(filedialog.askdirectory(parent=root, title=__import__("sys").argv[1], initialdir=__import__("sys").argv[2] or None) or "")
 """
 
+# On a Mac, the system's own dialog: Tk hangs its one as a sheet on the hidden root window, where it can't be moved
+# and can open partly off the screen. -128 is Cancel.
+PICK_FOLDER_MAC = """
+on run argv
+    activate
+    try
+        if item 2 of argv is "" then
+            return POSIX path of (choose folder with prompt (item 1 of argv))
+        end if
+        return POSIX path of (choose folder with prompt (item 1 of argv) default location (POSIX file (item 2 of argv)))
+    on error number -128
+        return ""
+    end try
+end run
+"""
+
 
 def _raw_locations() -> dict:
     if not LOCATIONS_PATH.exists():
@@ -251,10 +267,11 @@ def check(text: str) -> dict:
 
 
 def pick_folder(title: str, start: str = "") -> dict:
-    """Windows' folder picker, opened by the server (it runs on this PC), in a process of its own so Tk
+    """The system's folder picker, opened by the server (it runs on this computer), in a process of its own so Tk
     has a main thread to itself."""
     start_dir = _resolve(start) if start else None
-    r = subprocess.run([sys.executable, "-c", PICK_FOLDER, title,
+    picker = ["osascript", "-e", PICK_FOLDER_MAC] if sys.platform == "darwin" else [sys.executable, "-c", PICK_FOLDER]
+    r = subprocess.run([*picker, title,
                         str(start_dir) if start_dir and start_dir.is_dir() else ""],
                        capture_output=True, text=True, timeout=600)
     path = r.stdout.strip()
