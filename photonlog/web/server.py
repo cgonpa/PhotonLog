@@ -762,7 +762,8 @@ class Handler(SimpleHTTPRequestHandler):
         if t is None:
             return None, None, data
         index = snr.fits_index([_resolve(p) for p in cfg.get("processed_dirs") or []] + [_resolve(cfg["stacking_dir"])])
-        return t, snr.plan(t, _resolve(cfg["raw_dir"]), int(cfg["night_cutoff_hour"]), index), data
+        raw_dirs = [_resolve(d) for d in (cfg["raw_dir"], cfg.get("archive_dir")) if d]
+        return t, snr.plan(t, raw_dirs, int(cfg["night_cutoff_hour"]), index), data
 
     def _snr(self, key: str, start: bool = False) -> None:
         """A nebula's or a galaxy's signal to noise from its raw subs (library/snr.py): what was measured before, or
